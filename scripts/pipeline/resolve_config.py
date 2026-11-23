@@ -102,7 +102,7 @@ TIER_A_FIELDS = (
 # bash scoping. Only the post-source value matters here.
 TIER_B_FIELDS = (
     "VELVET_K", "THREADS", "SPADES_PARAMS", "ADVANCED_KMERS",
-    "BLAST_TASK", "BLAST_WORD_SIZE", "BLAST_EVALUE", "CONTIGS",
+    "BLAST_TASK", "BLAST_WORD_SIZE", "BLAST_EVALUE", "CONTIGS", "BUILDER_DIR",
     "RAW_DIR", "QC_OUT_DIR", "QC_REPORT_DIR", "HOST_REMOVED_DIR",
     "SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE",
 )
@@ -144,6 +144,7 @@ DEFAULTS = {
     "BLAST_WORD_SIZE": "11",
     "BLAST_EVALUE": "1e-5",
     "CONTIGS": "",
+    "BUILDER_DIR": "",
     "RAW_DIR": "data/raw",
     "QC_OUT_DIR": "data/cleaned",
     "QC_REPORT_DIR": "results/qc",
@@ -344,7 +345,19 @@ def resolve_pipeline_config(
     host_index_prefix = resolve_path(env_first("HOST_INDEX_PREFIX"), repo_root)
 
     contigs = config_first("CONTIGS")
-    input_mode = "CONTIGS" if contigs else "READS"
+    builder_dir = config_first("BUILDER_DIR")
+    if contigs and builder_dir:
+        raise ConfigError("Use --contigs ou --builder-dir, mas não ambos.")
+    if builder_dir:
+        if analysis_strategy == "consensus":
+            raise ConfigError(
+                "--builder-dir não pode ser combinado com --analysis-profile assembly-consensus: "
+                "a concordância entre montadores exige a mesma entrada de leituras."
+            )
+        input_mode = "BUILDER"
+        builder_dir = resolve_path(builder_dir, repo_root)
+    else:
+        input_mode = "CONTIGS" if contigs else "READS"
     if contigs:
         contigs = resolve_path(contigs, repo_root)
 
@@ -352,10 +365,9 @@ def resolve_pipeline_config(
     sample_single = config_first("SAMPLE_SINGLE")
     sample_r1 = config_first("SAMPLE_R1")
     sample_r2 = config_first("SAMPLE_R2")
-    if input_mode == "CONTIGS":
-        # Contigs clear every read input first, exactly like the historical
-        # bash block did before its own mutual-exclusion check — so the
-        # check below never fires in this mode.
+    if input_mode in {"CONTIGS", "BUILDER"}:
+        # Contigs e Builder descartam entradas de reads antes da checagem de
+        # exclusividade mútua, preservando o contrato existente de CONTIGS.
         sample_single = ""
         sample_r1 = ""
         sample_r2 = ""
@@ -457,6 +469,7 @@ def resolve_pipeline_config(
         "blast_word_size": _int("BLAST_WORD_SIZE", config_first("BLAST_WORD_SIZE"), minimum=1),
         "blast_evalue": config_first("BLAST_EVALUE"),
         "contigs": contigs,
+        "builder_dir": builder_dir,
         "host_filter_enabled": host_filter_enabled,
         "host_name": env_first("HOST_NAME"),
         "host_accession": env_first("HOST_ACCESSION"),

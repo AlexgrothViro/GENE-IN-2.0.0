@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
-SAMPLE=""; CONTIGS=""; BLAST=""; OUT=""; SEARCH_PROFILE=""
+SAMPLE=""; CONTIGS=""; BLAST=""; OUT=""; SEARCH_PROFILE=""; BUILDER_IMPORT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --sample) SAMPLE="${2:-}"; shift 2 ;;
@@ -10,6 +10,7 @@ while [[ $# -gt 0 ]]; do
     --blast) BLAST="${2:-}"; shift 2 ;;
     --out) OUT="${2:-}"; shift 2 ;;
     --search-profile) SEARCH_PROFILE="${2:-}"; shift 2 ;;
+    --builder-import) BUILDER_IMPORT="${2:-}"; shift 2 ;;
     *) echo "[ERRO] arg inválido: $1" >&2; exit 1 ;;
   esac
 done
@@ -175,11 +176,82 @@ PY
 )"
 fi
 
+BUILDER_IMPORT_SECTION=""
+if [[ -n "$BUILDER_IMPORT" && -s "$BUILDER_IMPORT" ]]; then
+  BUILDER_IMPORT_SECTION="$(python3 - "$BUILDER_IMPORT" <<'PY' || true
+import json, sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+try:
+    with open(sys.argv[1], "r", encoding="utf-8") as handle:
+        receipt = json.load(handle)
+except (OSError, ValueError):
+    raise SystemExit(0)
+
+mat = receipt.get("materiais") if isinstance(receipt.get("materiais"), dict) else {}
+restr = receipt.get("fragmentos_restritos") if isinstance(receipt.get("fragmentos_restritos"), dict) else {}
+unmapped = receipt.get("nao_montadas") if isinstance(receipt.get("nao_montadas"), dict) else {}
+host_filter = receipt.get("host_filter") if isinstance(receipt.get("host_filter"), dict) else {}
+limits = unmapped.get("limites_coletor_bp") if isinstance(unmapped.get("limites_coletor_bp"), dict) else {}
+status = str(receipt.get("builder_status") or "")
+
+print("## Importação do Gene-In Builder")
+print()
+print(f"- **Versão do Builder:** `{receipt.get('builder_version', '')}` (commit `{receipt.get('builder_commit', '')}`)")
+print(f"- **Estado da execução do Builder:** `{receipt.get('builder_estado', '')}`")
+print(f"- **Status do Builder:** `{status}`")
+if status == "sem_registros":
+    print("> **Estado técnico:** `sem_registros` indica ausência de registros disponíveis após filtragem/montagem do Builder; nunca implica ausência biológica de vírus.")
+print(
+    f"- **Filtro de hospedeiro no Motor:** `{host_filter.get('status', 'not_applicable')}` "
+    f"(motivo: {host_filter.get('reason', 'filtro externo do Builder')})"
+)
+print(f"- **Contigs (>= 200 pb):** {mat.get('contigs_ge_200_registros', 0)}")
+print(
+    f"- **Fragmentos curtos (50–199 pb, sem duplicar contigs):** {mat.get('fragmentos_curtos_50_199_registros', 0)} "
+    f"(omitidos >= 200 pb de fragmentos.fasta: {mat.get('fragmentos_ge_200_omitidos_para_evitar_duplicacao', 0)})"
+)
+rotulo = restr.get("rotulo")
+rotulo_text = rotulo if rotulo else "não informado no manifesto"
+print(
+    f"- **Fragmentos restritos (< 50 pb, não ingeridos na v1):** "
+    f"{restr.get('registros_fasta', 0)} no FASTA / {restr.get('registros_manifesto', 'não informado')} no manifesto "
+    f"(rótulo preservado: `{rotulo_text}`)"
+)
+pares = unmapped.get("pares_nao_montados", 0)
+tot_reads = unmapped.get("leituras_totais", 0)
+entered = unmapped.get("leituras_entradas_como_consulta")
+discarded = unmapped.get("leituras_descartadas_por_comprimento")
+min_bp = limits.get("min", 20)
+max_bp = limits.get("max", 100)
+print(f"- **Pares não montados existentes:** {pares} ({tot_reads} leituras R1+R2)")
+print(
+    f"- **Não montadas que entraram como consulta ({min_bp}–{max_bp} pb):** "
+    f"{entered if entered is not None else 'não avaliado'} "
+    f"(descartadas por comprimento: {discarded if discarded is not None else 'não avaliado'})"
+)
+if entered == 0:
+    print(f"- **Aviso sobre não montadas:** Nenhuma leitura não montada entrou como consulta ({unmapped.get('nota', '')}).")
+verificados = receipt.get("hashes_conferidos") or []
+nao_verificados = receipt.get("hashes_nao_conferidos") or []
+print(f"- **Integridade conferida por hash declarado:** {', '.join(verificados) if verificados else 'nenhum arquivo com hash declarado'}")
+print(f"- **Integridade não conferida (`nao_conferido`):** {', '.join(nao_verificados) if nao_verificados else 'nenhum'}")
+print()
+print(f"_Recibo de importação do Builder: `{sys.argv[1]}`_")
+PY
+)"
+fi
+
 {
   echo "# Summary – $SAMPLE"
   echo
   if [[ -n "$SEARCH_PROFILE_SECTION" ]]; then
     echo "$SEARCH_PROFILE_SECTION"
+    echo
+  fi
+  if [[ -n "$BUILDER_IMPORT_SECTION" ]]; then
+    echo "$BUILDER_IMPORT_SECTION"
     echo
   fi
   echo "## Assembly"

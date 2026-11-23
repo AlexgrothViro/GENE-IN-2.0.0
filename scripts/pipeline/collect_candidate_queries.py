@@ -20,6 +20,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evidence"))
 from common import sha256_file, write_json_atomic, write_text_atomic
 
 
+SHORT_READ_MIN_LEN = 20
+SHORT_READ_MAX_LEN = 100
+
+
 def collect(contigs: Path, short_fasta: Path | None = None,
             fastqs: list[Path] | None = None, rescue_fasta: Path | None = None,
             rescue_candidates: Path | None = None):
@@ -51,12 +55,45 @@ def collect(contigs: Path, short_fasta: Path | None = None,
     fasta(contigs, "contig", True)
     if short_fasta is not None:
         fasta(short_fasta, "assembled_short")
+    per_file_length_stats = []
+    total_reads_all = 0
+    accepted_reads_all = 0
+    discarded_reads_all = 0
+    below_min_all = 0
+    above_max_all = 0
     for path in fastqs or []:
         inputs.append({"path": str(path.resolve()), "kind": "short_read",
                        "sha256": sha256_file(path)})
+        file_total = 0
+        file_accepted = 0
+        file_below = 0
+        file_above = 0
         for name, sequence in iter_fastq(path):
-            if 20 <= len(sequence) <= 100:
+            file_total += 1
+            seq_len = len(sequence)
+            if seq_len < SHORT_READ_MIN_LEN:
+                file_below += 1
+            elif seq_len > SHORT_READ_MAX_LEN:
+                file_above += 1
+            else:
+                file_accepted += 1
                 add(name, sequence, "short_read")
+        file_discarded = file_below + file_above
+        total_reads_all += file_total
+        accepted_reads_all += file_accepted
+        discarded_reads_all += file_discarded
+        below_min_all += file_below
+        above_max_all += file_above
+        per_file_length_stats.append({
+            "path": str(path.resolve()),
+            "min_length_bp": SHORT_READ_MIN_LEN,
+            "max_length_bp": SHORT_READ_MAX_LEN,
+            "total_reads": file_total,
+            "accepted_reads": file_accepted,
+            "discarded_reads": file_discarded,
+            "below_min_length": file_below,
+            "above_max_length": file_above,
+        })
     if rescue_fasta is not None:
         if rescue_candidates is None:
             raise ValueError("rescue FASTA requires its candidate selection table")
@@ -74,9 +111,23 @@ def collect(contigs: Path, short_fasta: Path | None = None,
                 found.add(name)
         if found != hit_ids:
             raise ValueError("rescue selection contains query IDs absent from rescue FASTA")
-    return sequences, {"schema_version": "1.0", "deduplication": "exact_same_orientation",
-                       "count_unit": "source_occurrence_not_independent_template",
-                       "inputs": inputs, "queries": metadata}
+    return sequences, {
+        "schema_version": "1.0",
+        "deduplication": "exact_same_orientation",
+        "count_unit": "source_occurrence_not_independent_template",
+        "inputs": inputs,
+        "discarded_reads_by_length": {
+            "min_length_bp": SHORT_READ_MIN_LEN,
+            "max_length_bp": SHORT_READ_MAX_LEN,
+            "total_reads": total_reads_all,
+            "accepted_reads": accepted_reads_all,
+            "discarded_reads": discarded_reads_all,
+            "below_min_length": below_min_all,
+            "above_max_length": above_max_all,
+            "per_file": per_file_length_stats,
+        },
+        "queries": metadata,
+    }
 
 
 def main():
