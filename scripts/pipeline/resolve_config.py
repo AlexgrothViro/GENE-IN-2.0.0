@@ -102,7 +102,7 @@ TIER_A_FIELDS = (
 # bash scoping. Only the post-source value matters here.
 TIER_B_FIELDS = (
     "VELVET_K", "THREADS", "SPADES_PARAMS", "ADVANCED_KMERS",
-    "BLAST_TASK", "BLAST_WORD_SIZE", "BLAST_EVALUE", "CONTIGS", "BUILDER_DIR",
+    "BLAST_TASK", "BLAST_WORD_SIZE", "BLAST_EVALUE", "CONTIGS",
     "RAW_DIR", "QC_OUT_DIR", "QC_REPORT_DIR", "HOST_REMOVED_DIR",
     "SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE",
 )
@@ -144,7 +144,6 @@ DEFAULTS = {
     "BLAST_WORD_SIZE": "11",
     "BLAST_EVALUE": "1e-5",
     "CONTIGS": "",
-    "BUILDER_DIR": "",
     "RAW_DIR": "data/raw",
     "QC_OUT_DIR": "data/cleaned",
     "QC_REPORT_DIR": "results/qc",
@@ -341,14 +340,14 @@ def resolve_pipeline_config(
     threads = _int("THREADS", config_first("THREADS"), minimum=1, maximum=256)
     velvet_k = _int("VELVET_K", config_first("VELVET_K"), minimum=15, maximum=127)
 
-    host_filter_enabled = _normalize_host_filter_enabled(env_first("HOST_FILTER_ENABLED"))
-    host_index_prefix = resolve_path(env_first("HOST_INDEX_PREFIX"), repo_root)
-
     contigs = config_first("CONTIGS")
-    builder_dir = config_first("BUILDER_DIR")
-    if contigs and builder_dir:
-        raise ConfigError("Use --contigs ou --builder-dir, mas não ambos.")
+    builder_dir = cli.get("BUILDER_DIR", "")
+    if builder_dir and any(cli.get(key) for key in ("CONTIGS", "SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE")):
+        raise ConfigError("--builder-dir exige uma origem de entrada exclusiva.")
     if builder_dir:
+        if any(cli.get(key) for key in ("ASSEMBLER", "VELVET_K", "SPADES_PARAMS", "ADVANCED_KMERS")):
+            raise ConfigError("Opções de montagem não se aplicam à entrada --builder-dir.")
+        contigs = ""
         if analysis_strategy == "consensus":
             raise ConfigError(
                 "--builder-dir não pode ser combinado com --analysis-profile assembly-consensus: "
@@ -360,6 +359,8 @@ def resolve_pipeline_config(
         input_mode = "CONTIGS" if contigs else "READS"
     if contigs:
         contigs = resolve_path(contigs, repo_root)
+    host_filter_enabled = "false" if builder_dir else _normalize_host_filter_enabled(env_first("HOST_FILTER_ENABLED"))
+    host_index_prefix = "" if builder_dir else resolve_path(env_first("HOST_INDEX_PREFIX"), repo_root)
 
     raw_dir = resolve_path(config_first("RAW_DIR"), repo_root)
     sample_single = config_first("SAMPLE_SINGLE")
@@ -409,7 +410,7 @@ def resolve_pipeline_config(
             raise ConfigError(f"{name} deve ser true ou false.")
     if competition_enabled == "false":
         composite_db = subject_labels = ""
-    if remapping_enabled == "false":
+    if remapping_enabled == "false" or builder_dir:
         panel_fasta = panel_index = ""
 
     # --- Search profile contract (GEN-013) ---
@@ -419,6 +420,11 @@ def resolve_pipeline_config(
     # that asks for nothing still performs A and only A. Selecting B never
     # invents a panel: it requires the composite DB the operator curated.
     requested_profiles = parse_search_profiles(env_first("SEARCH_PROFILES"))
+    if builder_dir:
+        if "C" in parse_search_profiles(cli.get("SEARCH_PROFILES", "")):
+            raise ConfigError("O perfil de busca C não se aplica à entrada --builder-dir.")
+        requested_profiles = tuple(profile for profile in requested_profiles if profile != "C")
+        short_fragment["mode"] = short_fragment["blast"] = False
     if competition_enabled == "false" and "B" in requested_profiles:
         raise ConfigError("perfil B pedido, mas a competição está desligada")
     if "C" in requested_profiles:
@@ -471,8 +477,8 @@ def resolve_pipeline_config(
         "contigs": contigs,
         "builder_dir": builder_dir,
         "host_filter_enabled": host_filter_enabled,
-        "host_name": env_first("HOST_NAME"),
-        "host_accession": env_first("HOST_ACCESSION"),
+        "host_name": "" if builder_dir else env_first("HOST_NAME"),
+        "host_accession": "" if builder_dir else env_first("HOST_ACCESSION"),
         "host_index_prefix": host_index_prefix,
         "raw_dir": raw_dir,
         "qc_out_dir": resolve_path(config_first("QC_OUT_DIR"), repo_root),

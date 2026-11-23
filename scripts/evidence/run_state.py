@@ -55,7 +55,7 @@ STAGES = [
     ("evidence_classification", "Geração de evidências"),
     ("report_export", "Exportação do relatório"),
 ]
-V1_HANDOFF_STAGES = {"input_validation", "quality_control", "assembly", "initial_blast"}
+V1_HANDOFF_STAGES = {"input_validation", "quality_control", "assembly", "initial_blast", "candidate_collection"}
 TERMINAL_RUN_STATUSES = {"done", "done_with_warning", "blocked", "failed", "cancelled"}
 
 
@@ -348,7 +348,14 @@ def set_stage(state: dict, stage_id: str, status: str, message: str | None) -> N
         raise ValueError(f"invalid stage status: {status}")
     stage = next((item for item in state["stages"] if item["id"] == stage_id), None)
     if stage is None:
-        raise ValueError(f"unknown stage: {stage_id}")
+        if stage_id != "candidate_collection" or status != "running":
+            raise ValueError(f"unknown stage: {stage_id}")
+        # Only Builder runs execute this stage before handing off to Evidence V2.
+        stage = {"id": stage_id, "label": "Coleta de candidatos", "status": "pending",
+                 "started_at": None, "finished_at": None, "message": None}
+        stages = state["stages"]
+        position = next(index for index, item in enumerate(stages) if item["id"] == "initial_blast")
+        stages.insert(position + 1, stage)
     terminal = {"done", "warning", "blocked", "failed", "cancelled"}
     if stage["status"] in terminal:
         if status == stage["status"]:

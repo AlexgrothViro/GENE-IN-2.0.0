@@ -66,7 +66,7 @@ TIER_A_CONFIG_VARS=(
   QC_ADAPTER_R1 QC_ADAPTER_R2
 )
 TIER_B_CONFIG_VARS=(
-  VELVET_K THREADS SPADES_PARAMS ADVANCED_KMERS BLAST_TASK BLAST_WORD_SIZE BLAST_EVALUE CONTIGS BUILDER_DIR
+  VELVET_K THREADS SPADES_PARAMS ADVANCED_KMERS BLAST_TASK BLAST_WORD_SIZE BLAST_EVALUE CONTIGS
   RAW_DIR QC_OUT_DIR QC_REPORT_DIR HOST_REMOVED_DIR SAMPLE_R1 SAMPLE_R2 SAMPLE_SINGLE
 )
 RESOLVE_CONFIG_INCOMING_ARGS=()
@@ -117,7 +117,9 @@ Opções:
   --blast-word-size N       word size do BLAST
   --blast-evalue VALOR      e-value do BLAST
   --contigs ARQUIVO         usa contigs já montados como entrada (ignora montagem)
-  --builder-dir DIR         importa pasta de saída concluída do Gene-In Builder
+  --builder-dir DIR         importa pasta concluída do Gene-In Builder
+                            A busca padrão usa os contigs. A etapa Evidence V2
+                            recebe também os candidatos adicionais elegíveis.
   --search-profiles LISTA   perfis de busca explícitos (A, B, C ou combinação: "A,C").
                             Padrão: apenas A (contigs vs BLAST_DB) — B e C só rodam se pedidos.
   --skip-assembly           ignora a etapa de montagem (exige --contigs)

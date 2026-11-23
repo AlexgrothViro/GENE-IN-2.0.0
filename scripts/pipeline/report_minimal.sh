@@ -202,11 +202,18 @@ print(f"- **Versão do Builder:** `{receipt.get('builder_version', '')}` (commit
 print(f"- **Estado da execução do Builder:** `{receipt.get('builder_estado', '')}`")
 print(f"- **Status do Builder:** `{status}`")
 if status == "sem_registros":
-    print("> **Estado técnico:** `sem_registros` indica ausência de registros disponíveis após filtragem/montagem do Builder; nunca implica ausência biológica de vírus.")
+    print("> **Estado técnico:** `sem_registros` indica ausência de contigs ou fragmentos montados. Ainda pode haver leituras não montadas. O estado nunca implica ausência biológica de vírus.")
 print(
     f"- **Filtro de hospedeiro no Motor:** `{host_filter.get('status', 'not_applicable')}` "
-    f"(motivo: {host_filter.get('reason', 'filtro externo do Builder')})"
+    f"(motivo: {host_filter.get('reason', 'entrada importada do Builder')})"
 )
+applied = host_filter.get("builder_host_filter_applied")
+filter_status = "aplicado" if applied is True else "desligado" if applied is False else "sem informação no resumo"
+print(f"- **Filtro de hospedeiro no Builder:** {filter_status}.")
+if receipt.get("search_scope") == "evidence_v2":
+    print("- **Escopo da busca:** contigs na busca inicial. Candidatos adicionais elegíveis seguem para a etapa Evidence V2.")
+elif receipt.get("search_scope") == "contigs_only":
+    print("- **Escopo da busca:** somente contigs. Os demais candidatos são gravados como artefatos para inspeção.")
 print(f"- **Contigs (>= 200 pb):** {mat.get('contigs_ge_200_registros', 0)}")
 print(
     f"- **Fragmentos curtos (50–199 pb, sem duplicar contigs):** {mat.get('fragmentos_curtos_50_199_registros', 0)} "
@@ -227,12 +234,12 @@ min_bp = limits.get("min", 20)
 max_bp = limits.get("max", 100)
 print(f"- **Pares não montados existentes:** {pares} ({tot_reads} leituras R1+R2)")
 print(
-    f"- **Não montadas que entraram como consulta ({min_bp}–{max_bp} pb):** "
+    f"- **Leituras não montadas preparadas como candidatas ({min_bp}–{max_bp} pb):** "
     f"{entered if entered is not None else 'não avaliado'} "
     f"(descartadas por comprimento: {discarded if discarded is not None else 'não avaliado'})"
 )
 if entered == 0:
-    print(f"- **Aviso sobre não montadas:** Nenhuma leitura não montada entrou como consulta ({unmapped.get('nota', '')}).")
+    print(f"- **Aviso sobre não montadas:** Nenhuma leitura não montada foi preparada como candidata ({unmapped.get('nota', '')}).")
 verificados = receipt.get("hashes_conferidos") or []
 nao_verificados = receipt.get("hashes_nao_conferidos") or []
 print(f"- **Integridade conferida por hash declarado:** {', '.join(verificados) if verificados else 'nenhum arquivo com hash declarado'}")

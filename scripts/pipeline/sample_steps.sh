@@ -65,10 +65,6 @@ python3 "${SCRIPT_DIR}/resolve_config.py" pipeline \
   --out "$RESOLVED_CONFIG_JSON"
 eval "$(python3 "${SCRIPT_DIR}/resolve_config.py" emit-shell --in "$RESOLVED_CONFIG_JSON")"
 
-if [[ "$INPUT_MODE" == "BUILDER" ]]; then
-  python3 "${SCRIPT_DIR}/import_builder_output.py" validate --builder-dir "$BUILDER_DIR" >/dev/null
-fi
-
 # A identidade de DB só muda por ambiente/CLI (nunca pelo config file
 # sozinho); quando isso ocorre, REF_FASTA/BOWTIE2_INDEX de um DB anterior
 # ficam obsoletos e não devem sobreviver para os targets do Makefile.
@@ -158,10 +154,28 @@ record_database_preflight_failure() {
 evidence_state_status running running queued
 evidence_state_stage input_validation running "Validando FASTQ/FASTA, configuração e parâmetros."
 # --- Preflight: validar a entrada efetiva ---
+BUILDER_IMPORT_RECEIPT=""
 if [[ "$INPUT_MODE" == "CONTIGS" ]]; then
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$CONTIGS"
 elif [[ "$INPUT_MODE" == "BUILDER" ]]; then
-  python3 "${SCRIPT_DIR}/import_builder_output.py" validate --builder-dir "$BUILDER_DIR" >/dev/null
+  BUILDER_CONTIGS="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/contigs.fa"
+  BUILDER_SHORT_FASTA="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_builder_short_fragments.fa"
+  METADATA_FILE="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/assembly_metadata.env"
+  BUILDER_IMPORT_RECEIPT="${WORK_ROOT}/results/reports/${SAMPLE_NAME}_builder_import.json"
+  if python3 "${SCRIPT_DIR}/import_builder_output.py" stage --pipeline \
+    --builder-dir "$BUILDER_DIR" \
+    --sample "$SAMPLE_NAME" \
+    --analysis-profile "$ANALYSIS_PROFILE" \
+    --contigs-out "$BUILDER_CONTIGS" \
+    --short-out "$BUILDER_SHORT_FASTA" \
+    --metadata-out "$METADATA_FILE" \
+    --receipt-out "$BUILDER_IMPORT_RECEIPT" >/dev/null; then
+    :
+  else
+    builder_exit=$?
+    evidence_state_stage input_validation failed "Falha ao validar ou preparar a pasta do Builder."
+    exit "$builder_exit"
+  fi
 elif [[ -n "$SAMPLE_SINGLE" ]]; then
   if [[ ! -s "$SAMPLE_SINGLE" ]]; then
     log_fatal "Read single nao encontrado ou vazio: $SAMPLE_SINGLE — Verifique o arquivo."
@@ -251,7 +265,7 @@ echo "ADVANCED_KMERS: ${ADVANCED_KMERS:-automatico}"
 echo "BLAST_DB: $BLAST_DB"
 echo "BLAST: task=$BLAST_TASK word_size=$BLAST_WORD_SIZE evalue=$BLAST_EVALUE"
 if [[ "$INPUT_MODE" == "BUILDER" ]]; then
-  echo "[INFO] Filtro de hospedeiro não aplicável no Motor: filtragem externa realizada pelo Gene-In Builder."
+  echo "[INFO] Filtro de hospedeiro não aplicável no Motor: os dados chegam como saídas do Builder."
 elif [[ "$HOST_FILTER_ENABLED" == "false" || $SKIP_HOST_FILTER -eq 1 ]]; then
   log_warning "Filtro de hospedeiro desligado: leituras e contigs de outros organismos podem permanecer. Contig longo não estabelece origem viral; compare os comprimentos com as referências e revise os alinhamentos."
 fi
@@ -417,9 +431,7 @@ PY
 else
   log "[3/6] Filtro do hospedeiro ignorado"
   if [[ "$INPUT_MODE" == "BUILDER" ]]; then
-    echo "[INFO] Entrada do Gene-In Builder; filtro de hospedeiro não se aplica (motivo: filtro externo do Builder)."
-    HOST_FILTER_STATUS="not_applicable"
-    HOST_FILTER_REASON="filtro externo do Builder"
+    echo "[INFO] Filtro de hospedeiro do Motor não se aplica à importação do Builder."
   elif [[ "$INPUT_MODE" != "READS" ]]; then
     echo "[INFO] Entrada por contigs; filtro de hospedeiro não se aplica."
     HOST_FILTER_STATUS="not_applicable"
@@ -459,7 +471,6 @@ SF_FILTERED_TSV=""
 SF_COLLECT_FASTA=""
 RESCUE_QUERY_FASTA=""
 RESCUE_QUERY_BLAST=""
-BUILDER_IMPORT_RECEIPT=""
 BUILDER_STATUS=""
 BUILDER_UNMAPPED_INPUTS=()
 if [[ -n "$CONTIGS" ]]; then
@@ -478,26 +489,12 @@ if [[ -n "$CONTIGS" ]]; then
     echo "INPUT_MODE=\"CONTIGS\""
   } > "$METADATA_FILE"
 elif [[ "$INPUT_MODE" == "BUILDER" ]]; then
-  ASSEMBLY_CONTIGS="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/contigs.fa"
-  BUILDER_SHORT_FASTA="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_builder_short_fragments.fa"
-  METADATA_FILE="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/assembly_metadata.env"
-  BUILDER_IMPORT_RECEIPT="${WORK_ROOT}/results/reports/${SAMPLE_NAME}_builder_import.json"
-  mkdir -p "$(dirname "$ASSEMBLY_CONTIGS")" "$(dirname "$BUILDER_SHORT_FASTA")" "$(dirname "$BUILDER_IMPORT_RECEIPT")"
-  python3 "${SCRIPT_DIR}/import_builder_output.py" stage \
-    --builder-dir "$BUILDER_DIR" \
-    --sample "$SAMPLE_NAME" \
-    --analysis-profile "$ANALYSIS_PROFILE" \
-    --contigs-out "$ASSEMBLY_CONTIGS" \
-    --short-out "$BUILDER_SHORT_FASTA" \
-    --metadata-out "$METADATA_FILE" \
-    --receipt-out "$BUILDER_IMPORT_RECEIPT" >/dev/null
+  ASSEMBLY_CONTIGS="$BUILDER_CONTIGS"
   # shellcheck disable=SC1090
   source "$METADATA_FILE"
   ASSEMBLER_LABEL="${ASSEMBLER_USED:-builder}"
   SF_COLLECT_FASTA="$BUILDER_SHORT_FASTA"
-  BUILDER_UNMAPPED_INPUTS=()
-  [[ ! -f "${BUILDER_DIR}/nao_montadas_R1.fq.gz" ]] || BUILDER_UNMAPPED_INPUTS+=(--fastq "${BUILDER_DIR}/nao_montadas_R1.fq.gz")
-  [[ ! -f "${BUILDER_DIR}/nao_montadas_R2.fq.gz" ]] || BUILDER_UNMAPPED_INPUTS+=(--fastq "${BUILDER_DIR}/nao_montadas_R2.fq.gz")
+  BUILDER_UNMAPPED_INPUTS=(--fastq "${BUILDER_DIR}/nao_montadas_R1.fq.gz" --fastq "${BUILDER_DIR}/nao_montadas_R2.fq.gz")
   log_info "Saída do Builder validada e preparada: contigs=${ASSEMBLY_CONTIGS}, curtos_50_199=${BUILDER_SHORT_FASTA} (status=${BUILDER_STATUS:-})"
 elif [[ "$INPUT_MODE" == "READS" && $SHORT_READ_COUNT -gt 0 && $MAXIMUM_READ_LENGTH -le 20 && $VELVET_K -gt $MAXIMUM_READ_LENGTH && -z "$ADVANCED_KMERS" && -z "${SPADES_PARAMS:-}" ]]; then
   # The default SPAdes k-mer setup starts above this length; Velvet's
@@ -575,7 +572,7 @@ if [[ "${SHORT_FRAGMENT_MODE:-false}" == "true" && "$INPUT_MODE" != "BUILDER" &&
   fi
 fi
 
-  if [[ "${SHORT_FRAGMENT_BLAST:-false}" == "true" ]]; then
+  if [[ "${SHORT_FRAGMENT_BLAST:-false}" == "true" && "$INPUT_MODE" != "BUILDER" ]]; then
     log "[4.6/6] BLAST sensível dos fragmentos curtos"
     SF_UNIQUE="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_short_fragments_unique.fa"
     SF_RAW="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_short_fragments.fa"
@@ -781,12 +778,23 @@ CANDIDATE_QUERIES="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate
 CANDIDATE_MANIFEST="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_queries.json"
 CANDIDATE_SUPPLEMENT="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_supplement.fa"
 if [[ "$INPUT_MODE" == "BUILDER" ]]; then
-  BUILDER_COLLECT_ARGS=(--contigs "$ASSEMBLY_CONTIGS" --out "$CANDIDATE_QUERIES" --manifest "$CANDIDATE_MANIFEST" --supplement-out "$CANDIDATE_SUPPLEMENT")
-  [[ -z "${SF_COLLECT_FASTA:-}" ]] || BUILDER_COLLECT_ARGS+=(--short-fasta "$SF_COLLECT_FASTA")
-  (( ${#BUILDER_UNMAPPED_INPUTS[@]} == 0 )) || BUILDER_COLLECT_ARGS+=("${BUILDER_UNMAPPED_INPUTS[@]}")
-  python3 "$SCRIPT_DIR/collect_candidate_queries.py" "${BUILDER_COLLECT_ARGS[@]}"
-  python3 "$SCRIPT_DIR/import_builder_output.py" update-receipt \
-    --receipt "$BUILDER_IMPORT_RECEIPT" --collector-manifest "$CANDIDATE_MANIFEST" >/dev/null
+  BUILDER_COLLECT_ARGS=(
+    --contigs "$ASSEMBLY_CONTIGS" --short-fasta "$SF_COLLECT_FASTA"
+    --out "$CANDIDATE_QUERIES" --manifest "$CANDIDATE_MANIFEST" --supplement-out "$CANDIDATE_SUPPLEMENT"
+    --builder-receipt "$BUILDER_IMPORT_RECEIPT" "${BUILDER_UNMAPPED_INPUTS[@]}"
+  )
+  if [[ "${EVIDENCE_V2,,}" =~ ^(true|1|yes)$ ]]; then
+    BUILDER_COLLECT_ARGS+=(--evidence-v2)
+  fi
+  evidence_state_stage candidate_collection running "Conferindo e preparando os candidatos do Builder."
+  if python3 "$SCRIPT_DIR/collect_candidate_queries.py" "${BUILDER_COLLECT_ARGS[@]}"; then
+    evidence_state_stage candidate_collection done "Coleta de candidatos do Builder concluída."
+  else
+    collection_exit=$?
+    echo "[FATAL] [CANDIDATE_COLLECTION] Falha na coleta de candidatos do Builder (código $collection_exit)." >&2
+    evidence_state_stage candidate_collection failed "Falha na coleta de candidatos do Builder."
+    exit "$collection_exit"
+  fi
 fi
 REPORT="${WORK_ROOT}/results/reports/${SAMPLE_NAME}_summary.md"
 REPORT_ARGS=(--sample "$SAMPLE_NAME" --contigs "$ASSEMBLY_CONTIGS" --blast "$OUT" --out "$REPORT" --search-profile "$SEARCH_PROFILE_MANIFEST")

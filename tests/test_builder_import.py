@@ -74,6 +74,8 @@ def _make_builder_dir(
     write_manifest: bool = True,
     write_resumo: bool = True,
     declare_hashes: bool = False,
+    filter_stages: list[dict] | None = None,
+    declared_pairs: int | None = None,
 ) -> Path:
     base.mkdir(parents=True, exist_ok=True)
     if contigs is not None:
@@ -121,6 +123,10 @@ def _make_builder_dir(
 
     if write_resumo:
         resumo = {"versao": version, "status": status}
+        if filter_stages is not None:
+            resumo.setdefault("leituras", {})["filtro"] = filter_stages
+        if declared_pairs is not None:
+            resumo.setdefault("leituras", {})["pares_nao_montados"] = declared_pairs
         (base / "resumo.json").write_text(json.dumps(resumo, indent=2) + "\n", encoding="utf-8")
 
     return base
@@ -395,11 +401,98 @@ def test_collector_and_receipt_count_length_discarded_reads_per_file(tmp_path):
     assert updated["nao_montadas"]["leituras_entradas_como_consulta"] == 0
     assert updated["nao_montadas"]["leituras_descartadas_por_comprimento"] == 4
     assert "Nenhuma" in updated["nao_montadas"]["nota"]
+    assert updated["search_scope"] == "contigs_only"
+
+    _write_fastq_gz(bdir / "nao_montadas_R2.fq.gz", [("u1/2", "C" * 150), ("u2/2", "T" * 150)])
+    _, changed = collector.collect(
+        tmp_path / "s_contigs.fa",
+        fastqs=[bdir / "nao_montadas_R1.fq.gz", bdir / "nao_montadas_R2.fq.gz"],
+    )
+    um_manifest_path.write_text(json.dumps(changed), encoding="utf-8")
+    with pytest.raises(importer.BuilderImportError, match="mudou entre importação e coleta"):
+        importer.update_receipt_with_collector(receipt_path, um_manifest_path)
+
+    candidate = tmp_path / "candidate.fa"
+    candidate_manifest = tmp_path / "candidate.json"
+    supplement = tmp_path / "supplement.fa"
+    cmd = [
+        sys.executable, str(COLLECTOR_PATH), "--contigs", str(tmp_path / "s_contigs.fa"),
+        "--short-fasta", str(tmp_path / "s_short.fa"), "--builder-receipt", str(receipt_path),
+        "--fastq", str(bdir / "nao_montadas_R1.fq.gz"), "--fastq", str(bdir / "nao_montadas_R2.fq.gz"),
+        "--out", str(candidate), "--manifest", str(candidate_manifest), "--supplement-out", str(supplement),
+    ]
+    before = receipt_path.read_bytes()
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    assert result.returncode == 67
+    assert "BUILDER_COLLECTION_INVALID" in result.stderr
+    assert not any(path.exists() for path in (candidate, candidate_manifest, supplement))
+    assert receipt_path.read_bytes() == before
+
+    # Restage the changed but valid pair, then verify that altering a staged FASTA also blocks publication.
+    importer.stage_builder_output(
+        builder_dir=bdir, sample_name="S_150", contigs_out=tmp_path / "s_contigs.fa",
+        short_out=tmp_path / "s_short.fa", receipt_out=receipt_path,
+    )
+    _write_fasta(tmp_path / "s_short.fa", [("changed", "G" * 75)])
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    assert result.returncode == 67
+    assert "FASTA preparado pelo importador mudou" in result.stderr
+    assert not any(path.exists() for path in (candidate, candidate_manifest, supplement))
 
 
 # ---------------------------------------------------------------------------
 # Requirement 5: assembly-consensus rejected; builder not in assembler lists
 # ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"unmapped_r1": None, "unmapped_r2": None}, "Produto obrigatório"),
+        ({"unmapped_r1": [("a/1", "A")], "unmapped_r2": [("b/2", "A")]}, "IDs de reads"),
+        ({"unmapped_r1": [("SRR000001.1 1", "A")], "unmapped_r2": [("SRR000001.2 2", "A")]}, "IDs de reads"),
+        ({"unmapped_r1": [("read_1", "A")], "unmapped_r2": [("read_2", "A")]}, "IDs de reads"),
+        ({"unmapped_r1": [("read.1", "A")], "unmapped_r2": [("read_2", "A")]}, "IDs de reads"),
+        ({"unmapped_r1": [("", "A")], "unmapped_r2": [("", "A")]}, "Identificador FASTQ"),
+        ({"contigs": [("", "A" * 201)]}, "header FASTA"),
+        ({"unmapped_r1": [("a/1", "A")]}, "numero de reads diferente"),
+        ({"declared_pairs": 1}, "Contagem de pares"),
+        ({"contigs": [("c1", "A" * 200)], "fragments": [("c1", "A" * 200)]}, "Status do Builder"),
+        ({"status": "so_fragmentos"}, "Status do Builder"),
+    ],
+)
+def test_inconsistent_builder_products_are_rejected(tmp_path, changes, message):
+    options = dict(status="sem_registros", contigs=[], fragments=[], restricted=[],
+                   unmapped_r1=[], unmapped_r2=[])
+    directory = _make_builder_dir(tmp_path / "builder", **{**options, **changes})
+    with pytest.raises(importer.BuilderImportError, match=message):
+        importer.inspect_builder_dir(directory)
+
+
+@pytest.mark.parametrize(
+    "filter_stages, applied",
+    [(None, None), ([], False), ([{"motivo": "contaminantes"}], False), ([{"motivo": "hospedeiro"}], True)],
+)
+def test_builder_restricted_only_and_host_filter_provenance(tmp_path, filter_stages, applied):
+    directory = _make_builder_dir(
+        tmp_path / "builder", status="so_fragmentos", contigs=[], fragments=[],
+        restricted=[("restricted_1", "A" * 30)], unmapped_r1=[], unmapped_r2=[],
+        filter_stages=filter_stages, declared_pairs=0,
+    )
+    inspected = importer.inspect_builder_dir(directory)
+    assert inspected.short_fragments == []
+    assert inspected.receipt_payload["fragmentos_restritos"]["registros_fasta"] == 1
+    assert inspected.receipt_payload["host_filter"]["builder_host_filter_applied"] is applied
+
+
+def test_builder_metadata_check_does_not_read_sequence_data(tmp_path, monkeypatch):
+    directory = _make_builder_dir(
+        tmp_path / "builder", status="sem_registros", unmapped_r1=[], unmapped_r2=[],
+    )
+    def unexpected(*args, **kwargs):
+        pytest.fail("The metadata check opened a FASTQ.")
+    monkeypatch.setattr(importer, "validate_fastq", unexpected)
+    assert importer.read_builder_metadata(directory)[0] == directory
+
 
 def test_builder_dir_rejects_assembly_consensus_and_is_absent_from_assembler_lists(tmp_path):
     assert "builder" not in resolve_config.ASSEMBLER_CHOICES
@@ -466,6 +559,7 @@ def test_end_to_end_builder_ok_and_sem_registros(tmp_path):
         restricted_label="ESPECIFICIDADE_NAO_VALIDADA",
         unmapped_r1=[("u1/1", "A" * 150)],
         unmapped_r2=[("u1/2", "T" * 150)],
+        filter_stages=[],
     )
     out_ok = tmp_path / "run_ok"
     code_ok = pipeline_cli.run(
@@ -481,7 +575,7 @@ def test_end_to_end_builder_ok_and_sem_registros(tmp_path):
         "ASSEMBLY_FALLBACK=0",
         'INPUT_MODE="BUILDER"',
         'HOST_FILTER_STATUS="not_applicable"',
-        'HOST_FILTER_REASON="filtro externo do Builder"',
+        'HOST_FILTER_REASON="Builder executado sem filtro de hospedeiro"',
     ):
         assert expected in meta_text
 
@@ -505,10 +599,11 @@ def test_end_to_end_builder_ok_and_sem_registros(tmp_path):
     assert restr_seq not in cq_fa
 
     summary_ok = (out_ok / "results/reports/S_OK_summary.md").read_text(encoding="utf-8")
-    assert "filtro externo do Builder" in summary_ok
+    assert "Filtro de hospedeiro no Builder:** desligado" in summary_ok
+    assert "Escopo da busca:** somente contigs" in summary_ok
     assert "Filtro de hospedeiro desligado" not in summary_ok
     assert "ESPECIFICIDADE_NAO_VALIDADA" in summary_ok
-    assert "Nenhuma leitura não montada entrou como consulta" in summary_ok
+    assert "Nenhuma leitura não montada foi preparada como candidata" in summary_ok
 
     # Case B: status == "sem_registros" finishes with technical state, never claiming viral absence
     bdir_empty = _make_builder_dir(
@@ -518,8 +613,8 @@ def test_end_to_end_builder_ok_and_sem_registros(tmp_path):
         fragments=[],
         restricted=[],
         restricted_label="ESPECIFICIDADE_NAO_VALIDADA",
-        unmapped_r1=None,
-        unmapped_r2=None,
+        unmapped_r1=[],
+        unmapped_r2=[],
     )
     out_empty = tmp_path / "run_sem_registros"
     code_empty = pipeline_cli.run(
@@ -566,3 +661,153 @@ def test_end_to_end_builder_ok_and_sem_registros(tmp_path):
     assert len(frag_cq["queries"]) == 1
     assert next(iter(frag_cq["queries"].values()))["source_counts"] == {"assembled_short": 1}
 
+
+def test_builder_metadata_requires_restricted_file_if_declared(tmp_path):
+    directory = _make_builder_dir(
+        tmp_path / "builder", status="sem_registros", unmapped_r1=[], unmapped_r2=[],
+    )
+    manifest_path = directory / "manifesto_execucao.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["hashes"] = {"fragmentos_restritos.fasta": "a" * 64}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(importer.BuilderImportError, match="SHA-256 declarado"):
+        importer.read_builder_metadata(directory)
+    del manifest["hashes"]
+    manifest["fragmentos_restritos"]["registros"] = 1
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(importer.BuilderImportError, match="Produto obrigatório"):
+        importer.read_builder_metadata(directory)
+
+
+def test_builder_config_discards_inapplicable_host_and_search_settings(tmp_path):
+    args = dict(
+        repo_root=str(ROOT), incoming={}, sample_name="builder_test",
+        sourced={
+            "HOST_FILTER_ENABLED": "true", "HOST_NAME": "Saved host", "HOST_ACCESSION": "ID",
+            "HOST_INDEX_PREFIX": "/saved/index", "SEARCH_PROFILES": "A,C",
+            "SHORT_FRAGMENT_MODE": "true", "SHORT_FRAGMENT_BLAST": "true",
+        },
+    )
+    cli = {"BUILDER_DIR": str(tmp_path)}
+    resolved = resolve_config.resolve_pipeline_config(**args, cli=cli)
+    assert resolved["host_filter_enabled"] == "false"
+    assert not any(resolved[key] for key in ("host_name", "host_index_prefix", "host_accession"))
+    assert resolved["search_profile"]["selected"] == "A"
+    assert resolved["short_fragment"]["mode"] is resolved["short_fragment"]["blast"] is False
+    with pytest.raises(resolve_config.ConfigError, match="perfil de busca C"):
+        resolve_config.resolve_pipeline_config(**args, cli={**cli, "SEARCH_PROFILES": "A,C"})
+
+
+@pytest.mark.skipif(os.name != "posix", reason="The sample pipeline uses Bash")
+def test_builder_content_failure_precedes_tool_checks_and_is_typed(tmp_path):
+    directory = _make_builder_dir(
+        tmp_path / "builder", status="sem_registros",
+        unmapped_r1=[("sample.1", "ACGT")], unmapped_r2=[("sample.2", "ACGT")],
+    )
+    prefix = tmp_path / "unused_db"
+    Path(f"{prefix}.db-manifest.json").write_text("{}", encoding="utf-8")
+    output = tmp_path / "failed_import"
+    code = pipeline_cli.run(_cli_args(
+        builder_dir=directory, sample="BAD_PAIR", blast_db=prefix, output_root=output, evidence_v2=True,
+    ))
+    assert code == 2
+    receipt = json.loads((output / "execution.json").read_text(encoding="utf-8"))
+    assert receipt["failure_type"] == "INPUT_INVALID"
+    assert receipt["failed_stage"] == "input_validation"
+    assert receipt["exit_code"] == 2
+    assert not (output / "results/reports/BAD_PAIR_builder_import.json").exists()
+    log = (output / "logs/BAD_PAIR_pipeline.log").read_text(encoding="utf-8")
+    assert "BUILDER_INPUT_INVALID" in log
+    assert "Verificando ambiente" not in log
+
+
+@pytest.mark.parametrize("restricted_only", [False, True])
+@pytest.mark.skipif(not _has_real_tools(), reason="Requires POSIX and local bioinformatics tools")
+def test_end_to_end_empty_builder_candidate_sets_with_evidence(tmp_path, restricted_only):
+    prefix = _make_blast_db(tmp_path, "ACGT" * 65)
+    directory = _make_builder_dir(
+        tmp_path / "builder", status="so_fragmentos" if restricted_only else "sem_registros",
+        contigs=[], fragments=[], restricted=[("restricted", "A" * 30)] if restricted_only else [],
+        unmapped_r1=[], unmapped_r2=[],
+    )
+    output = tmp_path / "evidence"
+    assert pipeline_cli.run(_cli_args(
+        builder_dir=directory, sample="EMPTY", blast_db=prefix, output_root=output, evidence_v2=True, threads=1,
+    )) == 0
+    receipt = json.loads((output / "results/reports/EMPTY_builder_import.json").read_text(encoding="utf-8"))
+    assert receipt["search_scope"] == "evidence_v2"
+    candidates = json.loads((output / "results/short_fragments/EMPTY_candidate_queries.json").read_text(encoding="utf-8"))
+    assert candidates["queries"] == {}
+    assert receipt["fragmentos_restritos"]["registros_fasta"] == int(restricted_only)
+
+
+@pytest.mark.parametrize(("left", "right"), [
+    ("x/1", "x/1"), ("x/2", "x/2"), ("x/2", "x/1"), ("x/1", "x/2"),
+    ("SRR000001.1 1", "SRR000001.1 2"),
+])
+def test_builder_accepts_headers_normalized_like_the_producer(tmp_path, left, right):
+    directory = _make_builder_dir(
+        tmp_path / "builder", status="sem_registros", contigs=[], fragments=[],
+        unmapped_r1=[(left, "ACGT")], unmapped_r2=[(right, "ACGT")],
+    )
+    result = importer.inspect_builder_dir(directory)
+    assert result.receipt_payload["nao_montadas"]["pares_nao_montados"] == 1
+
+
+def test_builder_receipt_counts_the_hashed_stream_not_later_file_size(tmp_path, monkeypatch):
+    directory = _make_builder_dir(
+        tmp_path / "builder", status="sem_registros", contigs=[], fragments=[],
+        unmapped_r1=[], unmapped_r2=[],
+    )
+    r1_path = directory / "nao_montadas_R1.fq.gz"
+    original = r1_path.read_bytes()
+    validate_pair = importer.validate_fastq
+
+    def validate_then_append(*args, **kwargs):
+        count = validate_pair(*args, **kwargs)
+        with r1_path.open("ab") as handle:
+            handle.write(gzip.compress(b""))
+        return count
+
+    monkeypatch.setattr(importer, "validate_fastq", validate_then_append)
+    item = importer.inspect_builder_dir(directory).receipt_payload["produtos"][r1_path.name]
+    assert len(r1_path.read_bytes()) > len(original)
+    assert item["tamanho_bytes"] == len(original)
+    assert item["sha256_calculado"] == hashlib.sha256(original).hexdigest()
+
+
+def test_builder_old_receipt_and_missing_collector_inputs_fail_cleanly(tmp_path):
+    receipt_path = tmp_path / "old_receipt.json"
+    receipt_path.write_text(json.dumps({"nao_montadas": {"leituras_totais": 0}}), encoding="utf-8")
+    manifest_path = tmp_path / "collector.json"
+    manifest = {"discarded_reads_by_length": {"accepted_reads": 0, "discarded_reads": 0}}
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(importer.BuilderImportError, match="sem entradas válidas"):
+        importer.update_receipt_with_collector(receipt_path, manifest_path)
+    manifest["inputs"] = []
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(importer.BuilderImportError, match="sem inventário de FASTAs preparados"):
+        importer.update_receipt_with_collector(receipt_path, manifest_path)
+    assert "staged_inputs" not in json.loads(receipt_path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(("flag", "value"), [("spades_params", "extra"), ("advanced_kmers", "21,33")])
+@pytest.mark.skipif(os.name != "posix", reason="The sample pipeline uses Bash")
+def test_builder_rejects_assembly_arguments_before_reservation(tmp_path, flag, value):
+    output = tmp_path / "unused"
+    args = _cli_args(
+        builder_dir=tmp_path / "unused_builder", sample="fixture", blast_db=tmp_path / "unused_db",
+        output_root=output, **{flag: value},
+    )
+    with pytest.raises(ValueError, match="--" + flag.replace("_", "-")):
+        pipeline_cli.prepare(args, ROOT)
+    assert not output.exists()
+
+
+def test_builder_collection_uses_its_own_failure_stage():
+    assert pipeline_cli.classify_launcher_failure(
+        67, "[FATAL] [BUILDER_COLLECTION_INVALID] FASTQ mudou."
+    ) == ("INPUT_INVALID", "candidate_collection", "FASTQ mudou.")
+    assert pipeline_cli.classify_launcher_failure(1, "[FATAL] [CANDIDATE_COLLECTION]")[0:2] == (
+        "TOOL_FAILURE", "candidate_collection"
+    )

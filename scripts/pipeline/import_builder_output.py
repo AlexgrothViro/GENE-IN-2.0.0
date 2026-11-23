@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evidence"))
 from common import sha256_file, write_json_atomic, write_text_atomic  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from input_validation import iter_fasta, iter_fastq  # noqa: E402
+from input_validation import StreamDigest, iter_fasta, validate_fastq  # noqa: E402
 
 SCHEMA_VERSION = "1.0"
 ACCEPTED_BUILDER_VERSIONS = ("1.0.0",)
@@ -29,7 +29,6 @@ VALID_BUILDER_STATUSES = ("ok", "so_fragmentos", "sem_registros")
 
 CONTIG_MIN_LEN = 200
 SHORT_MIN_LEN = 50
-SHORT_MAX_LEN = 199
 COLLECTOR_READ_MIN_LEN = 20
 COLLECTOR_READ_MAX_LEN = 100
 
@@ -39,6 +38,7 @@ EXPECTED_PRODUCTS = (
     "nao_montadas_R1.fq.gz",
     "nao_montadas_R2.fq.gz",
 )
+RESTRICTED_FASTA = "fragmentos/fragmentos_restritos.fasta"
 SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -72,30 +72,11 @@ def _read_json_dict(path: Path, label: str) -> dict:
     return data
 
 
-def _read_fasta_records(path: Path) -> list[tuple[str, str]]:
+def _read_fasta_records(path: Path, digest) -> list[tuple[str, str]]:
     try:
-        size = path.stat().st_size
-    except OSError as exc:
-        raise BuilderImportError(f"Não foi possível acessar FASTA {path}: {exc}") from exc
-    if size == 0:
-        return []
-    try:
-        text = path.read_text(encoding="utf-8", errors="strict")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise BuilderImportError(f"Não foi possível ler FASTA {path}: {exc}") from exc
-    if not text.strip():
-        return []
-    try:
-        return [(name, seq.upper()) for name, seq in iter_fasta(path)]
-    except ValueError as exc:
+        return [(name, seq.upper()) for name, seq in iter_fasta(path, allow_empty=True, digest=digest)]
+    except (ValueError, OSError) as exc:
         raise BuilderImportError(f"FASTA inválido do Builder em {path}: {exc}") from exc
-
-
-def _read_fastq_records(path: Path) -> list[tuple[str, str]]:
-    try:
-        return [(name, seq.upper()) for name, seq in iter_fastq(path)]
-    except ValueError as exc:
-        raise BuilderImportError(f"FASTQ inválido do Builder em {path}: {exc}") from exc
 
 
 def _normalize_rel(rel: str) -> str:
@@ -141,8 +122,8 @@ def _status_technical_block(status: str) -> dict:
             "implica_ausencia_biologica": False,
             "descricao": (
                 "Estado técnico do Gene-In Builder: 'sem_registros' indica ausência de "
-                "registros utilizáveis após filtragem/montagem do Builder; nunca implica "
-                "ausência biológica de vírus na amostra."
+                "contigs ou fragmentos montados. A saída ainda pode conter leituras não montadas. "
+                "O estado não implica ausência biológica de vírus na amostra."
             ),
         }
     if status == "so_fragmentos":
@@ -151,8 +132,7 @@ def _status_technical_block(status: str) -> dict:
             "apenas_estado_tecnico": False,
             "implica_ausencia_biologica": False,
             "descricao": (
-                "Estado técnico do Gene-In Builder: apenas fragmentos curtos (50–199 pb), "
-                "sem contigs >= 200 pb."
+                "Estado técnico do Gene-In Builder: fragmentos curtos ou restritos, sem contigs."
             ),
         }
     return {
@@ -165,17 +145,18 @@ def _status_technical_block(status: str) -> dict:
 
 def _check_integrity(
     *,
-    builder_dir: Path,
     rel_path: str,
     declared_hashes: dict[str, str],
     hashes_conferidos: list[str],
     hashes_nao_conferidos: list[str],
+    digest: StreamDigest | None,
 ) -> tuple[str, str | None, str | None, int]:
-    path = builder_dir / rel_path
-    if not path.is_file():
-        return "nao_aplicavel_ausente", None, declared_hashes.get(rel_path), 0
-    actual_sha256 = sha256_file(path)
-    size_bytes = path.stat().st_size
+    if digest is None:
+        if rel_path in declared_hashes or Path(rel_path).name in declared_hashes:
+            raise BuilderImportError(f"Produto com SHA-256 declarado está ausente: {rel_path}.")
+        return "nao_aplicavel_ausente", None, None, 0
+    actual_sha256 = digest.hexdigest()
+    size_bytes = digest.size_bytes
     expected_sha256 = declared_hashes.get(rel_path) or declared_hashes.get(Path(rel_path).name)
     if expected_sha256 is not None:
         if actual_sha256.lower() != expected_sha256.lower():
@@ -189,8 +170,8 @@ def _check_integrity(
     return "nao_conferido", actual_sha256, None, size_bytes
 
 
-def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBuilderOutput:
-    """Validate a Builder output directory before any output files are written."""
+def read_builder_metadata(builder_dir: Path) -> tuple[Path, dict, dict | None]:
+    """Check manifest and product paths without reading sequence data."""
     resolved_dir = Path(builder_dir).expanduser().resolve()
     if not resolved_dir.is_dir():
         raise BuilderImportError(
@@ -199,7 +180,7 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
         )
 
     manifest_path = resolved_dir / "manifesto_execucao.json"
-    if not manifest_path.is_file():
+    if not manifest_path.resolve().is_relative_to(resolved_dir) or not manifest_path.is_file():
         raise BuilderImportError(
             f"manifesto_execucao.json ausente em {resolved_dir}. "
             "Execute o Gene-In Builder até a conclusão ou aponte para a pasta raiz de saída do Builder."
@@ -232,7 +213,7 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
     resumo: dict | None = None
     resumo_path = resolved_dir / "resumo.json"
     if resumo_path.exists():
-        if not resumo_path.is_file():
+        if not resumo_path.resolve().is_relative_to(resolved_dir) or not resumo_path.is_file():
             raise BuilderImportError(f"resumo.json inválido em {resumo_path}.")
         resumo = _read_json_dict(resumo_path, "resumo.json")
         resumo_status = resumo.get("status")
@@ -248,72 +229,55 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
                 f"e resumo.json ({resumo_version!r}) em {resolved_dir}."
             )
 
+    required = set(EXPECTED_PRODUCTS[2:])
+    if status in {"ok", "so_fragmentos"}:
+        required.add(EXPECTED_PRODUCTS[1])
+    if status == "ok":
+        required.add(EXPECTED_PRODUCTS[0])
+    restricted = manifest.get("fragmentos_restritos")
+    if isinstance(restricted, dict) and type(restricted.get("registros")) is int and restricted["registros"] > 0:
+        required.add(RESTRICTED_FASTA)
+    declared = _collect_declared_hashes(manifest, resumo)
+    for relative in (*EXPECTED_PRODUCTS, RESTRICTED_FASTA):
+        path = resolved_dir / relative
+        if not path.resolve().is_relative_to(resolved_dir) or (path.exists() and not path.is_file()):
+            raise BuilderImportError(f"Produto inválido do Builder: {path}.")
+        if not path.is_file():
+            if relative in required:
+                raise BuilderImportError(f"Produto obrigatório do Builder ausente: {relative}.")
+            if relative in declared or path.name in declared:
+                raise BuilderImportError(f"Produto com SHA-256 declarado está ausente: {relative}.")
+    return resolved_dir, manifest, resumo
+
+
+def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBuilderOutput:
+    """Validate products once during staging, including paired FASTQ in bounded memory."""
+    resolved_dir, manifest, resumo = read_builder_metadata(builder_dir)
+    version, estado, status = (manifest[key] for key in ("genein_builder", "estado", "status"))
     declared_hashes = _collect_declared_hashes(manifest, resumo)
     hashes_conferidos: list[str] = []
     hashes_nao_conferidos: list[str] = []
 
-    contigs_path = resolved_dir / "contigs.fasta"
-    fragments_path = resolved_dir / "fragmentos/fragmentos.fasta"
-    r1_path = resolved_dir / "nao_montadas_R1.fq.gz"
-    r2_path = resolved_dir / "nao_montadas_R2.fq.gz"
-
-    if contigs_path.exists() and not contigs_path.is_file():
-        raise BuilderImportError(f"Produto inválido (não é arquivo): {contigs_path}")
-    if fragments_path.exists() and not fragments_path.is_file():
-        raise BuilderImportError(f"Produto inválido (não é arquivo): {fragments_path}")
-    if r1_path.exists() and not r1_path.is_file():
-        raise BuilderImportError(f"Produto inválido (não é arquivo): {r1_path}")
-    if r2_path.exists() and not r2_path.is_file():
-        raise BuilderImportError(f"Produto inválido (não é arquivo): {r2_path}")
-
-    contigs = _read_fasta_records(contigs_path) if contigs_path.is_file() else []
-    fragments = _read_fasta_records(fragments_path) if fragments_path.is_file() else []
-
-    if bool(r1_path.is_file()) != bool(r2_path.is_file()):
-        missing_mate = "nao_montadas_R2.fq.gz" if r1_path.is_file() else "nao_montadas_R1.fq.gz"
-        raise BuilderImportError(
-            f"Par de reads não montadas incompleto em {resolved_dir}: ausente {missing_mate}. "
-            "Reexecute ou restaure a saída completa do Gene-In Builder."
+    contigs_path, fragments_path, r1_path, r2_path = (resolved_dir / rel for rel in EXPECTED_PRODUCTS)
+    digests = {rel: StreamDigest() for rel in (*EXPECTED_PRODUCTS, RESTRICTED_FASTA)
+               if rel in EXPECTED_PRODUCTS[2:] or (resolved_dir / rel).is_file()}
+    contigs = _read_fasta_records(contigs_path, digests[EXPECTED_PRODUCTS[0]]) if EXPECTED_PRODUCTS[0] in digests else []
+    fragments = _read_fasta_records(fragments_path, digests[EXPECTED_PRODUCTS[1]]) if EXPECTED_PRODUCTS[1] in digests else []
+    try:
+        pair_count = validate_fastq(
+            r1_path, r2_path, allow_empty=True, builder_pairing=True,
+            digests=(digests[EXPECTED_PRODUCTS[2]], digests[EXPECTED_PRODUCTS[3]]),
         )
+    except ValueError as exc:
+        raise BuilderImportError(f"FASTQs não montados inválidos: {exc}") from exc
 
-    r1_records = _read_fastq_records(r1_path) if r1_path.is_file() else []
-    r2_records = _read_fastq_records(r2_path) if r2_path.is_file() else []
-    if len(r1_records) != len(r2_records):
-        raise BuilderImportError(
-            f"Contagem divergente em não montadas: R1={len(r1_records)} leituras, "
-            f"R2={len(r2_records)} leituras em {resolved_dir}."
-        )
-
-    # Validate product presence according to status.
-    if status == "ok":
-        missing = [rel for rel in EXPECTED_PRODUCTS if not (resolved_dir / rel).is_file()]
-        if missing:
+    readings = (resumo or {}).get("leituras")
+    readings = readings if isinstance(readings, dict) else {}
+    if "pares_nao_montados" in readings:
+        declared_count = readings["pares_nao_montados"]
+        if type(declared_count) is not int or declared_count != pair_count:
             raise BuilderImportError(
-                f"Produtos obrigatórios para status='ok' ausentes em {resolved_dir}: "
-                f"{', '.join(missing)}. Execute novamente o Gene-In Builder."
-            )
-        if not contigs:
-            raise BuilderImportError(
-                f"status='ok' exige ao menos 1 contig em contigs.fasta ({contigs_path})."
-            )
-        if not fragments:
-            raise BuilderImportError(
-                f"status='ok' exige registros em fragmentos/fragmentos.fasta ({fragments_path})."
-            )
-    elif status == "so_fragmentos":
-        missing = [
-            rel
-            for rel in ("fragmentos/fragmentos.fasta", "nao_montadas_R1.fq.gz", "nao_montadas_R2.fq.gz")
-            if not (resolved_dir / rel).is_file()
-        ]
-        if missing:
-            raise BuilderImportError(
-                f"Produtos obrigatórios para status='so_fragmentos' ausentes em {resolved_dir}: "
-                f"{', '.join(missing)}."
-            )
-        if not any(SHORT_MIN_LEN <= len(seq) < CONTIG_MIN_LEN for _, seq in fragments):
-            raise BuilderImportError(
-                f"status='so_fragmentos' exige ao menos 1 fragmento de 50–199 pb em {fragments_path}."
+                f"Contagem de pares não montados divergente: resumo.json={declared_count!r}, FASTQs={pair_count}."
             )
 
     # Separate contigs vs 50-199 bp short subset without duplicating contigs.
@@ -338,12 +302,16 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
                 "Interrompendo importação para não inflar source_counts."
             )
 
+    if any(len(seq) < CONTIG_MIN_LEN for _, seq in contigs):
+        raise BuilderImportError("contigs.fasta contém um registro abaixo do comprimento mínimo de contig.")
+    if ignored_lt_50:
+        raise BuilderImportError("fragmentos.fasta contém registros reservados ao arquivo de fragmentos restritos.")
     produtos: dict[str, dict] = {}
     record_counts = {
         "contigs.fasta": len(contigs),
         "fragmentos/fragmentos.fasta": len(fragments),
-        "nao_montadas_R1.fq.gz": len(r1_records),
-        "nao_montadas_R2.fq.gz": len(r2_records),
+        "nao_montadas_R1.fq.gz": pair_count,
+        "nao_montadas_R2.fq.gz": pair_count,
     }
     for rel in EXPECTED_PRODUCTS:
         file_path = resolved_dir / rel
@@ -354,11 +322,11 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
         else:
             state = "presente_com_registros"
         integrity, actual_sha256, expected_sha256, size_bytes = _check_integrity(
-            builder_dir=resolved_dir,
             rel_path=rel,
             declared_hashes=declared_hashes,
             hashes_conferidos=hashes_conferidos,
             hashes_nao_conferidos=hashes_nao_conferidos,
+            digest=digests.get(rel),
         )
         produtos[rel] = {
             "presente": file_path.is_file(),
@@ -370,6 +338,10 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
             "sha256_esperado": expected_sha256,
         }
 
+    long_fragments = {(name, seq) for name, seq in fragments if len(seq) >= CONTIG_MIN_LEN}
+    if long_fragments != set(contigs):
+        raise BuilderImportError("Os contigs de fragmentos.fasta divergem dos registros de contigs.fasta.")
+
     # Restricted fragments (< 50 bp): count only, preserve label verbatim.
     raw_restr = manifest.get("fragmentos_restritos")
     restr_block = raw_restr if isinstance(raw_restr, dict) else {}
@@ -377,19 +349,36 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
     preserved_label = raw_label if isinstance(raw_label, str) and raw_label else None
     restr_files = restr_block.get("arquivos")
     restr_file_list = [str(item) for item in restr_files] if isinstance(restr_files, list) else []
-    restr_fasta_rel = next(
-        (_normalize_rel(item) for item in restr_file_list if str(item).lower().endswith((".fasta", ".fa", ".fna"))),
-        "fragmentos/fragmentos_restritos.fasta",
-    )
+    restr_fasta_rel = RESTRICTED_FASTA
     restr_fasta_path = resolved_dir / restr_fasta_rel
-    restr_records = _read_fasta_records(restr_fasta_path) if restr_fasta_path.is_file() else []
-    if restr_fasta_path.is_file():
+    restr_digest = digests.get(restr_fasta_rel)
+    restr_records = _read_fasta_records(restr_fasta_path, restr_digest) if restr_digest is not None else []
+    if any(not 0 < len(seq) < SHORT_MIN_LEN for _, seq in restr_records):
+        raise BuilderImportError("O FASTA de fragmentos restritos contém um registro fora da faixa restrita.")
+    if "registros" in restr_block and (
+        type(restr_block["registros"]) is not int or restr_block["registros"] != len(restr_records)
+    ):
+        raise BuilderImportError("Contagem de fragmentos restritos divergente entre manifesto e FASTA.")
+    status_found = "ok" if contigs else "so_fragmentos" if short_fragments or restr_records else "sem_registros"
+    if status != status_found:
+        raise BuilderImportError(
+            f"Status do Builder inconsistente com os produtos: manifesto={status!r}, arquivos={status_found!r}."
+        )
+    for section, count in (("contigs", len(contigs)), ("fragmentos", len(fragments)),
+                           ("contigs_restritos", len(restr_records))):
+        summary = (resumo or {}).get(section)
+        if isinstance(summary, dict) and "total" in summary:
+            declared_count = summary["total"]
+            if type(declared_count) is not int or declared_count != count:
+                raise BuilderImportError(f"Contagem de {section} divergente entre resumo.json e FASTA.")
+
+    if restr_digest is not None:
         restr_integrity, restr_sha, restr_expected, restr_size = _check_integrity(
-            builder_dir=resolved_dir,
             rel_path=restr_fasta_rel,
             declared_hashes=declared_hashes,
             hashes_conferidos=hashes_conferidos,
             hashes_nao_conferidos=hashes_nao_conferidos,
+            digest=restr_digest,
         )
         produtos[restr_fasta_rel] = {
             "presente": True,
@@ -402,8 +391,18 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
             "ingerido": False,
         }
 
-    pares_nao_montados = len(r1_records)
-    total_reads = len(r1_records) + len(r2_records)
+    total_reads = pair_count * 2
+    filter_stages = readings.get("filtro")
+    builder_host_filter = None
+    if isinstance(filter_stages, list) and all(
+        isinstance(item, dict) and isinstance(item.get("motivo"), str) for item in filter_stages
+    ):
+        builder_host_filter = any(item["motivo"] == "hospedeiro" for item in filter_stages)
+    filter_reason = "entrada importada do Builder"
+    if builder_host_filter is True:
+        filter_reason = "filtro de hospedeiro registrado pelo Builder"
+    elif builder_host_filter is False:
+        filter_reason = "Builder executado sem filtro de hospedeiro"
     if total_reads == 0:
         unmapped_note = "Nenhuma leitura não montada presente nos arquivos de saída do Builder."
     else:
@@ -423,7 +422,8 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
         "status_tecnico": _status_technical_block(status),
         "host_filter": {
             "status": "not_applicable",
-            "reason": "filtro externo do Builder",
+            "reason": filter_reason,
+            "builder_host_filter_applied": builder_host_filter,
         },
         "hashes_conferidos": sorted(hashes_conferidos),
         "hashes_nao_conferidos": sorted(hashes_nao_conferidos),
@@ -446,9 +446,9 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
             "manifesto_bruto": restr_block,
         },
         "nao_montadas": {
-            "pares_nao_montados": pares_nao_montados,
-            "leituras_r1": len(r1_records),
-            "leituras_r2": len(r2_records),
+            "pares_nao_montados": pair_count,
+            "leituras_r1": pair_count,
+            "leituras_r2": pair_count,
             "leituras_totais": total_reads,
             "leituras_entradas_como_consulta": 0 if total_reads == 0 else None,
             "consultas_unicas_origem_short_read": 0 if total_reads == 0 else None,
@@ -515,21 +515,26 @@ def stage_builder_output(
             "RESCUE_TRIGGERED=0",
             'INPUT_MODE="BUILDER"',
             'HOST_FILTER_STATUS="not_applicable"',
-            'HOST_FILTER_REASON="filtro externo do Builder"',
+            'HOST_FILTER_REASON="' + _shell_escape_double(inspected.receipt_payload["host_filter"]["reason"]) + '"',
             f'BUILDER_VERSION="{_shell_escape_double(inspected.version)}"',
             f'BUILDER_COMMIT="{_shell_escape_double(inspected.commit)}"',
             f'BUILDER_STATUS="{_shell_escape_double(inspected.status)}"',
         ]
         write_text_atomic(metadata_out, "\n".join(metadata_lines) + "\n")
 
+    inspected.receipt_payload["staged_inputs"] = {
+        "contig": {"path": str(contigs_out.resolve()), "sha256": sha256_file(contigs_out)},
+        "assembled_short": {"path": str(short_out.resolve()), "sha256": sha256_file(short_out)},
+    }
     write_json_atomic(receipt_out, inspected.receipt_payload)
     return inspected.receipt_payload
 
 
-def update_receipt_with_collector(receipt_path: Path, collector_manifest_path: Path) -> dict:
-    """Populate nao_montadas collector counts in an existing builder import receipt."""
+def builder_receipt_after_collection(
+    receipt_path: Path, manifest: dict, collector_manifest_path: Path, *, evidence_v2: bool = False
+) -> dict:
+    """Verify the collector inputs before preparing the final receipt."""
     receipt = _read_json_dict(receipt_path, "recibo de importação do Builder")
-    manifest = _read_json_dict(collector_manifest_path, "manifesto do coletor de consultas")
 
     discarded_block = manifest.get("discarded_reads_by_length")
     if not isinstance(discarded_block, dict):
@@ -554,6 +559,30 @@ def update_receipt_with_collector(receipt_path: Path, collector_manifest_path: P
     total_reads = int(unmapped.get("leituras_totais", 0) or 0)
     entered_reads = int(discarded_block.get("accepted_reads", 0) or 0)
     discarded_reads = int(discarded_block.get("discarded_reads", 0) or 0)
+    if total_reads != entered_reads + discarded_reads:
+        raise BuilderImportError("Os totais do coletor divergem dos FASTQs conferidos na importação.")
+    inputs = manifest.get("inputs")
+    if not isinstance(inputs, list) or any(
+        not isinstance(item, dict) or not all(isinstance(item.get(key), str) for key in ("path", "kind", "sha256"))
+        for item in inputs
+    ):
+        raise BuilderImportError(f"Manifesto do coletor sem entradas válidas: {collector_manifest_path}.")
+    expected_staged = receipt.get("staged_inputs")
+    if not isinstance(expected_staged, dict) or expected_staged.keys() != {"contig", "assembled_short"}:
+        raise BuilderImportError("Recibo do Builder sem inventário de FASTAs preparados. Importe a pasta novamente.")
+    fastq_inputs = {item["path"]: item["sha256"] for item in inputs if item["kind"] == "short_read"}
+    try:
+        builder_dir = Path(receipt["builder_dir"])
+        expected_fastqs = {rel: receipt["produtos"][rel]["sha256_calculado"] for rel in EXPECTED_PRODUCTS[2:]}
+    except (KeyError, TypeError) as exc:
+        raise BuilderImportError("Recibo do Builder sem inventário de FASTQs. Importe a pasta novamente.") from exc
+    for relative, expected in expected_fastqs.items():
+        if not isinstance(expected, str) or fastq_inputs.get(str((builder_dir / relative).resolve())) != expected:
+            raise BuilderImportError(f"FASTQ do Builder mudou entre importação e coleta: {relative}.")
+    staged = {item["kind"]: {"path": item["path"], "sha256": item["sha256"]}
+              for item in inputs if item["kind"] in {"contig", "assembled_short"}}
+    if staged != expected_staged:
+        raise BuilderImportError("FASTA preparado pelo importador mudou entre importação e coleta.")
     min_len = int(discarded_block.get("min_length_bp", COLLECTOR_READ_MIN_LEN))
     max_len = int(discarded_block.get("max_length_bp", COLLECTOR_READ_MAX_LEN))
 
@@ -561,12 +590,12 @@ def update_receipt_with_collector(receipt_path: Path, collector_manifest_path: P
         note = "Nenhuma leitura não montada existia nos arquivos R1/R2 do Builder (0 pares)."
     elif entered_reads == 0:
         note = (
-            f"Nenhuma das {total_reads} leituras não montadas entrou como consulta: "
+            f"Nenhuma das {total_reads} leituras não montadas foi preparada como candidata: "
             f"todas as {discarded_reads} foram descartadas fora da janela {min_len}–{max_len} pb."
         )
     else:
         note = (
-            f"{entered_reads} de {total_reads} leituras não montadas entraram como consulta na janela "
+            f"{entered_reads} de {total_reads} leituras não montadas foram preparadas como candidatas na janela "
             f"{min_len}–{max_len} pb ({discarded_reads} descartadas por comprimento)."
         )
 
@@ -585,6 +614,17 @@ def update_receipt_with_collector(receipt_path: Path, collector_manifest_path: P
         }
     )
 
+    receipt["search_scope"] = "evidence_v2" if evidence_v2 else "contigs_only"
+    return receipt
+
+
+def update_receipt_with_collector(
+    receipt_path: Path, collector_manifest_path: Path, *, evidence_v2: bool = False
+) -> dict:
+    manifest = _read_json_dict(collector_manifest_path, "manifesto do coletor de consultas")
+    receipt = builder_receipt_after_collection(
+        receipt_path, manifest, collector_manifest_path, evidence_v2=evidence_v2
+    )
     write_json_atomic(receipt_path, receipt)
     return receipt
 
@@ -596,6 +636,8 @@ def main() -> int:
     validate_p = subparsers.add_parser("validate", help="Validate Builder output directory without writing.")
     validate_p.add_argument("--builder-dir", type=Path, required=True)
     validate_p.add_argument("--sample", default="")
+    validate_p.add_argument("--metadata-only", action="store_true",
+                            help="Check the manifest and file presence without reading sequence data.")
 
     stage_p = subparsers.add_parser("stage", help="Validate and stage Builder outputs.")
     stage_p.add_argument("--builder-dir", type=Path, required=True)
@@ -605,14 +647,19 @@ def main() -> int:
     stage_p.add_argument("--receipt-out", type=Path, required=True)
     stage_p.add_argument("--metadata-out", type=Path)
     stage_p.add_argument("--analysis-profile", default="default")
+    stage_p.add_argument("--pipeline", action="store_true", help=argparse.SUPPRESS)
 
     update_p = subparsers.add_parser("update-receipt", help="Update receipt with collector read counts.")
     update_p.add_argument("--receipt", type=Path, required=True)
     update_p.add_argument("--collector-manifest", type=Path, required=True)
+    update_p.add_argument("--evidence-v2", action="store_true")
 
     args = parser.parse_args()
     try:
         if args.command == "validate":
+            if args.metadata_only:
+                read_builder_metadata(args.builder_dir)
+                return 0
             inspected = inspect_builder_dir(args.builder_dir, sample_name=args.sample)
             print(
                 json.dumps(
@@ -640,9 +687,14 @@ def main() -> int:
             )
             print(json.dumps({"receipt": str(args.receipt_out), "status": payload["builder_status"]}, ensure_ascii=False))
             return 0
-        update_receipt_with_collector(args.receipt, args.collector_manifest)
+        update_receipt_with_collector(
+            args.receipt, args.collector_manifest, evidence_v2=args.evidence_v2
+        )
         return 0
-    except (BuilderImportError, OSError, ValueError) as exc:
+    except BuilderImportError as exc:
+        print(f"[FATAL] [BUILDER_INPUT_INVALID] {exc}", file=sys.stderr)
+        return 66 if getattr(args, "pipeline", False) else 2
+    except (OSError, ValueError) as exc:
         print(f"[FATAL] {exc}", file=sys.stderr)
         return 2
 
