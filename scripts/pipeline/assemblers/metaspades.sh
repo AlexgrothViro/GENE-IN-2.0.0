@@ -49,12 +49,6 @@ if ! [[ "$THREADS" =~ ^[1-9][0-9]*$ ]]; then
   log_error "THREADS deve ser um inteiro positivo: '$THREADS'."
 fi
 
-# Forçar offset 33 para dados sintéticos do pipeline para evitar falhas do auto-detector
-if [[ "$SAMPLE" == "DEMO" || "$SAMPLE" == "nohits" ]]; then
-  if [[ " ${SPADES_PARAMS} " != *" --phred-offset "* ]]; then
-    SPADES_PARAMS="${SPADES_PARAMS} --phred-offset 33"
-  fi
-fi
 
 RAW_DIR="$(resolve_path "${RAW_DIR:-data/raw}")"
 ASSEMBLY_DIR="$(resolve_path "${ASSEMBLY_DIR:-data/assemblies}")"
@@ -187,6 +181,15 @@ if ! SAFE_PARAMS="$(genein_spades_params_with_memory "$SAFE_PARAMS" "metaSPAdes"
   exit 75
 fi
 read -r -a SAFE_PARAMS_ARGS <<< "$SAFE_PARAMS"
+
+# Phred offset read from the input itself: SPAdes' own detector stops with
+# "Failed to determine offset!" on constant qualities (scripts/lib/phred_offset.py).
+if [[ " ${SAFE_PARAMS} " != *" --phred-offset "* ]]; then
+  PHRED_OFFSET="$(python3 "${SCRIPTS_ROOT}/lib/phred_offset.py" "$RAW1")"
+  SAFE_PARAMS="${SAFE_PARAMS:+$SAFE_PARAMS }--phred-offset ${PHRED_OFFSET}"
+  read -r -a SAFE_PARAMS_ARGS <<< "$SAFE_PARAMS"
+  log_info "[metaSPAdes] --phred-offset ${PHRED_OFFSET} (detectado nas primeiras leituras)."
+fi
 
 # Criar ambiente temporário curto livre de espaços/parênteses para evitar bugs do spades.py
 # mktemp creates a new private (0700) directory, so another user cannot pre-create it.

@@ -16,7 +16,7 @@ class InstallLinuxIdentityTests(unittest.TestCase):
 
     def test_placeholder_is_replaced_by_the_real_commit(self):
         script = (ROOT / "install_linux.sh").read_text(encoding="utf-8")
-        self.assertIn('git -C "$ROOT" rev-parse HEAD', script)
+        self.assertIn('git -c safe.directory="$ROOT" -C "$ROOT" rev-parse HEAD', script)
         self.assertIn('> "$INSTALL_DIR/SOURCE_COMMIT"', script)
 
 

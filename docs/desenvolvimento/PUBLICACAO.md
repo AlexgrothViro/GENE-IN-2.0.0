@@ -39,8 +39,8 @@ Estado em 01/12/2026. Esta pasta não entra no pacote distribuído. A ordem impo
 
 ## Privacidade (antes de tornar Desktop ou Builder públicos)
 
-- O histórico do Builder tem o nome de usuário `/home/mestradoalex` (108 linhas), `C:/Users/Admin` e o nome de máquina `MICRO-001`; o do Desktop tem `C:\Users\Admin` e o nome da VM `GENEIN-TEST`. A árvore atual dos dois já foi limpa nestes PRs, mas o histórico continua. Recomendado: publicar cada um como repositório novo com um único commit da árvore final (squash), mantendo o privado atual como arquivo.
-- No motor (já público), o ramo remoto `trabalho/software-builder` tem `/home/mestradoalex` e `MICRO-001`. Apague-o (*Branches → trabalho/software-builder → Delete*). Os commits seguem acessíveis por SHA até a coleta do GitHub; se isso importar, peça a remoção ao GitHub Support.
+- O histórico do Builder tem caminhos com o nome de usuário pessoal (108 linhas), o usuário do Windows e o nome da máquina de trabalho; o do Desktop tem o usuário do Windows e o nome da VM de teste. A árvore atual dos dois já foi limpa nestes PRs, mas o histórico continua. Recomendado: publicar cada um como repositório novo com um único commit da árvore final (squash), mantendo o privado atual como arquivo.
+- No motor (já público), o ramo remoto `trabalho/software-builder` tem caminhos com o nome de usuário pessoal e o nome da máquina de trabalho. Apague-o (*Branches → trabalho/software-builder → Delete*). Os commits seguem acessíveis por SHA até a coleta do GitHub; se isso importar, peça a remoção ao GitHub Support.
 - Ative *Settings → Emails → Keep my email private*. Os commits destes PRs já usam o endereço `noreply` do GitHub.
 
 ## Pendências técnicas que ficaram registradas

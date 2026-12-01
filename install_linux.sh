@@ -91,7 +91,9 @@ rsync -a \
 # /opt/genein has no .git, so genein --version reads SOURCE_COMMIT. In a checkout that
 # file still holds the git-archive placeholder: record the real commit instead.
 if ! grep -Eq '^[0-9a-f]{40}$' "$INSTALL_DIR/SOURCE_COMMIT" 2>/dev/null; then
-  if commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" && [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+  # Under sudo the checkout belongs to another user and git refuses it ("dubious ownership")
+  # unless this one read is allowed explicitly.
+  if commit="$(git -c safe.directory="$ROOT" -C "$ROOT" rev-parse HEAD 2>/dev/null)" && [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
     printf '%s\n' "$commit" > "$INSTALL_DIR/SOURCE_COMMIT"
   else
     echo "[AVISO] Commit da fonte desconhecido: 'genein --version' vai mostrar 'commit unavailable'." >&2

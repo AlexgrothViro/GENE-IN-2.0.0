@@ -53,12 +53,6 @@ if ! [[ "$THREADS" =~ ^[1-9][0-9]*$ ]]; then
   log_error "THREADS deve ser um inteiro positivo: '$THREADS'."
 fi
 
-# Forçar offset 33 para dados sintéticos do pipeline para evitar falhas do auto-detector
-if [[ "$SAMPLE" == "DEMO" || "$SAMPLE" == "nohits" ]]; then
-  if [[ " ${SPADES_PARAMS} " != *" --phred-offset "* ]]; then
-    SPADES_PARAMS="${SPADES_PARAMS} --phred-offset 33"
-  fi
-fi
 
 # Memory ceiling derived from what this machine can give now (scripts/lib/memory.sh).
 # shellcheck disable=SC1091
@@ -163,6 +157,15 @@ HAMMER_BYPASS=""
 if [[ "$OUTDIR" == *" "* || "$OUTDIR" == *"("* || "$OUTDIR" == *")"* ]]; then
   HAMMER_BYPASS="--only-assembler"
   log_info "[SPAdes] AVISO: Caminho de saída contém espaços ou parênteses. Forçando '--only-assembler' para evitar travamento do BayesHammer."
+fi
+
+# Phred offset read from the input itself: SPAdes' own detector stops with
+# "Failed to determine offset!" on constant qualities (scripts/lib/phred_offset.py).
+if [[ " ${SPADES_PARAMS} " != *" --phred-offset "* ]]; then
+  PHRED_OFFSET="$(python3 "${SCRIPTS_ROOT}/lib/phred_offset.py" "${RAW_SINGLE:-$RAW1}")"
+  SPADES_PARAMS="${SPADES_PARAMS:+$SPADES_PARAMS }--phred-offset ${PHRED_OFFSET}"
+  read -r -a SPADES_ARGS <<< "$SPADES_PARAMS"
+  log_info "[SPAdes] --phred-offset ${PHRED_OFFSET} (detectado nas primeiras leituras)."
 fi
 
 # Criar ambiente temporário curto livre de espaços/parênteses para evitar bugs do spades.py
