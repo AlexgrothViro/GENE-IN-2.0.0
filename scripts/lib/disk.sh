@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Free-space gate used before large downloads and index builds.
 # Usage: genein_require_free_gib <directory> <GiB> <what is about to be written>
 # The directory may not exist yet: the nearest existing parent is measured.

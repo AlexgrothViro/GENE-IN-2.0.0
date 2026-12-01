@@ -1,6 +1,6 @@
 # Instalação e reprodução
 
-Guia da **2.0.2**, integração de memória sobre a distribuição 2.0.1. O [guia inicial](../README.md) apresenta o programa; a [nota da integração](integracao-memoria-22out.md) explica o processamento em disco, e o [histórico](../CHANGELOG.md) conserva os fechamentos anteriores. A instalação prepara a fonte e as ferramentas; bancos, índices de hospedeiro e dados de pesquisa são preparados separadamente.
+Guia da **2.0.2**, integração de memória sobre a distribuição 2.0.1. O [guia inicial](../README.pt-BR.md) apresenta o programa; a [nota da integração](integracao-memoria-22out.md) explica o processamento em disco, e o [histórico](../CHANGELOG.md) conserva os fechamentos anteriores. A instalação prepara a fonte e as ferramentas; bancos, índices de hospedeiro e dados de pesquisa são preparados separadamente.
 
 ## Plataformas e pré-requisitos
 
@@ -59,7 +59,7 @@ Na 2.0.0, Make, os scripts e o painel liam só o `config/picornavirus.env` da fo
 
 ## Painel e hospedagem local
 
-O comando `bash run_linux.sh` abre o servidor em loopback (`127.0.0.1`), com porta inicial 8000. Se estiver ocupada, tenta as próximas portas dentro do limite documentado. Use sempre o endereço impresso no terminal; veja [portas do painel](dashboard-portas.md).
+O comando `bash run_linux.sh` abre o servidor em loopback (`127.0.0.1`), com porta inicial 8000. Se estiver ocupada, tenta as próximas portas dentro do limite documentado. Use sempre o endereço completo impresso no terminal, que inclui a chave de sessão `?t=...`; veja [portas do painel](dashboard-portas.md). Fechar o terminal interrompe uma análise em andamento.
 
 Para solicitar outra porta:
 

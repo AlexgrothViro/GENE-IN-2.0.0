@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Gera benchmark preliminar (operacional) a partir de artefatos já produzidos."""
 
 from __future__ import annotations

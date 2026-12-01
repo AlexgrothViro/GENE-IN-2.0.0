@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # This module is sourced by run_sample.sh; its variables are consumed there.
 # shellcheck disable=SC2034
 set -euo pipefail

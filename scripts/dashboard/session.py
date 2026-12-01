@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Session checks for the local dashboard.
 
 Binding to 127.0.0.1 keeps other computers out, but not other web sites open in the same

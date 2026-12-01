@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """1. Reader — lê artefatos Evidence V2 promovidos. Somente leitura."""
 from __future__ import annotations
 

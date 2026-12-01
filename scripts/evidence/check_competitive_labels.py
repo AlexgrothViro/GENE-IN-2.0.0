@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Preflight equality of database accessions and label identifiers."""
 import argparse
 import hashlib

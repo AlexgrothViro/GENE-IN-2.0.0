@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Descoberta somente-leitura de execuções de mapeamento direto.
 
 Somente execuções completas, com manifesto e hashes consistentes, são exibidas.

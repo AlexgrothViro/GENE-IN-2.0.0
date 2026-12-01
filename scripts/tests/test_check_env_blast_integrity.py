@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """check_env must not claim success after a corrupt BLAST DB or invalid manifest."""
 from __future__ import annotations
 

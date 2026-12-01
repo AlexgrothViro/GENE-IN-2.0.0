@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real HTTP and public CLI configuration boundaries; stop before processing."""
 import json
 import os

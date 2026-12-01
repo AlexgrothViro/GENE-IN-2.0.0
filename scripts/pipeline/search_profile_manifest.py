@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Freeze which search profile (GEN-013 A/B/C) a run actually performed.
 
 ``resolve_config.py`` decides the profile identity once, from the flags the

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { createElement } from "./dom.js";
 import { evidenceLabel } from "./adapters.js";
 

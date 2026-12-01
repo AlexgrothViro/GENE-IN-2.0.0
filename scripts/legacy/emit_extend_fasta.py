@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 import os
 import sys, csv
 from common import REPO_ROOT, WORK_DIR

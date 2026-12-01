@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """BLAST -db values and FASTA references cannot carry extra arguments or garbage."""
 import sys
 import tempfile

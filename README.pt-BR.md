@@ -1,7 +1,7 @@
 # Gene-In
 
-[![Engineering tests](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/workflows/engineering-tests.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Engineering tests](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL2-lightgrey)
 ![Version](https://img.shields.io/badge/version-2.0.2-informational)
 
@@ -22,6 +22,7 @@ Foi pensado para dados fragmentados, como amostras degradadas ou de baixa cobert
 - [Executar uma análise](#executar-uma-análise)
 - [Saídas](#saídas)
 - [Limitações e estado da validação](#limitações-e-estado-da-validação)
+- [Programas relacionados](#programas-relacionados)
 - [Citação](#citação) · [Problemas](#problemas) · [Licença](#licença)
 
 ## Como funciona
@@ -55,18 +56,25 @@ O painel e a linha de comando chamam os mesmos scripts. A organização dos dire
 
 Plataformas suportadas: **Linux x86_64** ou **Windows x86_64 com WSL2/Ubuntu**. macOS e ARM não são suportados. A primeira instalação precisa de internet. Ela cria um ambiente conda fixado, por padrão em `~/.gene-in-bundle` (para mudar, defina `GENEIN_BUNDLE_DIR`). Depois de instalar, não mova a pasta da fonte.
 
+O que é preciso:
+
+- **Disco:** cerca de 6 GB livres para o ambiente, mais espaço para bancos e resultados. Para uma amostra do porte de 300.000 pares de leituras, o diagnóstico do ambiente pede 45 GB livres.
+- **Memória:** a montagem precisa de pelo menos 2 GiB livres. SPAdes e metaSPAdes recebem um limite de memória (`-m`) igual à memória livre menos 1 GiB; sugerimos 8 GB de RAM ou mais. No WSL2, a máquina Linux recebe por padrão metade da RAM do Windows; para mudar, use `memory=` no `.wslconfig`.
+
+O `bundle/install_wsl.sh` funciona em qualquer Linux x86_64; o nome é histórico.
+
 ```bash
-git clone https://github.com/AlexgrothViro/GENE-IN-2.0.0.git
-cd GENE-IN-2.0.0
+git clone https://github.com/AlexgrothViro/Gene-In.git
+cd Gene-In
 bash bundle/install_wsl.sh       # instala fastp, BLAST+, Bowtie2, SPAdes, Velvet, ...
 bash bundle/run.sh test-env      # confere o ambiente
 ```
 
-No Windows: extraia o pacote numa pasta permanente, execute `INSTALAR_GENEIN.bat` e depois `ABRIR_GENEIN.bat`. Pré-requisitos, pastas de dados separadas e solução de problemas estão em [docs/installation-reproducibility.md](docs/installation-reproducibility.md).
+No Windows, com WSL2: baixe o ZIP da versão mais recente em [Releases](https://github.com/AlexgrothViro/Gene-In/releases), ou clone o repositório, numa pasta permanente; depois execute `INSTALAR_GENEIN.bat` e `ABRIR_GENEIN.bat` a partir dela. Há também um aplicativo com instalador, o [Gene-In Desktop](#programas-relacionados). Pré-requisitos, pastas de dados separadas e solução de problemas estão em [docs/installation-reproducibility.md](docs/installation-reproducibility.md).
 
 ## Demonstração rápida
 
-Nem a fonte nem o pacote trazem banco de referência ou leituras de exemplo. A demonstração baixa do NCBI uma referência pequena de teschovírus suíno (PTV) e simula 2.000 pares de leituras a partir dela:
+Nem a fonte nem o pacote trazem banco de referência ou leituras de exemplo. A demonstração baixa do NCBI as sequências de teschovírus suíno (PTV) e simula 2.000 pares de leituras a partir de uma delas: a primeira cujo título diz "complete genome" (o comando mostra qual). A ordem do NCBI pode mudar, então a sequência escolhida pode variar entre instalações:
 
 ```bash
 bash bundle/run.sh db DB=ptv                 # baixa a referência PTV e cria os índices BLAST e Bowtie2
@@ -88,18 +96,18 @@ bash bundle/run.sh db DB=meu_banco REF_FASTA=/dados/referencia.fa \
   BLAST_DB=/dados/blastdb/meu_banco BOWTIE2_INDEX=/dados/bowtie2/meu_banco
 ```
 
-`bash bundle/run.sh db-list` lista os perfis NCBI incluídos. Cada banco ganha um `.db-manifest.json` com os hashes e as versões das ferramentas usadas para criá-lo. O `genein run` recusa um banco sem esse arquivo. Guarde o FASTA, a consulta e a data de cada banco usado. Detalhes em [docs/uso-e-bancos.md](docs/uso-e-bancos.md).
+`bash bundle/run.sh db-list` lista os perfis NCBI incluídos. Uma consulta com mais de 20.000 sequências para e pede `DB_RETMAX=<n>` ou `DB_ALLOW_LARGE=1`. Cada banco ganha um `.db-manifest.json` com os hashes e as versões das ferramentas usadas para criá-lo. O `genein run` recusa um banco sem esse arquivo. Guarde o FASTA, a consulta e a data de cada banco usado. Detalhes em [docs/uso-e-bancos.md](docs/uso-e-bancos.md).
 
 ## Executar uma análise
 
-**Painel.** Rode `bash run_linux.sh` (ou `ABRIR_GENEIN.bat`) e abra o endereço `127.0.0.1` que aparecer no terminal. Depois:
+**Painel.** Rode `bash run_linux.sh` (ou `ABRIR_GENEIN.bat`) e abra o endereço completo que aparecer no terminal (`http://127.0.0.1:8000/?t=...`). A parte `t=` é uma chave de sessão que muda a cada início: outros sites abertos no mesmo navegador não conseguem usar o painel. Depois:
 
 1. Em **Nova análise → Banco**, selecione ou prepare um banco.
 2. Escolha as leituras de uma amostra e o montador (ou MULTI).
 3. Opcional: informe adaptadores, um índice de hospedeiro, um painel decoy ou o remapeamento.
 4. Leia o estado, os avisos e o suporte, e então exporte os candidatos.
 
-O painel atende só em 127.0.0.1. Para encerrar, use Ctrl+C. As ferramentas do painel estão descritas em [docs/painel-e-opcoes.md](docs/painel-e-opcoes.md).
+O painel atende só em 127.0.0.1. Para encerrar, use Ctrl+C; fechar o terminal também interrompe uma análise em andamento. As ferramentas do painel estão descritas em [docs/painel-e-opcoes.md](docs/painel-e-opcoes.md).
 
 **Linha de comando.** Toda análise passa por `bash bundle/run.sh genein run`:
 
@@ -128,7 +136,7 @@ O painel atende só em 127.0.0.1. Para encerrar, use Ctrl+C. As ferramentas do p
 | `evidence_report.md`, `sample_evidence.json` | Estado, loci, cobertura, suporte, competição e avisos |
 | `execution.json` | Registro técnico da execução: versão, commit, parâmetros e estado final |
 
-Comprimento da leitura, do candidato e do HSP são medidas diferentes. Sequências idênticas repetidas não são moléculas independentes. A cobertura é contada por referência; não some referências diferentes como se fossem um só genoma. Como ler cada campo e cada estado: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação).
+Comprimento da leitura, do candidato e do HSP são medidas diferentes. Sequências idênticas repetidas não são moléculas independentes. A cobertura é contada por referência; não some referências diferentes como se fossem um só genoma. Os rótulos `CANDIDATOS_PARA_REVISAO` / `SEM_CANDIDATOS_PARA_REVISAO` aparecem no `evidence_report.md` e no painel; os arquivos JSON guardam os códigos do contrato `EVIDENCE_RECOVERED`/`DETECTED` e `NO_EVIDENCE_RECOVERED`/`NO_SIGNAL` para os mesmos desfechos. Como ler cada campo e cada estado: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação).
 
 ## Limitações e estado da validação
 
@@ -136,19 +144,24 @@ Comprimento da leitura, do candidato e do HSP são medidas diferentes. Sequênci
 - Uma configuração anterior foi testada em 27 bibliotecas sintéticas e reprovou no critério de aceite G0.8. Esse resultado continua registrado e não foi refeito com esta versão.
 - Um hit de similaridade depende do que está no banco. Um banco só de vírus não descarta sequências do hospedeiro, contaminantes ou vírus próximos que não são o alvo. Use painel de competição e controles quando isso importar.
 - Candidatos espúrios são possíveis. Não encontrar candidatos não prova que o vírus esteja ausente.
-- RAM, disco e tempo dependem da biblioteca, do banco e do montador. O diagnóstico do ambiente avisa quando há menos de 45 GB livres; esse número vem de uma amostra de 300.000 pares que gerou cerca de 30 milhões de HSPs.
+- RAM, disco e tempo dependem da biblioteca, do banco e do montador. O diagnóstico do ambiente (`bash bundle/run.sh test-env`) mostra a memória utilizável e o espaço livre onde ficam os dados, os temporários e o ambiente, e avisa abaixo de 45 GB livres para dados (o caso medido: 300.000 pares, cerca de 30 milhões de HSPs).
 
 Detalhes em [docs/validacao.md](docs/validacao.md).
 
+## Programas relacionados
+
+- **Gene-In Desktop** (instalador para Windows, em preparação): roda este pipeline numa distribuição WSL2 administrada pelo aplicativo. O motor dele é um build próprio (`2.0.2+desktop`), com funções extras (evidência graduada, montador Builder); ao usá-lo, cite a versão e o commit do Desktop.
+- **Gene-In Builder** (MIT): filtro de hospedeiro e de contaminantes e montagem com MEGAHIT, cuja saída pode ser passada ao Gene-In. No Desktop é um montador opcional integrado; com este repositório, o uso é manual.
+
 ## Citação
 
-> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Versão 2.0.2, 2026. https://github.com/AlexgrothViro/GENE-IN-2.0.0
+> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Versão 2.0.2, 2026. https://github.com/AlexgrothViro/Gene-In
 
 Registre o commit exato usado (`bash bundle/run.sh genein --version`), os bancos e os parâmetros. Os metadados estruturados estão em [CITATION.cff](CITATION.cff), e há um texto de métodos sugerido em [docs/citacao.md](docs/citacao.md). Cite também as ferramentas de terceiros (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools).
 
 ## Problemas
 
-Relate problemas e dúvidas em [GitHub Issues](https://github.com/AlexgrothViro/GENE-IN-2.0.0/issues). Inclua a saída de `bash bundle/run.sh test-env` e o arquivo `execution.json` da execução.
+Relate problemas e dúvidas em [GitHub Issues](https://github.com/AlexgrothViro/Gene-In/issues). Inclua a saída de `bash bundle/run.sh test-env` e o arquivo `execution.json` da execução. Problemas de segurança: veja [SECURITY.md](SECURITY.md). Contribuições: [CONTRIBUTING.md](CONTRIBUTING.md) e [Código de Conduta](CODE_OF_CONDUCT.md).
 
 ## Licença
 

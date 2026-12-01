@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard Configuration & Preflight Module
 Gerenciamento de ambiente, preflight checks, variáveis .env e alvos.

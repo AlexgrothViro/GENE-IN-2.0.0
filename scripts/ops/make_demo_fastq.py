@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 import argparse, gzip, random, sys
 from pathlib import Path
 
@@ -40,11 +41,22 @@ def pick_reference(records, need_len: int, mode: str):
       - first_valid: primeira com len >= need_len
       - longest: maior com len >= need_len
       - first: primeira sempre (legado)
+      - complete_genome: primeira com "complete genome" no título e len >= need_len;
+        sem nenhuma, cai em first_valid. Um download NCBI amplo traz patentes e
+        fragmentos antes dos genomas, e a ordem pode mudar de um dia para o outro.
     """
     if mode == "first":
         return records[0]
 
     valid = [(h, s) for (h, s) in records if len(s) >= need_len]
+
+    if mode == "complete_genome":
+        complete = [(h, s) for (h, s) in valid if "complete genome" in h.lower()]
+        if complete:
+            return complete[0]
+        if valid:
+            print("[AVISO] Nenhuma sequência com 'complete genome' no título; usando a primeira válida.", file=sys.stderr)
+            return valid[0]
 
     if mode == "first_valid":
         if valid:
@@ -79,8 +91,8 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument(
         "--pick",
-        choices=["first_valid", "longest", "first"],
-        default="first_valid",
+        choices=["complete_genome", "first_valid", "longest", "first"],
+        default="complete_genome",
         help="Como escolher a sequência quando o FASTA tiver múltiplas entradas."
     )
     ap.add_argument(

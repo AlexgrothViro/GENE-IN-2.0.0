@@ -1,14 +1,14 @@
 # Gene-In: repositório principal e histórico
 
-O desenvolvimento desta entrega está em [AlexgrothViro/GENE-IN-2.0.0](https://github.com/AlexgrothViro/GENE-IN-2.0.0). O nome anterior `gene-in-estabilizado` não é este repositório. Esta árvore identifica a versão de software **2.0.2**, com memória em disco, painel e fechamento de engenharia incorporados à main; consulte a [nota da integração](integracao-memoria-22out.md), o [histórico](../CHANGELOG.md), o [guia de uso](../README.md) e os [limites científicos](validacao.md). A rc1 e seus registros permanecem preservados como etapa anterior.
+O desenvolvimento desta entrega está em [AlexgrothViro/Gene-In](https://github.com/AlexgrothViro/Gene-In), que se chamava `GENE-IN-2.0.0` até dezembro de 2026; o GitHub redireciona o endereço antigo. O nome anterior `gene-in-estabilizado` não é este repositório. Esta árvore identifica a versão de software **2.0.2**, com memória em disco, painel e fechamento de engenharia incorporados à main; consulte a [nota da integração](integracao-memoria-22out.md), o [histórico](../CHANGELOG.md), o [guia de uso](../README.pt-BR.md) e os [limites científicos](validacao.md). A rc1 e seus registros permanecem preservados como etapa anterior.
 
 ## Escolha da distribuição — consulta de 03/11/2026
 
-A linha principal é `GENE-IN-2.0.0/main`. A base desta revisão é o commit `42fa5177a6c5f11d4ea3a6bf0f842104c6a7a5d7`, que incorporou o PR #10 em 03/11. Sua árvore coincide com a candidata de engenharia `602d64f`. Os checks dessa base passaram: [Engineering tests](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/runs/41728803998), incluindo integridade e E2E de software, e [ShellCheck](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/runs/41728803840). A [instalação independente](instalacao-do-zero.md) informa exatamente o pacote e o ambiente ensaiados; ela não é uma instalação repetida a cada commit.
+A linha principal é a `main` deste repositório (antes `GENE-IN-2.0.0/main`). A base desta revisão é o commit `42fa5177a6c5f11d4ea3a6bf0f842104c6a7a5d7`, que incorporou o PR #10 em 03/11. Sua árvore coincide com a candidata de engenharia `602d64f`. Os checks dessa base passaram: [Engineering tests](https://github.com/AlexgrothViro/Gene-In/actions/runs/41728803998), incluindo integridade e E2E de software, e [ShellCheck](https://github.com/AlexgrothViro/Gene-In/actions/runs/41728803840). A instalação independente (registro em `docs/desenvolvimento/instalacao-do-zero.md` no repositório Git) informa exatamente o pacote e o ambiente ensaiados; ela não é uma instalação repetida a cada commit.
 
 | Linha examinada | Decisão de engenharia |
 |---|---|
-| `GENE-IN-2.0.0/main` | Base da distribuição: reúne painel, memória, instalação, contratos e CI atual. Fixar o commit usado. |
+| `Gene-In/main` (antes `GENE-IN-2.0.0/main`) | Base da distribuição: reúne painel, memória, instalação, contratos e CI atual. Fixar o commit usado. |
 | `gene-in-estabilizado/main` | Histórico de desenvolvimento; a main de 22/10 antecede as correções posteriores da distribuição. |
 | Linhas 1.0/1.1 e Alpha | Histórico de maio–julho; não substituem a distribuição atual. |
 | `trabalho/software-builder` / PR #6 | Proposta separada em rascunho, divergente da main. Inclui Builder 0.4.0 e mudanças adicionais; não foi integrada em bloco. |
@@ -22,10 +22,10 @@ O número **2.0.2** identifica o software; `VERSION=2.0.0-alpha.2` identifica o 
 
 | Necessidade | Endereço |
 |---|---|
-| Código e histórico da fonte | [Repositório](https://github.com/AlexgrothViro/GENE-IN-2.0.0) |
-| Versões publicadas | [Releases](https://github.com/AlexgrothViro/GENE-IN-2.0.0/releases) |
-| Propostas de alteração | [Pull requests](https://github.com/AlexgrothViro/GENE-IN-2.0.0/pulls) |
-| Relatar ou consultar problemas | [Issues](https://github.com/AlexgrothViro/GENE-IN-2.0.0/issues) |
+| Código e histórico da fonte | [Repositório](https://github.com/AlexgrothViro/Gene-In) |
+| Versões publicadas | [Releases](https://github.com/AlexgrothViro/Gene-In/releases) |
+| Propostas de alteração | [Pull requests](https://github.com/AlexgrothViro/Gene-In/pulls) |
+| Relatar ou consultar problemas | [Issues](https://github.com/AlexgrothViro/Gene-In/issues) |
 | Instalar e usar esta cópia | [Documentação](README.md) |
 
 A atualização 2.0.2 (integração de memória) está na main desde o PR #2 (`572a827`); o instalador (PR #3) também já está na main. Um ZIP local, uma release no GitHub e o commit de uma análise continuam estados distintos: cite o commit realmente usado. O Builder permanece separado. Uma proposta ou branch histórica não integra automaticamente a versão atual. Mudanças aproveitadas precisam ser verificadas contra a arquitetura, os contratos e os testes da fonte distribuída. A existência de uma release identifica software e não aprova resultados científicos.
@@ -41,7 +41,7 @@ Os nomes abaixo preservam linhas anteriores do projeto. Esses endereços não es
 | `Gene-in-Alpha-2` | Desenvolvimento da Alpha.2 |
 | `Gene-In-Limitado` | Etapas anteriores de instalação, integridade e hospedeiro |
 | `Gene-in-private` | Revisões, empacotamento e lançadores anteriores |
-| `Gene-In` | Linha 1.0 |
+| `Gene-In` (repositório antigo, de junho de 2026; renomeado para liberar o nome) | Linha 1.0 |
 | `Gene-In_1.1` | Linha 1.1 |
 | `Gene-In_1.0` | Desenvolvimento inicial |
 

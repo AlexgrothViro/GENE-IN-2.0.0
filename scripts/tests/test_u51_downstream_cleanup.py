@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """U-51-b3r: SIGTERM removes temporary files of the downstream evidence steps."""
 import os
 import signal

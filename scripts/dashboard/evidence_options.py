@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Per-run optional inputs: validate metadata, preserve the existing analysis engines."""
 import re
 import os

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
 from genein.evidence_graph.validator.invariants import canonical_evidence_paths, expected_scope

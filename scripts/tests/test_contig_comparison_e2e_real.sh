@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 for command_name in python3 blastn blastdbcmd makeblastdb bowtie2-build; do

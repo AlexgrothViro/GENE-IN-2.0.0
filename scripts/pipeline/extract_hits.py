@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 import argparse, os, sys, statistics as st
 from collections import defaultdict
 from pathlib import Path

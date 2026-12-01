@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard Server Launcher Module
 Inicialização do servidor HTTP multithreaded e tratamento de argumentos CLI.

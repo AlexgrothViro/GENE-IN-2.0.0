@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Configuration conflict only; no search or analysis is launched."""
 import sys
 import unittest

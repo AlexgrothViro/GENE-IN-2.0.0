@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The panel stores picornavirus.env outside the source tree."""
 import os
 import sys

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 from scripts.dashboard.jobs import build_command
 
 

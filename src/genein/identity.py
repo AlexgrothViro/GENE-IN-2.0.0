@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Software identity that remains available in a package without a Git checkout."""
 from __future__ import annotations
 

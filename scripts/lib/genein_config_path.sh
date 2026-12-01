@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Resolve picornavirus.env outside the source tree when the user has a work
 # directory. Do not enable set -e here; callers keep their own shell options.
 

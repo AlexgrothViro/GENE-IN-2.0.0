@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real BLAST equivalence against the frozen b2 router, including provenance."""
 import importlib.machinery
 import importlib.util

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 const DEFAULT_ROUTE = "home";
 const KNOWN_ROUTES = new Set([
   "home", "new", "track", "results", "history", "advanced",

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Correction 4.2: quando a montagem produz 0 contigs, o estagio Evidence
 (scripts/evidence/run.sh) deve reconhecer isso como um desfecho negativo
 legitimo -- emitir o contrato de 3 arquivos apenas com cabecalho e concluir

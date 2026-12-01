@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """SPAdes always gets a -m that fits the memory this machine can give now."""
 import subprocess
 import tempfile

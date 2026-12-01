@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Small path contract shared by legacy test-only utilities."""
 from __future__ import annotations
 

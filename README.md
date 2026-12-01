@@ -1,11 +1,11 @@
 # Gene-In
 
-[![Engineering tests](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/workflows/engineering-tests.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Engineering tests](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL2-lightgrey)
 ![Version](https://img.shields.io/badge/version-2.0.2-informational)
 
-[Português](README.pt-BR.md) · [Documentation](docs/README.md) · [Citation](#citation)
+[Português](README.pt-BR.md) · [Documentation (PT)](docs/README.md) · [Citation](#citation)
 
 ## What is Gene-In?
 
@@ -22,6 +22,7 @@ Gene-In is built for fragmented data, as in degraded or low-coverage samples. Be
 - [Running an analysis](#running-an-analysis)
 - [Outputs](#outputs)
 - [Limitations and validation status](#limitations-and-validation-status)
+- [Related software](#related-software)
 - [Citation](#citation) · [Issues](#issues) · [License](#license)
 
 ## How it works
@@ -49,24 +50,31 @@ flowchart LR
 6. **Evidence.** HSPs are grouped into loci per reference. Coverage is the union of aligned positions. Two checks are optional: read support (remapping with Bowtie2/samtools) and competition against alternative references (a "decoy" panel). The sample is labelled `CANDIDATOS_PARA_REVISAO` (candidates for review) or `SEM_CANDIDATOS_PARA_REVISAO` (no candidates).
 7. **Export.** You get a FASTA, the full hit table, one summary row per candidate, provenance, logs and a Markdown/JSON report.
 
-The dashboard and the command line call the same scripts. Directory layout: [docs/arquitetura.md](docs/arquitetura.md).
+The dashboard and the command line call the same scripts. Directory layout: [docs/arquitetura.md](docs/arquitetura.md) (PT).
 
 ## Installation
 
 Supported platforms: **Linux x86_64**, or **Windows x86_64 with WSL2/Ubuntu**. macOS and ARM are not supported. The first install needs internet. It creates a pinned conda environment, by default in `~/.gene-in-bundle` (set `GENEIN_BUNDLE_DIR` to change it). Leave the source folder where it is after you install.
 
+What you need:
+
+- **Disk:** about 6 GB free for the environment, plus room for databases and results. For a sample the size of 300,000 read pairs, the environment check asks for 45 GB free.
+- **Memory:** assembly needs at least 2 GiB of free memory. SPAdes and metaSPAdes get a memory limit (`-m`) equal to the free memory minus 1 GiB, so we suggest 8 GB of RAM or more. Under WSL2 the Linux machine gets, by default, half of the Windows RAM; change it with `memory=` in `.wslconfig`.
+
+`bundle/install_wsl.sh` works on any Linux x86_64; the name is historical.
+
 ```bash
-git clone https://github.com/AlexgrothViro/GENE-IN-2.0.0.git
-cd GENE-IN-2.0.0
+git clone https://github.com/AlexgrothViro/Gene-In.git
+cd Gene-In
 bash bundle/install_wsl.sh       # installs fastp, BLAST+, Bowtie2, SPAdes, Velvet, ...
 bash bundle/run.sh test-env      # checks the environment
 ```
 
-On Windows: extract the package to a permanent folder, run `INSTALAR_GENEIN.bat`, then `ABRIR_GENEIN.bat`. Prerequisites, separate data folders and troubleshooting are in [docs/installation-reproducibility.md](docs/installation-reproducibility.md).
+On Windows, with WSL2: download the ZIP of the latest version from [Releases](https://github.com/AlexgrothViro/Gene-In/releases), or clone the repository, into a permanent folder; then run `INSTALAR_GENEIN.bat` and `ABRIR_GENEIN.bat` from it. There is also an installer-based app, [Gene-In Desktop](#related-software). Prerequisites, separate data folders and troubleshooting: [docs/installation-reproducibility.md](docs/installation-reproducibility.md) (PT).
 
 ## Quickstart demo
 
-Neither the source nor the package includes a reference database or example reads. The demo downloads a small porcine teschovirus (PTV) reference from NCBI and simulates 2,000 read pairs from it:
+Neither the source nor the package includes a reference database or example reads. The demo downloads the porcine teschovirus (PTV) sequences from NCBI and simulates 2,000 read pairs from one of them: the first whose title says "complete genome" (it prints which one). NCBI's order can change, so the chosen sequence can differ between installations:
 
 ```bash
 bash bundle/run.sh db DB=ptv                 # download the PTV reference and build BLAST + Bowtie2 indexes
@@ -88,18 +96,18 @@ bash bundle/run.sh db DB=my_db REF_FASTA=/data/reference.fa \
   BLAST_DB=/data/blastdb/my_db BOWTIE2_INDEX=/data/bowtie2/my_db
 ```
 
-`bash bundle/run.sh db-list` lists the built-in NCBI profiles. Every database gets a `.db-manifest.json` with its hashes and the tool versions used to build it. `genein run` refuses a database without one. Keep the FASTA, the query and the date of each database you use. Details: [docs/uso-e-bancos.md](docs/uso-e-bancos.md).
+`bash bundle/run.sh db-list` lists the built-in NCBI profiles. A query that returns more than 20,000 sequences stops and asks for `DB_RETMAX=<n>` or `DB_ALLOW_LARGE=1`. Every database gets a `.db-manifest.json` with its hashes and the tool versions used to build it. `genein run` refuses a database without one. Keep the FASTA, the query and the date of each database you use. Details: [docs/uso-e-bancos.md](docs/uso-e-bancos.md) (PT).
 
 ## Running an analysis
 
-**Dashboard.** Run `bash run_linux.sh` (or `ABRIR_GENEIN.bat`) and open the `127.0.0.1` address that it prints. Then:
+**Dashboard.** Run `bash run_linux.sh` (or `ABRIR_GENEIN.bat`) and open the full address it prints (`http://127.0.0.1:8000/?t=...`). The `t=` part is a session key that changes at each start: other web sites open in the same browser cannot use the dashboard. Then:
 
 1. Under **New analysis → Database**, select or prepare a database.
 2. Choose the reads of one sample and an assembler (or MULTI).
 3. Optional: enter adapters, a host index, a decoy panel or remapping.
 4. Read the status, warnings and support, then export the candidates.
 
-The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C. A tour of the tools: [docs/painel-e-opcoes.md](docs/painel-e-opcoes.md).
+The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C; closing the terminal also stops a running analysis. A tour of the tools: [docs/painel-e-opcoes.md](docs/painel-e-opcoes.md) (PT).
 
 **Command line.** Every analysis goes through `bash bundle/run.sh genein run`:
 
@@ -115,7 +123,7 @@ The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C. A tour of the tools
 | `--composite-db`, `--subject-labels` | Competition against a labelled panel of targets and non-targets |
 | `--threads N`, `--evidence-v2` | Threads; also export the Evidence artifacts for a single sample (always on for batches) |
 
-`bash bundle/run.sh genein run --help` lists all options. Usage examples for each input type: [docs/uso-e-bancos.md](docs/uso-e-bancos.md).
+`bash bundle/run.sh genein run --help` lists all options. Usage examples for each input type: [docs/uso-e-bancos.md](docs/uso-e-bancos.md) (PT).
 
 ## Outputs
 
@@ -128,7 +136,7 @@ The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C. A tour of the tools
 | `evidence_report.md`, `sample_evidence.json` | Status, loci, coverage, support, competition and warnings |
 | `execution.json` | Technical record of the run: version, commit, parameters and final state |
 
-Read length, candidate length and HSP length are different measures. Repeated identical sequences are not independent molecules. Coverage is per reference; do not add up different references as if they were one genome. How to read each field and status: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação).
+Read length, candidate length and HSP length are different measures. Repeated identical sequences are not independent molecules. Coverage is per reference; do not add up different references as if they were one genome. The labels `CANDIDATOS_PARA_REVISAO` / `SEM_CANDIDATOS_PARA_REVISAO` appear in `evidence_report.md` and in the dashboard; the JSON files keep the contract codes `EVIDENCE_RECOVERED`/`DETECTED` and `NO_EVIDENCE_RECOVERED`/`NO_SIGNAL` for the same outcomes. How to read each field and status: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação) (PT).
 
 ## Limitations and validation status
 
@@ -136,19 +144,24 @@ Read length, candidate length and HSP length are different measures. Repeated id
 - An earlier configuration was tested on 27 synthetic libraries and failed its G0.8 acceptance gate. That result is kept on record and has not been re-run with this version.
 - A similarity hit depends on what is in the database. A database with only viruses cannot rule out host, contaminant or related non-target sequences. Use a competition panel and controls when it matters.
 - Spurious candidates are possible. Finding no candidates does not prove a virus is absent.
-- RAM, disk space and run time depend on the library, the database and the assembler. The environment check warns when less than 45 GB is free; that figure comes from a sample of 300,000 read pairs that produced about 30 million HSPs.
+- RAM, disk space and run time depend on the library, the database and the assembler. The environment check (`bash bundle/run.sh test-env`) shows usable memory and free space where data, temporary files and the environment live, and warns below 45 GB free for data (the measured case: 300,000 read pairs, about 30 million HSPs).
 
-Details: [docs/validacao.md](docs/validacao.md).
+Details: [docs/validacao.md](docs/validacao.md) (PT).
+
+## Related software
+
+- **Gene-In Desktop** (Windows installer, in preparation): runs this pipeline in a WSL2 distribution that the app manages. Its engine is a separate build (`2.0.2+desktop`) with extra features (graded evidence, the Builder assembler); cite the Desktop version and commit when you use it.
+- **Gene-In Builder** (MIT): host and contaminant filtering plus MEGAHIT assembly, whose output can be passed to Gene-In. Integrated in the Desktop as an optional assembler; with this repository it is used by hand.
 
 ## Citation
 
-> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.0.2, 2026. https://github.com/AlexgrothViro/GENE-IN-2.0.0
+> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.0.2, 2026. https://github.com/AlexgrothViro/Gene-In
 
-Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
+Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
 
 ## Issues
 
-Report problems and questions on [GitHub Issues](https://github.com/AlexgrothViro/GENE-IN-2.0.0/issues). Include the output of `bash bundle/run.sh test-env` and the run's `execution.json` file.
+Report problems and questions on [GitHub Issues](https://github.com/AlexgrothViro/Gene-In/issues). Include the output of `bash bundle/run.sh test-env` and the run's `execution.json` file. Security problems: see [SECURITY.md](SECURITY.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

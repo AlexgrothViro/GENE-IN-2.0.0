@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """2. Mapper — projeta artefatos em nós e arestas factuais v0.2.2."""
 from __future__ import annotations
 

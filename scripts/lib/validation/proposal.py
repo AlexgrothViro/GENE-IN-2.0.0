@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Parameter-set recommendations produced from optimization results."""
 
 from __future__ import annotations

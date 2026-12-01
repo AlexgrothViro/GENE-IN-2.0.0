@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Memory ceiling for the SPAdes family of assemblers.
 #
 # SPAdes stops with an error when it passes its -m limit, but without -m it assumes

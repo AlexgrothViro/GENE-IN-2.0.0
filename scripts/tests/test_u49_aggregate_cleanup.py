@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """U-49-b3: SIGTERM removes the HSP aggregation temporary directory."""
 import os
 import signal

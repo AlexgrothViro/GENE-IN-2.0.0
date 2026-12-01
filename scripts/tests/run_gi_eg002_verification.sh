@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 export GENE_IN_ENV_BIN="${GENE_IN_ENV_BIN:-${GENEIN_BUNDLE_DIR:-$HOME/.gene-in-bundle}/env/bin}"
 export PATH="$GENE_IN_ENV_BIN:$PATH"

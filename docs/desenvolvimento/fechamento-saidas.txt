@@ -12,7 +12,7 @@ PASS montagem concluida sem contigs -> SOFT/exit 0; ausente, invalida ou abortad
 
 INSTALAÇÃO DO PACOTE COM AMBIENTE ISOLADO
 python3 scripts/tests/run_optional_e2e.py
-[ARTIFACTS] /mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh
+[ARTIFACTS] /mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh
 [PASS] software-c0-r0: código 0, saídas e recibo íntegros
 [PASS] software-c0-r1: código 0, saídas e recibo íntegros
 [PASS] software-c1-r0: código 0, saídas e recibo íntegros

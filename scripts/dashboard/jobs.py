@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard Jobs & Execution Management Module
 Gerenciador de jobs em segundo plano, monitoramento de processos, cancelamento e histórico.

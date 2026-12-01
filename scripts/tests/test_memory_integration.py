@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Distribution 2.0.1 parity and bounded per-hit state in the memory port."""
 import csv
 import hashlib

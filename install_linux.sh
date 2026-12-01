@@ -63,6 +63,8 @@ rsync -a \
   --include '/RELEASE.json' \
   --include '/CHANGELOG.md' \
   --include '/LICENSE' \
+  --include '/CITATION.cff' \
+  --include '/SOURCE_COMMIT' \
   --include '/environment.yml' \
   --include '/environment.lock.yml' \
   --include '/environment.linux-64.explicit.txt' \
@@ -85,6 +87,16 @@ rsync -a \
   --include '/genein_dark.ico' \
   --exclude '*' \
   "$ROOT/" "$INSTALL_DIR/"
+
+# /opt/genein has no .git, so genein --version reads SOURCE_COMMIT. In a checkout that
+# file still holds the git-archive placeholder: record the real commit instead.
+if ! grep -Eq '^[0-9a-f]{40}$' "$INSTALL_DIR/SOURCE_COMMIT" 2>/dev/null; then
+  if commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" && [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+    printf '%s\n' "$commit" > "$INSTALL_DIR/SOURCE_COMMIT"
+  else
+    echo "[AVISO] Commit da fonte desconhecido: 'genein --version' vai mostrar 'commit unavailable'." >&2
+  fi
+fi
 
 # 5. Criar diretorio de dados do usuario
 USER_DATA_DIR="$REAL_HOME/genein-dados"

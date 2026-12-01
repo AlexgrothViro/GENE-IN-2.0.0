@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The local dashboard refuses requests from other sites (CSRF, DNS rebinding)."""
 import http.client
 import json

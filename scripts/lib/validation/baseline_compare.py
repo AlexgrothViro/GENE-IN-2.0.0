@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Compare candidate parameter sets against canonical baseline."""
 
 from __future__ import annotations

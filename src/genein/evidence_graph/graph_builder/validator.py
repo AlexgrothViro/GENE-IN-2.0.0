@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """3. Validator — schema + invariantes estruturais."""
 from __future__ import annotations
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Validation track registry and resolution."""
 
 from __future__ import annotations

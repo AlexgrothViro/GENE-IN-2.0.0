@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Per-parameter-set pipeline metrics for Validation optimization-pipeline rounds."""
 
 from __future__ import annotations

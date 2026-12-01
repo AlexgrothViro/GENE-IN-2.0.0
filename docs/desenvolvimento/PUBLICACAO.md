@@ -1,31 +1,58 @@
 # Checklist de envio e publicação
 
-Estado em 01/12/2026. Esta pasta não entra no pacote distribuído.
+Estado em 01/12/2026. Esta pasta não entra no pacote distribuído. A ordem importa: o Zenodo só arquiva uma release **publicada** (um rascunho não gera DOI) e não acompanha bem um repositório renomeado depois de ligado.
 
-## Feito nesta revisão
+## Já feito nos PRs
 
-- [x] Licença trocada para GPL-3.0-or-later; o GitHub passa a reconhecê-la.
-- [x] README em inglês, com espelho em português, no formato do FALCON2: o que é, como funciona, instalação, demonstração, banco, execução, saídas, limitações, citação, problemas e licença.
-- [x] `CITATION.cff` com licença, data e resumo.
-- [x] Release `v2.0.2` criada como **rascunho** no GitHub (depois do merge na `main`).
+- [x] Licença GPL-3.0-or-later (texto oficial), `pyproject.toml` com expressão SPDX e cabeçalhos SPDX nos fontes.
+- [x] README em inglês e espelho em português; `CITATION.cff` com ORCID; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` e `SECURITY.md`.
+- [x] Correções da revisão de QA de 01/12/2026: injeção pelo nome do FASTQ, CSRF/DNS rebinding do painel, teto de memória do SPAdes, temporários, remapeamento, entradas inválidas, SIGHUP, banco interrompido, textos e links.
+- [x] URLs já apontam para `https://github.com/AlexgrothViro/Gene-In`.
 
-## Ações que dependem de você
+## Ordem para publicar (ações suas, no GitHub e no Zenodo)
 
-- [ ] **DOI (Zenodo).** Entre em zenodo.org com o GitHub e ative o repositório `GENE-IN-2.0.0` em *GitHub → Repositories*. Só depois publique o rascunho da release `v2.0.2`. O Zenodo cria o DOI na publicação. Depois acrescente o `doi:` no `CITATION.cff` e um badge no README.
-- [ ] **Descrição e topics do repositório.** Na página do repositório, clique na engrenagem de *About*. Descrição sugerida: "Recovery and human review of candidate viral sequences from sequencing reads (QC, assembly, short-fragment rescue, BLAST, evidence report)". Topics: `bioinformatics`, `metagenomics`, `virus`, `virus-discovery`, `blast`, `ngs`, `sequence-assembly`.
-- [ ] **ORCID e afiliação.** Se tiver, acrescente `orcid:` e `affiliation:` ao autor no `CITATION.cff`. Se a orientadora for coautora do software, acrescente-a também.
-- [ ] **Nome do repositório (opcional).** `GENE-IN-2.0.0` tem a versão no nome. Renomear para `Gene-In` deixa a citação estável; o GitHub redireciona os links antigos. Se renomear, troque a URL no README, no `CITATION.cff`, no `pyproject.toml`, em `RELEASE.json`, em `docs/citacao.md` e em `scripts/tests/test_repository_links.py`.
-- [ ] **Teste da demonstração numa instalação limpa.** O comando `db DB=ptv` baixa a referência do NCBI. Ele não pôde ser executado no ambiente desta revisão, que não tinha acesso ao NCBI.
+1. **Liberar o nome `Gene-In`.** Já existe um repositório **privado antigo** chamado `AlexgrothViro/Gene-In` (de junho de 2026). Renomeie-o primeiro (por exemplo para `Gene-In-2026-06-historico`) em *Settings → General → Repository name*.
+2. **Renomear `GENE-IN-2.0.0` para `Gene-In`** no mesmo lugar. O GitHub redireciona os links antigos.
+3. **Dar merge no PR do motor** (de preferência *Squash and merge*, com a sua conta).
+4. **Ligar o Zenodo:** entre em zenodo.org com o GitHub, *GitHub → Sync now*, e ative o repositório `Gene-In` (precisa ser público). Não crie `.zenodo.json`: se ele existir, o Zenodo ignora o `CITATION.cff`.
+5. **Criar a tag e o rascunho da release.** Esta sessão não tem permissão para criar tags nem releases no GitHub. No seu computador:
 
-## Pendências científicas (para a orientadora e para o artigo)
+   ```bash
+   git clone https://github.com/AlexgrothViro/Gene-In.git && cd Gene-In
+   git tag -a v2.0.2 -m "Gene-In 2.0.2" origin/main
+   git push origin v2.0.2
+   ```
+
+   Depois, em *Releases → Draft a new release*, escolha `v2.0.2`, cole as notas de `docs/desenvolvimento/NOTAS_RELEASE_v2.0.2.md` e clique em *Save draft*.
+6. **Publicar o rascunho** (*Publish release*). O Zenodo cria o DOI da versão e o DOI do conceito.
+7. **Registrar os DOIs:** acrescente ao `CITATION.cff` um bloco `identifiers` com os dois DOIs e um badge no README, num commit novo. Nunca mova a tag `v2.0.2`; uma correção vira `v2.0.3`.
+8. **Depois:** conferir na página do Zenodo o arquivamento no Software Heritage; ativar *Settings → Code security → Private vulnerability reporting* (usado pelo `SECURITY.md`); preencher *About* (descrição e topics: `bioinformatics`, `metagenomics`, `virus`, `virus-discovery`, `blast`, `ngs`, `sequence-assembly`); ativar *Settings → Actions → Workflow permissions: Read*.
+
+## Builder
+
+- A tag `genein-builder-1.0.0` (commit `5b507f6`, a versão do Desktop 0.1.8) e, depois do merge do PR do Builder, `genein-builder-1.0.1` também precisam ser criadas por você:
+
+  ```bash
+  git -C genein-builder tag -a genein-builder-1.0.0 -m "Gene-In Builder 1.0.0" 5b507f6
+  git -C genein-builder push origin genein-builder-1.0.0
+  ```
+
+## Privacidade (antes de tornar Desktop ou Builder públicos)
+
+- O histórico do Builder tem o nome de usuário `/home/mestradoalex` (108 linhas), `C:/Users/Admin` e o nome de máquina `MICRO-001`; o do Desktop tem `C:\Users\Admin` e o nome da VM `GENEIN-TEST`. A árvore atual dos dois já foi limpa nestes PRs, mas o histórico continua. Recomendado: publicar cada um como repositório novo com um único commit da árvore final (squash), mantendo o privado atual como arquivo.
+- No motor (já público), o ramo remoto `trabalho/software-builder` tem `/home/mestradoalex` e `MICRO-001`. Apague-o (*Branches → trabalho/software-builder → Delete*). Os commits seguem acessíveis por SHA até a coleta do GitHub; se isso importar, peça a remoção ao GitHub Support.
+- Ative *Settings → Emails → Keep my email private*. Os commits destes PRs já usam o endereço `noreply` do GitHub.
+
+## Pendências técnicas que ficaram registradas
+
+- **Dependências com alertas (OSV):** `pillow 12.3.0`, `pip 26.1.1` e `setuptools 82.0.1` no ambiente fixado. Não foram atualizados aqui porque `environment.lock.yml` e `environment.yml` fazem parte da configuração científica congelada (teste `test_beta_scientific_contract.py`). Atualizar exige decisão sua e uma nova identidade do ambiente. O Gene-In não processa imagens de terceiros, por isso a exposição do Pillow é pequena.
+- **Locks conda com MD5:** o arquivo explícito usa MD5 (o pip já usa SHA-256). Fica para a próxima atualização do ambiente.
+- **Desktop:** aceite em Windows limpo, instalador sem assinatura Authenticode (o README explica como conferir o SHA-256), PR #9 (coletor) a decidir.
+
+## Pendências científicas (para a orientadora e o artigo)
 
 - Medir sensibilidade, especificidade e falsos candidatos em amostras reais ou realistas, por comprimento do fragmento, carga, divergência, erros de sequenciamento e fundo do hospedeiro.
-- Quantificar a carga de revisão humana (quantos candidatos espúrios por amostra).
-- Refazer, com a configuração atual, a campanha que reprovou no G0.8, ou definir um novo desenho de avaliação antes de rodar.
-- Comparar com ferramentas de referência (por exemplo, Kraken2/Bracken, DIAMOND, FALCON2) no mesmo conjunto.
-
-## Gene-In Desktop (repositório privado)
-
-- Aceite do instalador num Windows limpo, ainda pendente.
-- Decidir o PR #9 (coletor de leituras de qualquer tamanho) antes de gerar o próximo instalador.
-- O Desktop tem motor mais novo que este repositório (Builder, evidência graduada). Para publicar essas funções, leve-as primeiro para cá.
+- Quantificar a carga de revisão humana (candidatos espúrios por amostra).
+- Refazer a avaliação que reprovou no G0.8 com a configuração atual, ou definir um novo desenho antes de rodar.
+- Comparar com ferramentas de referência (Kraken2/Bracken, DIAMOND, FALCON2) no mesmo conjunto.
+- A avaliação anterior foi feita num commit que ficou na cópia local (`dd1fadb`, não publicado). As notas da release dizem que o DOI aponta para o código publicado agora, não para aquele commit.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Optional-input integration, using artificial files and a controlled index inspector."""
 import hashlib
 import json

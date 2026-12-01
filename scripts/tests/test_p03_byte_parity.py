@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 import subprocess
 from unittest.mock import patch
 from scripts.evidence.write_provenance import version

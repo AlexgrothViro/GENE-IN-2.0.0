@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # bundle/run.sh — Wrapper shell do Gene-In
 # Chamado pelo launcher Windows (run.bat via WSL) ou diretamente no Linux.
 # Usa ambiente micromamba isolado em ~/.gene-in-bundle/ para não

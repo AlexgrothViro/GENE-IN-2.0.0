@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Default resources relative to the package, independent of working directory."""
 from pathlib import Path
 

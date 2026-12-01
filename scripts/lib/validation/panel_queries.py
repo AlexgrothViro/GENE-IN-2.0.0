@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Deterministic synthetic queries and competitive references for Validation pipeline panels.
 
 Construction is documented; BLAST bitscores are empirical. Fixtures do not assert

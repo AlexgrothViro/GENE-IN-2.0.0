@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real index metadata regression; no searches, read mapping or assembly."""
 import hashlib
 import json

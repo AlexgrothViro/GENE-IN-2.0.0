@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Mechanical FASTQ-to-receipt test, using random strings without organism sources.
 
 Exit 77 means SKIPPED, never PASSED. All executions and failures keep their logs.

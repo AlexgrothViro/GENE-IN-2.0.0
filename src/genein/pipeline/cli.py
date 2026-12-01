@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Public run adapter over the existing sample and batch execution boundaries.
 
 This module selects inputs, reserves an external output directory and forwards
@@ -302,7 +303,7 @@ def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
         raise ValueError(
             f"Banco BLAST sem manifesto preparado neste prefixo: {db}. "
             "Prepare o banco com bash bundle/run.sh db DB=<banco> ou pela "
-            "Área avançada → Configuração técnica → Preparar banco viral; "
+            "Ferramentas → Configuração e lotes → Preparar banco viral; "
             "informe o prefixo gerado em --blast-db."
         ) from exc
     if args.composite_db:

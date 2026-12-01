@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Guard against silent skips and a zero exit without committed outputs."""
 import json
 from pathlib import Path

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Reproducible parameter-set identity for Validation experiments."""
 
 from __future__ import annotations

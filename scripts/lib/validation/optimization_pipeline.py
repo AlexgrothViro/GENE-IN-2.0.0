@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """optimization-pipeline: real Gene-In Evidence execution with stage reuse."""
 
 from __future__ import annotations

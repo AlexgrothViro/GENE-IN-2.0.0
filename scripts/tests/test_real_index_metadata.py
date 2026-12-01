@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real index creation and inspection only; no search, mapping or assembly."""
 import hashlib
 import json

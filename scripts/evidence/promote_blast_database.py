@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Validate and atomically activate a complete BLAST database generation."""
 from __future__ import annotations
 

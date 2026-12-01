@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise design assets through the production HTTP handler."""
 import http.client
 import re

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Tipos de fronteira entre os cinco componentes do builder.
 
 Sem lógica: só o formato do que atravessa cada seta do pipeline

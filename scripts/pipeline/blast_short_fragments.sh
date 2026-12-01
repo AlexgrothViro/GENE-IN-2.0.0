@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # =============================================================================
 # blast_short_fragments.sh — BLAST sensível para fragmentos curtos
 # =============================================================================

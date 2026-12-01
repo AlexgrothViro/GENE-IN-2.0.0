@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { getJSON, postForm, postJSON } from "./api.js";
 import { jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./adapters.js";
 import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";

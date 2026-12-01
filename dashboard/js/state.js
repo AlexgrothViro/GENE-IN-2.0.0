@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }

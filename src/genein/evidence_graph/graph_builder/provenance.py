@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Proveniência compartilhada entre nós e arestas do Mapper."""
 from __future__ import annotations
 

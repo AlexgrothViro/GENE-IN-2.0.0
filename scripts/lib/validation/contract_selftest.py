@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Auto-teste de contratos sobre amostras sintéticas.
 
 O que isto é: um verificador de contratos. Ele constrói amostras com

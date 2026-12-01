@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Private sample boundary and lifecycle of processes owned by the batch.
 
 Stage/state/configuration logic still belongs to the existing shell adapters.

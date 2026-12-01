@@ -1,10 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Public links point at this repository, not the previous name."""
 from pathlib import Path
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-URL = "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
+URL = "https://github.com/AlexgrothViro/Gene-In"
+# Name of this repository until December 2026; GitHub redirects it.
+PREVIOUS = "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
 OLD = "https://github.com/AlexgrothViro/gene-in-estabilizado"
 
 
@@ -24,6 +27,10 @@ class RepositoryLinkTests(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8") + (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
         for name in names:
             self.assertIn(f"`{name}`", history)
+            if name == "Gene-In":
+                # The current repository took this name in December 2026; links to it are
+                # expected. The old private repository of that name was renamed first.
+                continue
             self.assertNotIn(f"https://github.com/AlexgrothViro/{name}", history)
             self.assertNotIn(f"https://github.com/AlexgrothViro/{name}", readme)
         warning = (ROOT / "scripts/ops/check_env.sh").read_text(encoding="utf-8")

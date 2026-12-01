@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regression tests for ACTIONABLE counts and preserved audit evidence.
 
 REVIEW rows stay visible with their original class, reference, and raw values,

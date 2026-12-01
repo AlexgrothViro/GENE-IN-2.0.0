@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 export function setText(node, value) {
   node.textContent = value == null ? "" : String(value);
   return node;

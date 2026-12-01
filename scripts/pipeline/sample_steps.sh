@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Internal single-sample stages. Sourced after prepare_run.sh; never dispatches batches.
 SAMPLE_NAME="${SAMPLE_OVERRIDE:-${SAMPLE_NAME:-${SAMPLE:-}}}"
 if [[ -z "$SAMPLE_NAME" ]]; then

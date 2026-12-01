@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """optimization-contract: fast contract evaluation with experimental policy wiring."""
 
 from __future__ import annotations

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Compare decisional fields for GI-EG002 B4 handoff (local logs + latest E2E)."""
 from __future__ import annotations
 

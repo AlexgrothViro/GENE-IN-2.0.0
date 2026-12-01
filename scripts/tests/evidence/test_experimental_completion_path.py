@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """GEN-005F1 — decisão Astra: um único caminho técnico de conclusão.
 
 Antes desta mudança, ``scripts/evidence/run.sh`` pulava export/validate/

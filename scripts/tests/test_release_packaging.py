@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Distribution checks: source allowlist, permissions, hashes and provenance."""
 import calendar
 import hashlib

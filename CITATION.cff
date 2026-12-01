@@ -5,11 +5,12 @@ title: "Gene-In: recovery and review of candidate viral sequences from sequencin
 authors:
   - family-names: Groth
     given-names: Alexsander
+    orcid: "https://orcid.org/0009-0000-3766-6293"
 version: 2.0.2
 date-released: 2026-12-01
 license: GPL-3.0-or-later
-repository-code: "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
-url: "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
+repository-code: "https://github.com/AlexgrothViro/Gene-In"
+url: "https://github.com/AlexgrothViro/Gene-In"
 abstract: "Gene-In is a pipeline with a local web dashboard that recovers candidate viral sequences from sequencing reads and organizes them for human review. It combines quality control (fastp), optional host filtering (Bowtie2), assembly (Velvet, SPAdes, metaSPAdes), recovery of 20-100 bp fragments and reads, BLAST search against a user-chosen database, and an evidence report with provenance. It does not assign origin, species or diagnosis."
 keywords:
   - bioinformatics

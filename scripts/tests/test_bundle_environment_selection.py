@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Explicit environment selection must never fall back to a different install."""
 import os
 from pathlib import Path

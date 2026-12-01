@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Record the lengths of reads available after QC/host filtering.
 
 This inventory counts reads, not templates or viral evidence. Its count enables

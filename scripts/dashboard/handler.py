@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard HTTP Handler Module
 Manipulador HTTP de requisições, endpoints REST, upload de arquivos e arquivos estáticos.

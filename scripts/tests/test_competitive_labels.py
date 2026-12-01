@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Identifier metadata preflight only; no search or alignment."""
 import json
 from pathlib import Path

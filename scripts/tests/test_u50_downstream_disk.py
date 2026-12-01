@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """U-50-b3r: loci, HSP evidence and competitive hits stay byte-identical with less disk."""
 from __future__ import annotations
 

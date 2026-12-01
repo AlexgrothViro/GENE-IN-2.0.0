@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """External sort of text lines.
 
 Runs stay in the caller-supplied directory. Reduction deletes a batch after

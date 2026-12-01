@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fragment length bucket analysis for Validation optimization."""
 
 from __future__ import annotations

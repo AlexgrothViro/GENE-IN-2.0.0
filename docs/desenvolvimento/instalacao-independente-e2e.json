@@ -2,7 +2,7 @@
   "status": "PASSED",
   "os": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "os_release": "PRETTY_NAME=\"Ubuntu 24.04.3 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.3 LTS (Noble Numbat)\"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=noble\nLOGO=ubuntu-logo\n",
-  "source": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+  "source": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
   "clean_base": "/tmp/genein-pr10-package-clean-vjmjuo_q",
   "bundle": "/tmp/genein-pr10-package-clean-vjmjuo_q/bundle",
   "prefix": "/tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env",
@@ -21,8 +21,8 @@
         "-c",
         "SHA256SUMS"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_ARCHIVES.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_ARCHIVES.log",
       "returncode": 0
     },
     {
@@ -30,12 +30,12 @@
       "argv": [
         "unzip",
         "-q",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f/Gene-In-2.0.2-PR10-e2e-isolado.zip",
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f/Gene-In-2.0.2-PR10-e2e-isolado.zip",
         "-d",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0"
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_UNZIP.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_UNZIP.log",
       "returncode": 0
     },
     {
@@ -45,8 +45,8 @@
         "-c",
         "SOURCE_MANIFEST.sha256"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_SOURCE_MANIFEST.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_SOURCE_MANIFEST.log",
       "returncode": 0
     },
     {
@@ -55,8 +55,8 @@
         "bash",
         "bundle/install_wsl.sh"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_INSTALL.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_INSTALL.log",
       "returncode": 0
     },
     {
@@ -67,8 +67,8 @@
         "pip",
         "check"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_PIP_CHECK.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_PIP_CHECK.log",
       "returncode": 0
     },
     {
@@ -77,8 +77,8 @@
         "/tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env/bin/genein",
         "--version"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_IDENTITY.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_IDENTITY.log",
       "returncode": 0
     },
     {
@@ -89,8 +89,8 @@
         "import json,sys,site,importlib.util; print(json.dumps({'version':sys.version,'prefix':sys.prefix,'base_prefix':sys.base_prefix,'user_site_enabled':site.ENABLE_USER_SITE,'builder_absent':importlib.util.find_spec('genein_builder') is None})); assert sys.prefix == sys.argv[1]; assert site.ENABLE_USER_SITE is False",
         "/tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_PYTHON.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_PYTHON.log",
       "returncode": 0
     },
     {
@@ -102,8 +102,8 @@
         "list",
         "--format=json"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_PYTHON_PACKAGES.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_PYTHON_PACKAGES.log",
       "returncode": 0
     },
     {
@@ -112,8 +112,8 @@
         "make",
         "e2e"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_E2E.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_E2E.log",
       "returncode": 0
     },
     {
@@ -123,8 +123,8 @@
         "-c",
         "SOURCE_MANIFEST.sha256"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_SOURCE_MANIFEST_AFTER.log",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/CLEAN_SOURCE_MANIFEST_AFTER.log",
       "returncode": 0
     }
   ],
@@ -1539,7 +1539,7 @@
     {
       "name": "genein",
       "version": "2.0.2",
-      "editable_project_location": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado"
+      "editable_project_location": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado"
     },
     {
       "name": "iniconfig",
@@ -1666,12 +1666,12 @@
     "--port",
     "39965",
     "--ready-file",
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/dashboard.url"
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/dashboard.url"
   ],
   "dashboard_url_during_test": "http://127.0.0.1:39965",
   "preflight_and_runtime_prefix_checked": true,
   "source_files_verified_before_and_after": 516,
-  "e2e_manifest": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/e2e-manifest.json",
+  "e2e_manifest": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/e2e-manifest.json",
   "e2e_manifest_sha256": "7787d979fcd3aa84dec66dced567d0f2078507a4f448cd4ccb12b4f87a6d69eb",
   "scientific_validation_executed": false
 }

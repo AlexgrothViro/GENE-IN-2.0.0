@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # =============================================================================
 # check_env.sh — Diagnóstico e Validação Completa do Ambiente Gene-In
 # =============================================================================

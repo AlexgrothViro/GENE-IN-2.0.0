@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 async function request(url, options = {}) {
   const response = await fetch(url, { ...options, cache: "no-store" });
   const contentType = response.headers.get("content-type") || "";

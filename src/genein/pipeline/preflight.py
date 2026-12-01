@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Quick input checks that run before the output directory is reserved.
 
 The pipeline still validates every record. These checks only read the beginning of

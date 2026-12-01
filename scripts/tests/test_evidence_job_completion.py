@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The live job must respect its own persisted result after cancellation."""
 import io
 import json

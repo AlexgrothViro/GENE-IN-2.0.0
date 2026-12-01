@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Canonical FASTQ → QC → opt-in host filter → assembly/rescue → BLAST → Evidence V2.
 # Uses real tools and versioned synthetic fixtures. Not scientific validation.
 set -euo pipefail

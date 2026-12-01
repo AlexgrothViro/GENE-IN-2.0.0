@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 logging_utils.py — Módulo de log padronizado para scripts Python do Gene-In.
 

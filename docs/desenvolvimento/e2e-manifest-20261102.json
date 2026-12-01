@@ -6,7 +6,7 @@
   "started_at": "2026-11-02T23:54:36.521790+00:00",
   "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
   "python": "3.11.15 | packaged by conda-forge | (main, Mar  5 2026, 16:45:40) [GCC 14.3.0]",
-  "source": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+  "source": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
   "seed": 20261102,
   "commands": [
     {
@@ -23,11 +23,11 @@
         "-out",
         "/tmp/genein-e2e-build-mo_cnblx/database"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
       "environment": {},
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary-makeblastdb.log",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary-makeblastdb.log",
       "stdin": {
-        "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary reference.fa",
+        "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary reference.fa",
         "sha256": "5cf402bb1c58f079f2f9e340c685a1206f9ae228d2494dd7b049ffa3eb1ae477"
       },
       "returncode": 0
@@ -46,11 +46,11 @@
         "-out",
         "/tmp/genein-e2e-build-f854cjte/database"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
       "environment": {},
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/competition-makeblastdb.log",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/competition-makeblastdb.log",
       "stdin": {
-        "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+        "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
         "sha256": "987066f0fd81ca11c0157e7c3349a0f4df7de1da377b51997597902323489c8b"
       },
       "returncode": 0
@@ -61,19 +61,19 @@
         "bowtie2-build",
         "--threads",
         "1",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index"
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
       "environment": {},
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/mapping-build.log",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/mapping-build.log",
       "returncode": 0
     },
     {
       "label": "software-c0-r0",
       "argv": [
         "bash",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
         "--sample",
         "software-c0-r0",
         "--analysis-profile",
@@ -84,33 +84,33 @@
         "1",
         "--evidence-v2"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
       "environment": {
-        "GENEIN_WORK_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0",
-        "GENEIN_CONFIG_FILE": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
-        "BLAST_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
+        "GENEIN_WORK_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0",
+        "GENEIN_CONFIG_FILE": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
+        "BLAST_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
         "HOST_FILTER_ENABLED": "false",
         "EVIDENCE_V2": "true",
-        "EVIDENCE_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/evidence",
+        "EVIDENCE_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/evidence",
         "EVIDENCE_RUN_ID": "software-c0-r0",
-        "SAMPLE_R1": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
-        "SAMPLE_R2": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
+        "SAMPLE_R1": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
+        "SAMPLE_R2": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
         "EVIDENCE_COMPETITION_ENABLED": "false",
         "EVIDENCE_REMAPPING_ENABLED": "false",
-        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
-        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
-        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
-        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
+        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
+        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
+        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
         "SEARCH_PROFILES": "A"
       },
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c0-r0.log",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c0-r0.log",
       "returncode": 0
     },
     {
       "label": "software-c0-r1",
       "argv": [
         "bash",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
         "--sample",
         "software-c0-r1",
         "--analysis-profile",
@@ -121,33 +121,33 @@
         "1",
         "--evidence-v2"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
       "environment": {
-        "GENEIN_WORK_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1",
-        "GENEIN_CONFIG_FILE": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
-        "BLAST_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
+        "GENEIN_WORK_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1",
+        "GENEIN_CONFIG_FILE": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
+        "BLAST_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
         "HOST_FILTER_ENABLED": "false",
         "EVIDENCE_V2": "true",
-        "EVIDENCE_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/evidence",
+        "EVIDENCE_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/evidence",
         "EVIDENCE_RUN_ID": "software-c0-r1",
-        "SAMPLE_R1": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
-        "SAMPLE_R2": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
+        "SAMPLE_R1": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
+        "SAMPLE_R2": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
         "EVIDENCE_COMPETITION_ENABLED": "false",
         "EVIDENCE_REMAPPING_ENABLED": "true",
-        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
-        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
-        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
-        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
+        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
+        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
+        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
         "SEARCH_PROFILES": "A"
       },
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c0-r1.log",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c0-r1.log",
       "returncode": 0
     },
     {
       "label": "software-c1-r0",
       "argv": [
         "bash",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
         "--sample",
         "software-c1-r0",
         "--analysis-profile",
@@ -158,33 +158,33 @@
         "1",
         "--evidence-v2"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
       "environment": {
-        "GENEIN_WORK_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0",
-        "GENEIN_CONFIG_FILE": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
-        "BLAST_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
+        "GENEIN_WORK_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0",
+        "GENEIN_CONFIG_FILE": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
+        "BLAST_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
         "HOST_FILTER_ENABLED": "false",
         "EVIDENCE_V2": "true",
-        "EVIDENCE_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/evidence",
+        "EVIDENCE_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/evidence",
         "EVIDENCE_RUN_ID": "software-c1-r0",
-        "SAMPLE_R1": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
-        "SAMPLE_R2": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
+        "SAMPLE_R1": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
+        "SAMPLE_R2": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
         "EVIDENCE_COMPETITION_ENABLED": "true",
         "EVIDENCE_REMAPPING_ENABLED": "false",
-        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
-        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
-        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
-        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
+        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
+        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
+        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
         "SEARCH_PROFILES": "A,B"
       },
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c1-r0.log",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c1-r0.log",
       "returncode": 0
     },
     {
       "label": "software-c1-r1",
       "argv": [
         "bash",
-        "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
+        "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado/scripts/pipeline/run.sh",
         "--sample",
         "software-c1-r1",
         "--analysis-profile",
@@ -195,26 +195,26 @@
         "1",
         "--evidence-v2"
       ],
-      "cwd": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
+      "cwd": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado",
       "environment": {
-        "GENEIN_WORK_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1",
-        "GENEIN_CONFIG_FILE": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
-        "BLAST_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
+        "GENEIN_WORK_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1",
+        "GENEIN_CONFIG_FILE": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/empty configuration.env",
+        "BLAST_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
         "HOST_FILTER_ENABLED": "false",
         "EVIDENCE_V2": "true",
-        "EVIDENCE_ROOT": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/evidence",
+        "EVIDENCE_ROOT": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/evidence",
         "EVIDENCE_RUN_ID": "software-c1-r1",
-        "SAMPLE_R1": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
-        "SAMPLE_R2": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
+        "SAMPLE_R1": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
+        "SAMPLE_R2": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
         "EVIDENCE_COMPETITION_ENABLED": "true",
         "EVIDENCE_REMAPPING_ENABLED": "true",
-        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
-        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
-        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
-        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
+        "EVIDENCE_COMPOSITE_DB": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
+        "EVIDENCE_SUBJECT_LABELS": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
+        "EVIDENCE_PANEL_FASTA": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+        "EVIDENCE_PANEL_INDEX": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index",
         "SEARCH_PROFILES": "A,B"
       },
-      "log": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c1-r1.log",
+      "log": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/software-c1-r1.log",
       "returncode": 0
     }
   ],
@@ -225,11 +225,11 @@
       "competition": false,
       "remapping": false,
       "profiles": "A",
-      "receipt": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/evidence/runs/software-c0-r0/SUCCESS.json",
+      "receipt": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/evidence/runs/software-c0-r0/SUCCESS.json",
       "receipt_sha256": "cdb5ac452eb2e90729aab546797c8d6dfa18b6fc76e581eac2c60f89e8a31bab",
       "artifact_count": 17,
-      "resolved_config": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/tmp/software-c0-r0.resolved_config.json",
-      "search_profile": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/results/blast/software-c0-r0_search_profile.json"
+      "resolved_config": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/tmp/software-c0-r0.resolved_config.json",
+      "search_profile": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r0/results/blast/software-c0-r0_search_profile.json"
     },
     {
       "status": "PASSED",
@@ -237,11 +237,11 @@
       "competition": false,
       "remapping": true,
       "profiles": "A",
-      "receipt": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/evidence/runs/software-c0-r1/SUCCESS.json",
+      "receipt": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/evidence/runs/software-c0-r1/SUCCESS.json",
       "receipt_sha256": "f748fd5957c07f0e8a448d6d601f8d3de031ece04038960d32d4f516c5c65dd3",
       "artifact_count": 21,
-      "resolved_config": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/tmp/software-c0-r1.resolved_config.json",
-      "search_profile": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/results/blast/software-c0-r1_search_profile.json"
+      "resolved_config": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/tmp/software-c0-r1.resolved_config.json",
+      "search_profile": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c0-r1/results/blast/software-c0-r1_search_profile.json"
     },
     {
       "status": "PASSED",
@@ -249,11 +249,11 @@
       "competition": true,
       "remapping": false,
       "profiles": "A+B",
-      "receipt": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/evidence/runs/software-c1-r0/SUCCESS.json",
+      "receipt": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/evidence/runs/software-c1-r0/SUCCESS.json",
       "receipt_sha256": "b1f9141bc15a92b84905085f070a4a9cd46edde37e49582aa3975d85aad2d003",
       "artifact_count": 19,
-      "resolved_config": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/tmp/software-c1-r0.resolved_config.json",
-      "search_profile": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/results/blast/software-c1-r0_search_profile.json"
+      "resolved_config": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/tmp/software-c1-r0.resolved_config.json",
+      "search_profile": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r0/results/blast/software-c1-r0_search_profile.json"
     },
     {
       "status": "PASSED",
@@ -261,14 +261,14 @@
       "competition": true,
       "remapping": true,
       "profiles": "A+B",
-      "receipt": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/evidence/runs/software-c1-r1/SUCCESS.json",
+      "receipt": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/evidence/runs/software-c1-r1/SUCCESS.json",
       "receipt_sha256": "409a6d6ad8a5423522cb1685f871886a735c6e61638e6423b20e20b50ffcec9b",
       "artifact_count": 23,
-      "resolved_config": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/tmp/software-c1-r1.resolved_config.json",
-      "search_profile": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/results/blast/software-c1-r1_search_profile.json"
+      "resolved_config": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/tmp/software-c1-r1.resolved_config.json",
+      "search_profile": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/case software-c1-r1/results/blast/software-c1-r1_search_profile.json"
     }
   ],
-  "work": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh",
+  "work": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh",
   "runtime_environment": {
     "PATH": "/tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env/bin:/usr/bin:/bin",
     "GENEIN_ENV_DIR": "/tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env",
@@ -343,23 +343,23 @@
   },
   "inputs": {
     "primary": {
-      "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary reference.fa",
+      "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary reference.fa",
       "sha256": "5cf402bb1c58f079f2f9e340c685a1206f9ae228d2494dd7b049ffa3eb1ae477"
     },
     "panel": {
-      "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+      "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
       "sha256": "987066f0fd81ca11c0157e7c3349a0f4df7de1da377b51997597902323489c8b"
     },
     "labels": {
-      "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
+      "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/subject labels.tsv",
       "sha256": "e985428d90488e2a8fecce6eac57a0d536d2e8da21097c5447cd025e8a104bed"
     },
     "r1": {
-      "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
+      "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R1.fastq",
       "sha256": "71f5b7c0b7d889f3e96feb10a7b28d4217b27acc849a9f7ef85575b49adf4af1"
     },
     "r2": {
-      "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
+      "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/input R2.fastq",
       "sha256": "2853596dac0b60edb47de08020ab85690d33f65b00d4df13ad8bf474989379cf"
     }
   },
@@ -374,11 +374,11 @@
     "100": 79
   },
   "database_manifests": {
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank": {
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank": {
       "created_at": "2026-11-02T23:54:37.400648+00:00",
       "generation_id": "20261102T235437.400573Z-600244-1785c8ff",
       "index_basename": "database",
-      "logical_prefix": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
+      "logical_prefix": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/primary bank",
       "produced_files": {
         "database.ndb": {
           "sha256": "563d259b52d2be574eff3d89b3dcf79cd27542169d4fd9a25a8093e0a8e6135e",
@@ -423,16 +423,16 @@
       },
       "schema_version": "1.0",
       "source_fasta": {
-        "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary reference.fa",
+        "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/primary reference.fa",
         "sha256": "5cf402bb1c58f079f2f9e340c685a1206f9ae228d2494dd7b049ffa3eb1ae477",
         "size": 656
       }
     },
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank": {
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank": {
       "created_at": "2026-11-02T23:54:38.412778+00:00",
       "generation_id": "20261102T235438.412689Z-600244-8a08b2c9",
       "index_basename": "database",
-      "logical_prefix": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
+      "logical_prefix": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/competition bank",
       "produced_files": {
         "database.ndb": {
           "sha256": "2813c8a74912c8757897057286b54dcb7a885d89cd1963e2121e7062c53e01c1",
@@ -477,19 +477,19 @@
       },
       "schema_version": "1.0",
       "source_fasta": {
-        "path": "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
+        "path": "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/optional panel.fa",
         "sha256": "987066f0fd81ca11c0157e7c3349a0f4df7de1da377b51997597902323489c8b",
         "size": 1311
       }
     }
   },
   "mapping_index_sha256": {
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.1.bt2": "ad7b37b00f65df72d4b25f334888b94fdcf53ea301a335e17fec19a5fe828024",
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.2.bt2": "5c13596769decdffaf8fd1ec33f5b8d3ba47bbe5960df2be30d1f6a517bcc9fd",
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.3.bt2": "2851004d0aaf5bb9f5c8ce810b6a6cbd5c5b7428e78fdac5f3ac156e0f5bbbcd",
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.4.bt2": "57c8fcd68b015ad500f2c8403acce018dd7de3be7e475ed1bbf79c9f010e5213",
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.rev.1.bt2": "52c1a457e9041b79a5cd7f9d6b098c3b2120aafad6ca7d67e826a33de1fef1ac",
-    "/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.rev.2.bt2": "7710e68507916669efba351025b5e1d29d70784dfc1e647ac50b426adfd4299b"
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.1.bt2": "ad7b37b00f65df72d4b25f334888b94fdcf53ea301a335e17fec19a5fe828024",
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.2.bt2": "5c13596769decdffaf8fd1ec33f5b8d3ba47bbe5960df2be30d1f6a517bcc9fd",
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.3.bt2": "2851004d0aaf5bb9f5c8ce810b6a6cbd5c5b7428e78fdac5f3ac156e0f5bbbcd",
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.4.bt2": "57c8fcd68b015ad500f2c8403acce018dd7de3be7e475ed1bbf79c9f010e5213",
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.rev.1.bt2": "52c1a457e9041b79a5cd7f9d6b098c3b2120aafad6ca7d67e826a33de1fef1ac",
+    "/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA/genein-e2e/work with spaces drhtr3eh/banks with spaces/mapping index.rev.2.bt2": "7710e68507916669efba351025b5e1d29d70784dfc1e647ac50b426adfd4299b"
   },
   "finished_at": "2026-11-02T23:57:58.613243+00:00"
 }
