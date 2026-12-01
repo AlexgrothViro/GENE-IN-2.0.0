@@ -1,94 +1,155 @@
-# Gene-In — recuperação e triagem de sequências
+# Gene-In
 
-[English](README.en.md) · [Instalação](docs/installation-reproducibility.md) · [Uso e bancos](docs/uso-e-bancos.md) · [Documentação](docs/README.md) · [Citação](docs/citacao.md)
+[![Engineering tests](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/GENE-IN-2.0.0/actions/workflows/engineering-tests.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL2-lightgrey)
+![Version](https://img.shields.io/badge/version-2.0.2-informational)
 
-O Gene-In recupera e organiza sequências candidatas de dados de sequenciamento fragmentados para revisão humana. O programa é geral: o hospedeiro e o banco de referência são escolhas de quem analisa. Suíno e picornavírus são apenas o caso-modelo usado na validação, não um limite do programa. Integra controle de qualidade, filtro opcional do hospedeiro, montadores, busca por similaridade, proveniência e exportação. Preserva candidatos de **20–100 pb e maiores**. O resultado depende das entradas, dos adaptadores e das referências; um alinhamento não atribui origem, espécie ou diagnóstico.
+[Português](README.pt-BR.md) · [Documentation](docs/README.md) · [Citation](#citation)
 
-**2.0.2 — integração de memória sobre a distribuição 2.0.1, na main desde o PR #2 (`572a827`); o instalador (PR #3) também já está na main.** O contrato Evidence continua `2.0.0-alpha.2`, com recuperação `fragment_recovery_20_100_v1` e revisão `scientific_review_20261005_v1`. A [nota da integração](docs/integracao-memoria-22out.md) explica o processamento em disco, as saídas preservadas e o alcance das verificações. Parâmetros, perfis e locks científicos permanecem os mesmos.
+## What is Gene-In?
 
-**Atualização de engenharia de 03/11/2026:** a main também incorpora o painel e os caminhos com espaços do [PR #9](https://github.com/AlexgrothViro/GENE-IN-2.0.0/pull/9) e o fechamento de configuração, testes e instalação do [PR #10](https://github.com/AlexgrothViro/GENE-IN-2.0.0/pull/10). A versão de software continua **2.0.2**; identifique a revisão pelo commit, pois há várias revisões com esse número. Os testes de software e a instalação têm evidências próprias; o estudo científico continua separado.
+Gene-In is a pipeline with a local web dashboard. It recovers **candidate viral sequences** from sequencing reads and organizes them for **human review**. It runs quality control, optional host filtering, assembly and BLAST against a reference database that you choose. It then reports every sequence that aligned, with the evidence behind it and a record of where it came from.
 
-Este é o [repositório](https://github.com/AlexgrothViro/GENE-IN-2.0.0). Entregas publicadas ficam em [Releases](https://github.com/AlexgrothViro/GENE-IN-2.0.0/releases). O [índice de repositórios e histórico](docs/repositorios-e-historico.md) explica a escolha da distribuição e guarda os nomes anteriores.
+Gene-In is built for fragmented data, as in degraded or low-coverage samples. Besides assembled contigs, it keeps short pieces of **20–100 bp** and can search post-QC reads directly when assembly gives little. Gene-In does not decide origin, species or diagnosis. A hit is a candidate to be checked, not a confirmation. The host and the database are your choice: swine and picornaviruses are only the model case used in testing.
 
-## Começo rápido
+## Contents
 
-Plataforma: **Linux x86_64 ou Windows x86_64 com WSL2/Ubuntu**. O ambiente científico fixado não atende macOS, ARM ou Windows sem WSL. A primeira instalação precisa de internet. O ZIP/fonte não inclui banco BLAST nem FASTQ de exemplo: prepare um banco e forneça as leituras (veja [uso e bancos](docs/uso-e-bancos.md)).
+- [How it works](#how-it-works)
+- [Installation](#installation)
+- [Quickstart demo](#quickstart-demo)
+- [Building a reference database](#building-a-reference-database)
+- [Running an analysis](#running-an-analysis)
+- [Outputs](#outputs)
+- [Limitations and validation status](#limitations-and-validation-status)
+- [Citation](#citation) · [Issues](#issues) · [License](#license)
 
-No Windows, extraia o pacote inteiro em uma pasta permanente, execute `INSTALAR_GENEIN.bat` e depois `ABRIR_GENEIN.bat`. No Linux, na raiz da fonte:
+## How it works
 
-```bash
-bash bundle/install_wsl.sh
-bash bundle/run.sh test-env
-bash run_linux.sh
+```mermaid
+flowchart LR
+    F[FASTQ reads<br/>or contigs] --> Q[QC<br/>fastp]
+    Q --> H[Host filter<br/>Bowtie2, optional]
+    H --> A[Assembly<br/>Velvet / SPAdes / metaSPAdes]
+    H --> S[Read rescue<br/>post-QC reads]
+    A --> X[Short fragments<br/>20–100 bp]
+    A --> U[Candidate queries<br/>with provenance]
+    X --> U
+    S --> U
+    U --> B[BLAST<br/>blastn / blastn-short]
+    B --> E[Evidence<br/>loci, support, competition]
+    E --> R[Report and export<br/>for human review]
 ```
 
-Abra a URL indicada no terminal. O painel roda localmente em `127.0.0.1` e escolhe outra porta se necessário. Mantenha o terminal aberto e use Ctrl+C para encerrar o servidor após os trabalhos. Se faltarem programas como `make` ou `bzip2` e o `apt-get` falhar, a instalação para sem criar o ambiente: instale-os e rode o comando de novo. Veja [instalação e reprodução](docs/installation-reproducibility.md) para pré-requisitos e ambientes separados.
+1. **Quality control.** fastp trims and filters the reads. Pass the real library adapters when you know them, because automatic detection can fail on molecules shorter than the read.
+2. **Host filtering (optional).** Bowtie2 removes reads that map to a host index that you provide. It is off unless you turn it on.
+3. **Assembly.** You can use Velvet, SPAdes or metaSPAdes. The `assembly-consensus` profile (**MULTI**) runs all three and keeps every contig, recording which assembler produced it. It is a union of the outputs, not a base-level consensus.
+4. **Short fragments and read rescue.** Assembly pieces of 20–100 bp are collected and searched with `blastn-short`. Post-QC reads are searched directly ("read rescue") in three cases: there are post-QC reads of 20–100 bp, assembly fails, or the longest contig is under 200 bp. `--rescue-mode` forces it. This way a signal is not lost when assembly gives little.
+5. **Similarity search.** Contigs, fragments and rescued reads are merged into one set of queries. Each query keeps its origin and hash. The set is searched with `blastn` and `blastn-short` against a database prepared with `makeblastdb` and a manifest of hashes.
+6. **Evidence.** HSPs are grouped into loci per reference. Coverage is the union of aligned positions. Two checks are optional: read support (remapping with Bowtie2/samtools) and competition against alternative references (a "decoy" panel). The sample is labelled `CANDIDATOS_PARA_REVISAO` (candidates for review) or `SEM_CANDIDATOS_PARA_REVISAO` (no candidates).
+7. **Export.** You get a FASTA, the full hit table, one summary row per candidate, provenance, logs and a Markdown/JSON report.
 
-O ambiente científico fica fora da fonte. O prefixo padrão é `~/.gene-in-bundle`. Para outro diretório, exporte `GENEIN_BUNDLE_DIR` antes de instalar, abrir o painel e analisar. O lançador Windows usa o padrão.
+The dashboard and the command line call the same scripts. Directory layout: [docs/arquitetura.md](docs/arquitetura.md).
 
-Bancos e índices também podem ficar fora da fonte. Com `GENEIN_WORK_ROOT` apontando para um diretório absoluto que já existe, o FASTA padrão de download, o BLAST e o Bowtie2 passam a ser criados ali. Um caminho informado em `REF_FASTA`, `BLAST_DB` ou `BOWTIE2_INDEX` continua onde a pessoa escolheu. A CLI já exige `--output-root` fora da fonte. Para o painel listar essas execuções, exporte `GENEIN_OUTPUT_ROOT` com a pasta que contém as saídas — ou com a própria saída que tem `execution.json` — antes de `bash run_linux.sh`.
+## Installation
 
-Na interface:
-
-1. Em **Nova análise → Banco**, escolha o perfil e use **Preparar banco selecionado**, ou selecione um banco já preparado.
-2. Escolha os FASTQ da mesma amostra, o diretório de saída e o montador. **MULTI** reúne Velvet, SPAdes e metaSPAdes; preserva também sequências encontradas por apenas um deles.
-3. Informe os adaptadores reais da biblioteca quando houver read-through. Configure o filtro de hospedeiro somente com um índice correspondente e identidade documentada.
-4. Confira o estado técnico, os avisos, o suporte e as referências antes de interpretar os candidatos. Exporte as sequências e a proveniência.
-
-O resgate usa SQLite para deduplicar o BLAST em disco, e exportação e validação do resumo são feitas em fluxo. O filtro preserva as duas passagens e os hashes em fluxo que já existiam na 2.0.1, com melhorias no tratamento de falhas e o mesmo contrato: raw ausente é erro; arquivo existente vazio produz somente cabeçalhos. O programa preserva a tabela completa e um melhor hit por candidato, com descrições, táxon e proveniência. Essas mudanças não impõem um teto universal de RAM nem resolvem todo custo de disco. O Gene-In Builder continua separado.
-
-Não mova a fonte após instalar: o pacote usa instalação editável e os adaptadores da mesma pasta. Para dados no porte de 300.000 pares e cerca de 30 milhões de HSPs, o diagnóstico usa **45 GB livres** como aviso de espaço. RAM, tempo e disco variam com biblioteca, banco e montador; consulte [recursos e limites](docs/installation-reproducibility.md#recursos-e-limites).
-
-## Linha de comando
-
-Após instalar e preparar um banco BLAST com manifesto, substitua os caminhos pelos seus arquivos Linux:
+Supported platforms: **Linux x86_64**, or **Windows x86_64 with WSL2/Ubuntu**. macOS and ARM are not supported. The first install needs internet. It creates a pinned conda environment, by default in `~/.gene-in-bundle` (set `GENEIN_BUNDLE_DIR` to change it). Leave the source folder where it is after you install.
 
 ```bash
+git clone https://github.com/AlexgrothViro/GENE-IN-2.0.0.git
+cd GENE-IN-2.0.0
+bash bundle/install_wsl.sh       # installs fastp, BLAST+, Bowtie2, SPAdes, Velvet, ...
+bash bundle/run.sh test-env      # checks the environment
+```
+
+On Windows: extract the package to a permanent folder, run `INSTALAR_GENEIN.bat`, then `ABRIR_GENEIN.bat`. Prerequisites, separate data folders and troubleshooting are in [docs/installation-reproducibility.md](docs/installation-reproducibility.md).
+
+## Quickstart demo
+
+Neither the source nor the package includes a reference database or example reads. The demo downloads a small porcine teschovirus (PTV) reference from NCBI and simulates 2,000 read pairs from it:
+
+```bash
+bash bundle/run.sh db DB=ptv                 # download the PTV reference and build BLAST + Bowtie2 indexes
+bash bundle/run.sh demo DB=ptv               # write data/raw/DEMO_R1.fastq.gz and DEMO_R2.fastq.gz
 bash bundle/run.sh genein run \
-  --sample AMOSTRA_01 --r1 /dados/R1.fastq.gz --r2 /dados/R2.fastq.gz \
-  --blast-db /bancos/painel --output-root /resultados/execucao_nova \
+  --sample DEMO --r1 "$PWD/data/raw/DEMO_R1.fastq.gz" --r2 "$PWD/data/raw/DEMO_R2.fastq.gz" \
+  --blast-db "$PWD/blastdb/ptv" --output-root "$HOME/genein-demo" \
   --analysis-profile assembly-consensus --evidence-v2 --threads 2
 ```
 
-O diretório de saída deve ser **novo e fora da fonte**. Para preparar o banco a partir de um FASTA local, escolha o nome e o arquivo (os índices podem ficar fora da fonte):
+The demo reads are simulated from the same reference that is in the database. Recovering them shows that the installation works; it says nothing about sensitivity. The `--output-root` directory must not exist yet, and it must be outside the source folder.
+
+## Building a reference database
+
+Choose the database for the question you are asking. To build it from your own FASTA (the indexes can live outside the source folder):
 
 ```bash
-bash bundle/run.sh db DB=meu_banco REF_FASTA=/dados/referencia.fa \
-  BLAST_DB=/dados/blastdb/meu_banco BOWTIE2_INDEX=/dados/bowtie2/meu_banco
+bash bundle/run.sh db DB=my_db REF_FASTA=/data/reference.fa \
+  BLAST_DB=/data/blastdb/my_db BOWTIE2_INDEX=/data/bowtie2/my_db
 ```
 
-Para SPAdes individual, use `--analysis-profile default --assembler spades`. Não combine `--assembler` com `assembly-consensus`. Entradas single-end, contigs, lotes, controles, filtro de hospedeiro e competição estão em [uso e bancos](docs/uso-e-bancos.md).
+`bash bundle/run.sh db-list` lists the built-in NCBI profiles. Every database gets a `.db-manifest.json` with its hashes and the tool versions used to build it. `genein run` refuses a database without one. Keep the FASTA, the query and the date of each database you use. Details: [docs/uso-e-bancos.md](docs/uso-e-bancos.md).
 
-```bash
-bash bundle/run.sh genein --version
-bash bundle/run.sh genein run --help
-```
+## Running an analysis
 
-Em bibliotecas com moléculas menores que a leitura, a detecção automática de adaptador pode falhar. Quando conhecidos, passe os adaptadores reais por `QC_ADAPTER_R1` e `QC_ADAPTER_R2` ou pelos ajustes de qualidade da interface. Não há um adaptador universal.
+**Dashboard.** Run `bash run_linux.sh` (or `ABRIR_GENEIN.bat`) and open the `127.0.0.1` address that it prints. Then:
 
-## O que o programa entrega
+1. Under **New analysis → Database**, select or prepare a database.
+2. Choose the reads of one sample and an assembler (or MULTI).
+3. Optional: enter adapters, a host index, a decoy panel or remapping.
+4. Read the status, warnings and support, then export the candidates.
 
-O Evidence integra contigs, fragmentos montados e reads curtos após QC/filtro; reads maiores resgatados dependem da seleção do resgate. Ausência de montagem útil não impede a consulta dos reads curtos preservados.
+The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C. A tour of the tools: [docs/painel-e-opcoes.md](docs/painel-e-opcoes.md).
 
-| Artefato | Utilidade |
+**Command line.** Every analysis goes through `bash bundle/run.sh genein run`:
+
+| Option | Purpose |
 |---|---|
-| `candidate_sequences.fa` | Sequências candidatas alinhadas, para revisão e análises posteriores |
-| `candidate_sequences.tsv` | Tabela completa: uma linha por alinhamento (query, referência e tarefa) |
-| `candidate_summary.tsv` | Uma linha por candidato. O melhor hit é o maior bitscore; `min_evalue` guarda também o menor e-value. Táxon e descrição vêm do rótulo ou do título da referência |
-| `candidate_queries.json` | Proveniência e hashes das queries, incluindo as sem candidato alinhado |
-| Relatórios Evidence | Estado da execução, suporte, competição, referências e avisos |
-| `execution.json` | Recibo técnico da execução iniciada pela CLI |
+| `--sample` with `--r1/--r2`, `--single` or `--contigs` | One sample: paired reads, single-end reads or already-assembled contigs |
+| `--batch-manifest lote.tsv` | Several samples with their controls (positive/negative), from a TSV file |
+| `--blast-db PREFIX` | Prepared database (needs `PREFIX.db-manifest.json`) |
+| `--output-root DIR` | New output directory, outside the source folder |
+| `--analysis-profile assembly-consensus` | MULTI (Velvet + SPAdes + metaSPAdes) |
+| `--analysis-profile default --assembler spades` | A single assembler: `velvet`, `spades` or `metaspades` |
+| `--host-index PREFIX --host-name NAME` | Turns on host filtering with a Bowtie2 index |
+| `--composite-db`, `--subject-labels` | Competition against a labelled panel of targets and non-targets |
+| `--threads N`, `--evidence-v2` | Threads; also export the Evidence artifacts for a single sample (always on for batches) |
 
-Confira também a configuração resolvida, os logs e o manifesto do banco. No painel, use os downloads da execução; na CLI, preserve toda a pasta de saída. A tabela de [resultados e interpretação](docs/uso-e-bancos.md#resultados-e-interpretação) explica os estados e as unidades.
+`bash bundle/run.sh genein run --help` lists all options. Usage examples for each input type: [docs/uso-e-bancos.md](docs/uso-e-bancos.md).
 
-**Comprimento do read, comprimento da sequência emitida e comprimento do HSP são medidas distintas.** Repetições da mesma sequência não demonstram moléculas independentes. Cobertura é a união de posições alinhadas por referência/segmento, sem somar referências distintas como um único genoma.
+## Outputs
 
-O rótulo exibido no relatório e no painel é `CANDIDATOS_PARA_REVISAO` quando há sequências candidatas, e `SEM_CANDIDATOS_PARA_REVISAO` quando não há. Os arquivos JSON conservam os códigos contratuais `EVIDENCE_RECOVERED` e `DETECTED` (ou `NO_EVIDENCE_RECOVERED` e `NO_SIGNAL`). Essa compatibilidade está na tabela de [resultados](docs/uso-e-bancos.md#resultados-e-interpretação). A qualificação científica permanece `NOT_EVALUATED`. A preferência taxonômica se restringe aos hits rotulados reportados no painel. Empates, competição ausente e suporte não demonstrado precisam permanecer explícitos.
+| File | Content |
+|---|---|
+| `candidate_sequences.fa` | Sequences that aligned to the database |
+| `candidate_sequences.tsv` | Full table: one row per alignment (query, reference, BLAST task) |
+| `candidate_summary.tsv` | One row per candidate: best hit (highest bitscore), lowest e-value, taxon and reference description |
+| `candidate_queries.json` | Every query searched, with origin and hash, including those with no hit |
+| `evidence_report.md`, `sample_evidence.json` | Status, loci, coverage, support, competition and warnings |
+| `execution.json` | Technical record of the run: version, commit, parameters and final state |
 
-## Alcance, licença e registros
+Read length, candidate length and HSP length are different measures. Repeated identical sequences are not independent molecules. Coverage is per reference; do not add up different references as if they were one genome. How to read each field and status: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação).
 
-Verificações funcionais sintéticas demonstram caminhos do programa; não estimam sensibilidade clínica, precisão em amostras reais nem recuperação de todo fragmento. A campanha histórica de 27 bibliotecas pertence a outra configuração e conserva **G0.8 reprovado**. Veja [validação científica](docs/validacao.md).
+## Limitations and validation status
 
-A [Gene-In Limited Public Use License v1.0](LICENSE) permite avaliação acadêmica, ensino e pesquisa não comercial. Redistribuição, modificação e os demais usos restritos dependem de autorização prévia por escrito do titular. Componentes de terceiros mantêm suas [licenças próprias](THIRD_PARTY_NOTICES.md). Consulte [como citar](docs/citacao.md) e registre versão, bancos e parâmetros.
+- The pipeline has been tested on **synthetic data**: exact references, a fixed seed and no sequencing errors. These tests show that the code paths work. **Sensitivity, specificity and false-candidate rates on real samples have not been measured yet.**
+- An earlier configuration was tested on 27 synthetic libraries and failed its G0.8 acceptance gate. That result is kept on record and has not been re-run with this version.
+- A similarity hit depends on what is in the database. A database with only viruses cannot rule out host, contaminant or related non-target sequences. Use a competition panel and controls when it matters.
+- Spurious candidates are possible. Finding no candidates does not prove a virus is absent.
+- RAM, disk space and run time depend on the library, the database and the assembler. The environment check warns when less than 45 GB is free; that figure comes from a sample of 300,000 read pairs that produced about 30 million HSPs.
 
-O [índice da documentação](docs/README.md) reúne instalação, utilidades, solução de problemas e desenvolvimento. O [CHANGELOG](CHANGELOG.md) preserva as entregas. Dados, bancos, ambientes e resultados ficam separados do código versionado.
+Details: [docs/validacao.md](docs/validacao.md).
+
+## Citation
+
+> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.0.2, 2026. https://github.com/AlexgrothViro/GENE-IN-2.0.0
+
+Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
+
+## Issues
+
+Report problems and questions on [GitHub Issues](https://github.com/AlexgrothViro/GENE-IN-2.0.0/issues). Include the output of `bash bundle/run.sh test-env` and the run's `execution.json` file.
+
+## License
+
+Copyright © 2026 Alexsander Groth. Gene-In is free software under the [GNU General Public License v3.0 or later](LICENSE). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

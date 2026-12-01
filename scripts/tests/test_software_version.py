@@ -39,7 +39,7 @@ class SoftwareVersionTests(unittest.TestCase):
             "não representa merge na main",
             "não significa incorporá-la à main",
         )
-        for relative in ("README.md", "README.en.md", "LEIA_PRIMEIRO.md", "RELEASE.json"):
+        for relative in ("README.md", "README.pt-BR.md", "LEIA_PRIMEIRO.md", "RELEASE.json"):
             text = (ROOT / relative).read_text(encoding="utf-8")
             for phrase in banned:
                 self.assertNotIn(phrase, text, relative)

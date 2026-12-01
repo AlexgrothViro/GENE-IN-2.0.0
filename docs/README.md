@@ -1,12 +1,12 @@
 # Documentação do Gene-In
 
-**Versão de software 2.0.2, integração de memória sobre a distribuição 2.0.1.** Comece pelo [README](../README.md). A [nota da integração](integracao-memoria-22out.md) apresenta as mudanças e seus limites; o [histórico](../CHANGELOG.md) preserva as versões anteriores. O contrato Evidence não muda.
+**Versão de software 2.0.2.** Comece pelo README ([English](../README.md) · [português](../README.pt-BR.md)): ele explica o que o programa faz, como funciona e seus limites. Os documentos abaixo detalham cada parte. O [histórico](../CHANGELOG.md) preserva as versões anteriores.
 
 ## Usar o programa
 
 | Necessidade | Documento |
 |---|---|
-| Conhecer utilidades e começar | [Guia inicial](../README.md) |
+| Conhecer o programa e começar | [README](../README.pt-BR.md) |
 | Instalar e abrir no Windows/WSL ou Linux | [Instalação e reprodução](installation-reproducibility.md) |
 | Consultar o ensaio independente de instalação | [Registro de instalação](instalacao-do-zero.md) |
 | Preparar bancos, executar e interpretar arquivos | [Uso e bancos](uso-e-bancos.md) |

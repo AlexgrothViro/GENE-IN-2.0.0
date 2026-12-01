@@ -1,12 +1,12 @@
 # Citação e atribuição
 
-O titular e desenvolvedor identificado na [licença](../LICENSE) é **Alexsander Groth**. A licença solicita citar o trabalho acadêmico associado quando disponível e reconhecer o desenvolvimento do Gene-In como parte de um projeto de mestrado em virologia e bioinformática.
+O autor e titular dos direitos do Gene-In é **Alexsander Groth**. O Gene-In foi desenvolvido como parte de um projeto de mestrado em virologia e bioinformática. Quando houver trabalho acadêmico associado, cite-o junto com o software.
 
 ## Referência do software
 
 Para esta distribuição, use:
 
-> Groth, Alexsander. *Gene-In: recuperação e triagem de sequências candidatas*. Versão 2.0.2. 2026. Repositório: https://github.com/AlexgrothViro/GENE-IN-2.0.0.
+> Groth, Alexsander. *Gene-In: recovery and review of candidate viral sequences from sequencing reads*. Versão 2.0.2. 2026. Repositório: https://github.com/AlexgrothViro/GENE-IN-2.0.0.
 
 Acrescente o commit exato e a data de acesso usados na análise. Em um checkout Git, o commit é `git rev-parse HEAD`. Em um pacote sem a pasta `.git`, o mesmo valor está na primeira linha de `SOURCE_COMMIT` e em `genein --version`. O arquivo [CITATION.cff](../CITATION.cff) contém os metadados estruturados.
 
@@ -38,4 +38,4 @@ Complete esse texto com os dados reais do experimento. Não declare etapas que n
 
 ## Licença
 
-O nome da licença é **Gene-In Limited Public Use License v1.0**. Não a descreva como MIT, GPL ou licença irrestrita de código aberto. O texto integral permite usos acadêmicos, educacionais e de pesquisa não comercial e restringe, entre outros, redistribuição, modificação e uso comercial sem autorização prévia por escrito do titular. Citar o programa não substitui essa autorização. Veja [LICENSE](../LICENSE).
+O Gene-In é distribuído sob a **GNU General Public License v3.0 ou posterior** (GPL-3.0-or-later). Ela permite usar, estudar, modificar e redistribuir o programa, inclusive versões modificadas, desde que estas continuem sob a mesma licença e com o código-fonte disponível. Veja [LICENSE](../LICENSE). Versões anteriores à mudança de licença foram distribuídas sob a Gene-In Limited Public Use License v1.0, registrada no histórico do Git.

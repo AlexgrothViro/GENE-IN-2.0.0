@@ -10,7 +10,7 @@ OLD = "https://github.com/AlexgrothViro/gene-in-estabilizado"
 
 class RepositoryLinkTests(unittest.TestCase):
     def test_readme_and_metadata_use_this_repository(self):
-        for relative in ("README.md", "README.en.md", "RELEASE.json", "CITATION.cff", "pyproject.toml", "docs/citacao.md"):
+        for relative in ("README.md", "README.pt-BR.md", "RELEASE.json", "CITATION.cff", "pyproject.toml", "docs/citacao.md"):
             text = (ROOT / relative).read_text(encoding="utf-8")
             self.assertIn(URL, text, relative)
             self.assertNotIn(OLD, text, relative)
@@ -21,7 +21,7 @@ class RepositoryLinkTests(unittest.TestCase):
             "Gene-In-Limitado", "Gene-in-private", "Gene-In", "Gene-In_1.1", "Gene-In_1.0",
         )
         history = (ROOT / "docs/repositorios-e-historico.md").read_text(encoding="utf-8")
-        readme = (ROOT / "README.md").read_text(encoding="utf-8") + (ROOT / "README.en.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8") + (ROOT / "README.pt-BR.md").read_text(encoding="utf-8")
         for name in names:
             self.assertIn(f"`{name}`", history)
             self.assertNotIn(f"https://github.com/AlexgrothViro/{name}", history)
@@ -38,7 +38,7 @@ class RepositoryLinkTests(unittest.TestCase):
             "auditoria",
             "EVIDENCIAS_LANCAMENTO_20OUT_2026",
         )
-        paths = [ROOT / "README.md", ROOT / "README.en.md", ROOT / "CHANGELOG.md"]
+        paths = [ROOT / "README.md", ROOT / "README.pt-BR.md", ROOT / "CHANGELOG.md"]
         for path in (ROOT / "docs").rglob("*"):
             if not path.is_file():
                 continue

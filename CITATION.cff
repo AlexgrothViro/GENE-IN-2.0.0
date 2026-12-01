@@ -1,17 +1,20 @@
 cff-version: 1.2.0
-message: "Cite o Gene-In e registre o commit, os bancos e os parâmetros da execução. Consulte docs/citacao.md."
+message: "If you use Gene-In, please cite it and record the commit, databases and parameters of each run. See docs/citacao.md."
 type: software
-title: "Gene-In: recuperação e triagem de sequências candidatas"
+title: "Gene-In: recovery and review of candidate viral sequences from sequencing reads"
 authors:
   - family-names: Groth
     given-names: Alexsander
 version: 2.0.2
+date-released: 2026-12-01
+license: GPL-3.0-or-later
 repository-code: "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
 url: "https://github.com/AlexgrothViro/GENE-IN-2.0.0"
-license-url: "https://github.com/AlexgrothViro/GENE-IN-2.0.0/blob/main/LICENSE"
-abstract: "Recuperação e organização de sequências candidatas de dados de sequenciamento fragmentados para triagem humana. Uso e redistribuição sujeitos à Gene-In Limited Public Use License v1.0."
+abstract: "Gene-In is a pipeline with a local web dashboard that recovers candidate viral sequences from sequencing reads and organizes them for human review. It combines quality control (fastp), optional host filtering (Bowtie2), assembly (Velvet, SPAdes, metaSPAdes), recovery of 20-100 bp fragments and reads, BLAST search against a user-chosen database, and an evidence report with provenance. It does not assign origin, species or diagnosis."
 keywords:
   - bioinformatics
-  - candidate sequence recovery
+  - metagenomics
+  - virus discovery
   - fragmented sequencing data
+  - BLAST
   - human review

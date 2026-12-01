@@ -1,5 +1,11 @@
 # Histórico de entregas
 
+## 2026-12-01 — documentação para publicação e licença GPL-3.0
+
+- Licença alterada de Gene-In Limited Public Use License v1.0 para **GNU GPL v3.0 ou posterior**. As versões anteriores continuam com a licença em que foram distribuídas.
+- README reescrito em inglês (`README.md`), com espelho em português (`README.pt-BR.md`): o que o programa faz, como funciona etapa por etapa, instalação, demonstração, banco, execução, saídas e limitações. O histórico de integrações saiu do README e fica neste arquivo.
+- `CITATION.cff` com licença, data e resumo em inglês; `LEIA_PRIMEIRO.md` reduzido. Código, parâmetros, perfis e contrato Evidence não mudam.
+
 ## 2026-11-03 — fechamento de engenharia e identidade dos pacotes
 
 - PR #10 incorporado à main: herança das opções do painel, recusa de configurações incompatíveis, conferência de IDs, cobertura restaurada e evidências de instalação/E2E de software. Resultados científicos não são reclassificados.

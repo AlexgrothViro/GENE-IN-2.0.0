@@ -5,10 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "genein"
 version = "2.0.2"
-description = "Recovery and human review of candidate sequences in fragmented sequencing data"
+description = "Recovery and human review of candidate viral sequences from sequencing reads"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE"}
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
 dependencies = [
     "jsonschema>=4.0",
 ]

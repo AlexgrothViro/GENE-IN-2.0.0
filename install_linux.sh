@@ -57,7 +57,7 @@ echo "[INFO] Copiando arquivos do software para $INSTALL_DIR..."
 rsync -a \
   --include '/Makefile' \
   --include '/README.md' \
-  --include '/README.en.md' \
+  --include '/README.pt-BR.md' \
   --include '/LEIA_PRIMEIRO.md' \
   --include '/THIRD_PARTY_NOTICES.md' \
   --include '/RELEASE.json' \
