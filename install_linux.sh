@@ -57,12 +57,14 @@ echo "[INFO] Copiando arquivos do software para $INSTALL_DIR..."
 rsync -a \
   --include '/Makefile' \
   --include '/README.md' \
-  --include '/README.en.md' \
+  --include '/README.pt-BR.md' \
   --include '/LEIA_PRIMEIRO.md' \
   --include '/THIRD_PARTY_NOTICES.md' \
   --include '/RELEASE.json' \
   --include '/CHANGELOG.md' \
   --include '/LICENSE' \
+  --include '/CITATION.cff' \
+  --include '/SOURCE_COMMIT' \
   --include '/environment.yml' \
   --include '/environment.lock.yml' \
   --include '/environment.linux-64.explicit.txt' \
@@ -85,6 +87,18 @@ rsync -a \
   --include '/genein_dark.ico' \
   --exclude '*' \
   "$ROOT/" "$INSTALL_DIR/"
+
+# /opt/genein has no .git, so genein --version reads SOURCE_COMMIT. In a checkout that
+# file still holds the git-archive placeholder: record the real commit instead.
+if ! grep -Eq '^[0-9a-f]{40}$' "$INSTALL_DIR/SOURCE_COMMIT" 2>/dev/null; then
+  # Under sudo the checkout belongs to another user and git refuses it ("dubious ownership")
+  # unless this one read is allowed explicitly.
+  if commit="$(git -c safe.directory="$ROOT" -C "$ROOT" rev-parse HEAD 2>/dev/null)" && [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+    printf '%s\n' "$commit" > "$INSTALL_DIR/SOURCE_COMMIT"
+  else
+    echo "[AVISO] Commit da fonte desconhecido: 'genein --version' vai mostrar 'commit unavailable'." >&2
+  fi
+fi
 
 # 5. Criar diretorio de dados do usuario
 USER_DATA_DIR="$REAL_HOME/genein-dados"

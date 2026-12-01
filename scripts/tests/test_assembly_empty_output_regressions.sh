@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Regressao do NO_GO do piloto DEV de 22/09/2026 (DEV_NEG_RANDOM).
 #
 # Montador que TERMINA normalmente (exit 0) com arquivo de contigs PRESENTE e

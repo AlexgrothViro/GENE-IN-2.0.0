@@ -120,7 +120,9 @@ def test_missing_blast_db_manifest_is_rejected(cli_repo, tmp_path):
 
 def test_batch_manifest_rejects_sample_metadata(cli_repo, tmp_path):
     manifest = tmp_path / "batch.tsv"
-    manifest.write_text("batch_id\tsample_id\n", encoding="utf-8")
+    r1, r2 = fastq(tmp_path, "b_R1.fq"), fastq(tmp_path, "b_R2.fq")
+    manifest.write_text("batch_id\tsample_id\trole\tlibrary_mode\tumi_mode\tr1\tr2\texpected_target\n"
+                        f"B1\tS1\tsample\tshotgun\tnone\t{r1}\t{r2}\t\n", encoding="utf-8")
     args = build_args(batch_manifest=manifest, output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), role="positive")
     with pytest.raises(ValueError, match="Batch inputs and sample metadata"):
@@ -129,7 +131,9 @@ def test_batch_manifest_rejects_sample_metadata(cli_repo, tmp_path):
 
 def test_batch_manifest_rejects_skip_qc(cli_repo, tmp_path):
     manifest = tmp_path / "batch.tsv"
-    manifest.write_text("batch_id\tsample_id\n", encoding="utf-8")
+    r1, r2 = fastq(tmp_path, "b_R1.fq"), fastq(tmp_path, "b_R2.fq")
+    manifest.write_text("batch_id\tsample_id\trole\tlibrary_mode\tumi_mode\tr1\tr2\texpected_target\n"
+                        f"B1\tS1\tsample\tshotgun\tnone\t{r1}\t{r2}\t\n", encoding="utf-8")
     args = build_args(batch_manifest=manifest, output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), skip_qc=True)
     with pytest.raises(ValueError, match="only supported for single samples"):
@@ -267,7 +271,9 @@ def test_sigint_cancels_child_tree_and_prints_cancelled(cli_repo, tmp_path):
 
 def test_batch_manifest_command_forwards_sample_options(cli_repo, tmp_path):
     manifest = tmp_path / "batch.tsv"
-    manifest.write_text("batch_id\tsample_id\n", encoding="utf-8")
+    r1, r2 = fastq(tmp_path, "b_R1.fq"), fastq(tmp_path, "b_R2.fq")
+    manifest.write_text("batch_id\tsample_id\trole\tlibrary_mode\tumi_mode\tr1\tr2\texpected_target\n"
+                        f"B1\tS1\tsample\tshotgun\tnone\t{r1}\t{r2}\t\n", encoding="utf-8")
     args = build_args(batch_manifest=manifest, output_root=tmp_path / "out",
                        blast_db=blast_db(tmp_path), assembler="spades", threads=2)
     _output, command, _env, _run_id = pipeline_cli.prepare(args, cli_repo)
@@ -384,3 +390,41 @@ def test_large_host_index_enables_filtering(cli_repo, tmp_path):
     _, _, env, _ = pipeline_cli.prepare(args, cli_repo)
     assert env["HOST_FILTER_ENABLED"] == "true"
     assert env["HOST_NAME"] == "Sus scrofa"
+
+
+def test_same_file_for_r1_and_r2_is_refused_without_output(cli_repo, tmp_path):
+    reads = fastq(tmp_path, "same.fq")
+    link = tmp_path / "link.fq"
+    link.symlink_to(reads)
+    for second in (reads, link):
+        output = tmp_path / f"out-{second.name}"
+        args = build_args(r1=reads, r2=second, output_root=output, blast_db=blast_db(tmp_path), sample="s1")
+        assert pipeline_cli.run(args) == 2
+        assert not output.exists()
+
+
+def test_invalid_reads_are_refused_before_the_output_exists(cli_repo, tmp_path):
+    cases = {
+        "lixo.fq": b"isto nao e fastq\n",
+        "fasta.fq": b">r1\nACGT\n",
+        "binario.fq.gz": b"\x1f\x8b\x08\x00garbage",
+        "qual.fq": b"@r1\nACGT\n+\nII\n",
+    }
+    for name, content in cases.items():
+        path = tmp_path / name
+        path.write_bytes(content)
+        output = tmp_path / f"out-{name}"
+        args = build_args(single=path, output_root=output, blast_db=blast_db(tmp_path), sample="s1")
+        assert pipeline_cli.run(args) == 2, name
+        assert not output.exists(), name
+
+
+def test_invalid_batch_manifest_gives_a_message_not_a_traceback(cli_repo, tmp_path, capsys):
+    manifest = tmp_path / "lote.tsv"
+    manifest.write_text("batch_id\tsample_id\nB1\tS1\n", encoding="utf-8")
+    output = tmp_path / "out"
+    args = build_args(batch_manifest=manifest, output_root=output, blast_db=blast_db(tmp_path))
+    assert pipeline_cli.run(args) == 2
+    assert not output.exists()
+    err = capsys.readouterr().err
+    assert "missing columns" in err and "Traceback" not in err

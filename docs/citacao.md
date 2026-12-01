@@ -1,18 +1,18 @@
 # Citação e atribuição
 
-O titular e desenvolvedor identificado na [licença](../LICENSE) é **Alexsander Groth**. A licença solicita citar o trabalho acadêmico associado quando disponível e reconhecer o desenvolvimento do Gene-In como parte de um projeto de mestrado em virologia e bioinformática.
+O autor e titular dos direitos do Gene-In é **Alexsander Groth** ([ORCID 0009-0000-3766-6293](https://orcid.org/0009-0000-3766-6293)). Quando houver trabalho acadêmico associado, cite-o junto com o software.
 
 ## Referência do software
 
 Para esta distribuição, use:
 
-> Groth, Alexsander. *Gene-In: recuperação e triagem de sequências candidatas*. Versão 2.0.2. 2026. Repositório: https://github.com/AlexgrothViro/GENE-IN-2.0.0.
+> Groth, Alexsander. *Gene-In: recovery and review of candidate viral sequences from sequencing reads*. Versão 2.0.2. 2026. Repositório: https://github.com/AlexgrothViro/Gene-In.
 
 Acrescente o commit exato e a data de acesso usados na análise. Em um checkout Git, o commit é `git rev-parse HEAD`. Em um pacote sem a pasta `.git`, o mesmo valor está na primeira linha de `SOURCE_COMMIT` e em `genein --version`. O arquivo [CITATION.cff](../CITATION.cff) contém os metadados estruturados.
 
 A versão de software desta distribuição é `2.0.2`. O arquivo `VERSION` continua `2.0.0-alpha.2` porque identifica o contrato Evidence, não o programa; esse conteúdo está congelado no contrato científico. `candidate_version` `2.0.0rc1` em `RELEASE.json` nomeia a candidata histórica. O commit em que essa candidata foi preparada ficou na cópia local do autor e não está neste repositório público. O fechamento da fonte 2.0.0 publicado no GitHub está em `closure_commit` (`42a2c135666337b025b9cd1cdde5b8ae208831f6`). Cite a versão realmente usada: análises feitas na rc1 continuam identificadas como `2.0.0rc1`, e as feitas no pacote fechado de 20/10/2026 como `2.0.0`. Análises feitas na 2.0.1 continuam identificadas como `2.0.1`. A integração 2.0.2 não representa aprovação científica nem reprodução independente. O commit da memória está na main (PR #2, `572a827`); cite o commit realmente usado (`git rev-parse HEAD` ou a primeira linha de `SOURCE_COMMIT` no ZIP).
 
-Não há DOI, ORCID, afiliação ou referência bibliográfica acadêmica confirmados nos metadados desta entrega. Esses identificadores não foram inventados. Se o autor fornecer um trabalho associado, cite-o além do software e confira a referência na fonte original.
+Ainda não há DOI nem referência bibliográfica acadêmica; o DOI será acrescentado quando a release for arquivada no Zenodo. Se o autor fornecer um trabalho associado, cite-o além do software e confira a referência na fonte original.
 
 ## O que registrar no método
 
@@ -38,4 +38,4 @@ Complete esse texto com os dados reais do experimento. Não declare etapas que n
 
 ## Licença
 
-O nome da licença é **Gene-In Limited Public Use License v1.0**. Não a descreva como MIT, GPL ou licença irrestrita de código aberto. O texto integral permite usos acadêmicos, educacionais e de pesquisa não comercial e restringe, entre outros, redistribuição, modificação e uso comercial sem autorização prévia por escrito do titular. Citar o programa não substitui essa autorização. Veja [LICENSE](../LICENSE).
+O Gene-In é distribuído sob a **GNU General Public License v3.0 ou posterior** (GPL-3.0-or-later). Ela permite usar, estudar, modificar e redistribuir o programa, inclusive versões modificadas, desde que estas continuem sob a mesma licença e com o código-fonte disponível. Veja [LICENSE](../LICENSE). Versões anteriores à mudança de licença foram distribuídas sob a Gene-In Limited Public Use License v1.0, registrada no histórico do Git.

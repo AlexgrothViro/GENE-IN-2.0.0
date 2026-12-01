@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard Configuration & Preflight Module
 Gerenciamento de ambiente, preflight checks, variáveis .env e alvos.
@@ -335,6 +336,54 @@ def load_config_env():
     return result
 
 
+# Options the dashboard may pass on to spades.py. Anything else (output folders, input
+# files, --continue/--restart-from, ...) would let a saved setting redirect the run.
+SPADES_SWITCHES = frozenset({
+    "--rnaviral", "--rna", "--meta", "--metaviral", "--plasmid", "--metaplasmid", "--isolate",
+    "--sc", "--careful", "--only-assembler", "--disable-gzip-output", "--disable-rr",
+})
+SPADES_VALUE_OPTIONS = {
+    "-m": r"[0-9]{1,5}|\$\{SPADES_MEMORY\}", "--memory": r"[0-9]{1,5}|\$\{SPADES_MEMORY\}",
+    "-k": r"auto|[0-9]{1,3}(,[0-9]{1,3}){0,15}",
+    "--cov-cutoff": r"auto|off|[0-9]{1,6}(\.[0-9]{1,6})?",
+    "--phred-offset": r"33|64",
+    "-t": r"[0-9]{1,3}", "--threads": r"[0-9]{1,3}",
+}
+VELVETG_OPTION = re.compile(r"-[a-z_]{2,30}")
+VELVETG_VALUE = re.compile(r"auto|yes|no|[0-9]{1,9}(\.[0-9]{1,6})?")
+
+
+def validate_spades_params(text):
+    tokens = text.split()
+    index = 0
+    while index < len(tokens):
+        option, _, inline = tokens[index].partition("=")
+        if option in SPADES_SWITCHES and not inline:
+            index += 1
+            continue
+        pattern = SPADES_VALUE_OPTIONS.get(option)
+        if pattern is None:
+            raise ValueError(f"SPADES_PARAMS: opção não permitida: {tokens[index]}")
+        value = inline
+        if not value:
+            if index + 1 >= len(tokens):
+                raise ValueError(f"SPADES_PARAMS: falta o valor de {option}")
+            value = tokens[index + 1]
+            index += 1
+        if not re.fullmatch(pattern, value):
+            raise ValueError(f"SPADES_PARAMS: valor inválido para {option}: {value}")
+        index += 1
+
+
+def validate_velvet_params(text):
+    tokens = text.split()
+    if len(tokens) % 2:
+        raise ValueError("VELVET_PARAMS deve ter pares opção valor, como -cov_cutoff auto")
+    for option, value in zip(tokens[::2], tokens[1::2]):
+        if not VELVETG_OPTION.fullmatch(option) or not VELVETG_VALUE.fullmatch(value):
+            raise ValueError(f"VELVET_PARAMS: par não permitido: {option} {value}")
+
+
 def validate_config_updates(updates):
     if not isinstance(updates, dict):
         raise ValueError("config deve ser um objeto JSON")
@@ -357,6 +406,10 @@ def validate_config_updates(updates):
             continue
         if not text or len(text) > 4096 or "\x00" in text or "\n" in text or "\r" in text:
             raise ValueError(f"Valor invalido para {key}: vazio, grande ou com quebra de linha")
+        if key == "SPADES_PARAMS":
+            validate_spades_params(text)
+        if key == "VELVET_PARAMS":
+            validate_velvet_params(text)
         if key == "ASSEMBLER" and text.lower() not in {"velvet", "spades", "metaspades"}:
             raise ValueError("ASSEMBLER deve ser velvet, spades ou metaspades")
         if key == "BIND_HOST" and not is_loopback_host(text):

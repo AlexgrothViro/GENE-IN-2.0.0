@@ -17,6 +17,13 @@ As opções são independentes e começam em **Usar configuração**. Cada escol
 explícita vale para a execução atual. O programa não seleciona automaticamente referências,
 contaminantes, tipo de biblioteca ou identificadores moleculares.
 
+## Volume esperado
+
+As duas opções podem ocupar bem mais disco e tempo do que a análise básica:
+
+- **Painel competitivo:** a busca pede até um alinhamento por referência do painel para cada consulta, com e-value permissivo no modo curto. A tabela BLAST cresce com *consultas × referências do painel*: 10.000 consultas contra um painel de 2.000 referências podem chegar a 20 milhões de linhas, se cada consulta alinhar com todas as referências. Prefira painéis curados e pequenos e deixe espaço livre proporcional; os temporários ficam na pasta da análise.
+- **Remapeamento:** o alinhamento passa direto para BAM (sem um SAM de todas as leituras), mas as cópias ordenadas e o SAM das leituras alinhadas ainda podem ocupar algumas vezes o tamanho dos FASTQ. A etapa confere antes se há espaço livre de cerca de 6 vezes o tamanho dos FASTQ comprimidos e para com mensagem de disco insuficiente quando não há.
+
 ## Arquivos que precisam estar disponíveis
 
 Receba os conjuntos preparados, com sua identificação e origem registradas.

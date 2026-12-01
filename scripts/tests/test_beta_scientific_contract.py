@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Release engineering must preserve the author's frozen b1 configuration bytes."""
 import hashlib
 import json

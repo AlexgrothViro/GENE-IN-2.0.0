@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Stage artifact cache for optimization-pipeline reuse."""
 
 from __future__ import annotations

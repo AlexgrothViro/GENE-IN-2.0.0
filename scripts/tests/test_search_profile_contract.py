@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """GEN-013: the A/B/C search profiles are a run contract, not a new default.
 
 Engineering-level checks only (no real sample, no 30-minute E2E): the resolver

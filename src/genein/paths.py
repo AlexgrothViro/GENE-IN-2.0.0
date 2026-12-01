@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """User-owned paths. These stay outside the Gene-In source tree."""
 from __future__ import annotations
 

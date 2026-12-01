@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # =============================================================================
 # check_env.sh — Diagnóstico e Validação Completa do Ambiente Gene-In
 # =============================================================================
@@ -396,31 +397,56 @@ echo
 # ─────────────────────────────────────────────────
 echo "== [6/6] Auditoria de Recursos do Sistema =="
 
-# Checagem de RAM
+# Checagem de RAM: o que conta para a montagem é a memória disponível agora, já
+# limitada pelo cgroup ou pela VM do WSL (por padrão metade da RAM do Windows).
+RESOURCE_WARNINGS=0
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/memory.sh"
 if [[ -f /proc/meminfo ]]; then
-  total_mem=$(grep MemTotal /proc/meminfo | awk '{print $2}')
-  free_mem=$(awk '/^MemAvailable:/ {print $2; found=1} END {if (!found) exit 1}' /proc/meminfo) || \
-    free_mem=$(awk '/^MemFree:/ {print $2}' /proc/meminfo)
-  total_gb=$(echo "scale=1; $total_mem / 1024 / 1024" | bc -l 2>/dev/null || awk "BEGIN {print $total_mem/1024/1024}")
-  free_gb=$(echo "scale=1; $free_mem / 1024 / 1024" | bc -l 2>/dev/null || awk "BEGIN {print $free_mem/1024/1024}")
-  printf "  [INFO] Memória RAM Total: %.1f GiB (Disponível: %.1f GiB)\n" "$total_gb" "$free_gb"
-  if (( $(echo "$total_gb < 8.0" | bc -l 2>/dev/null || awk "BEGIN {print ($total_gb < 8.0)?1:0}") )); then
-    echo "         [AVISO] Pouca memória RAM total detectada (< 8.0 GB). O SPAdes/metaSPAdes pode falhar em amostras complexas."
+  total_mem=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+  total_gb=$(awk -v kb="$total_mem" 'BEGIN {printf "%.1f", kb / 1048576}')
+  usable_gb="$(genein_usable_memory_gib)"
+  printf "  [INFO] Memória RAM total: %s GiB; utilizável para montagem: %s GiB (disponível menos 1 GiB de reserva)\n" "$total_gb" "${usable_gb:-?}"
+  if [[ -n "$usable_gb" ]] && (( usable_gb < 2 )); then
+    echo "         [AVISO] Menos de 2 GiB utilizáveis: SPAdes e metaSPAdes serão recusados; Velvet pode funcionar em amostras pequenas."
+    RESOURCE_WARNINGS=1
+  elif [[ -n "$usable_gb" ]] && (( usable_gb < 6 )); then
+    echo "         [AVISO] Até 6 GiB utilizáveis: a montagem recebe um teto de memória (-m) e pode falhar em amostras complexas."
+    RESOURCE_WARNINGS=1
+  fi
+  if grep -qi microsoft /proc/version 2>/dev/null; then
+    echo "         [INFO] WSL: por padrão a VM recebe metade da RAM do Windows. Para mudar, use 'memory=' em %UserProfile%\\.wslconfig."
   fi
 else
   echo "  [INFO] Não foi possível ler /proc/meminfo para checar RAM."
 fi
 
-# Checagem de Espaço em Disco
-if command -v df >/dev/null 2>&1; then
-  free_disk_kb=$(df -k . | tail -n 1 | awk '{print $4}')
-  free_disk_gb=$(echo "scale=1; $free_disk_kb / 1024 / 1024" | bc -l 2>/dev/null || awk "BEGIN {print $free_disk_kb/1024/1024}")
-  printf "  [INFO] Espaço em Disco Disponível: %.1f GB\n" "$free_disk_gb"
-  # 45 GB: porte da AMOSTRA01 no reteste (300.000 pares, cerca de 30 milhões de HSPs).
-  # O aviso antigo de 5 GB não cobria essa amostra. Ver docs/correcoes-reteste-b3.md.
-  if (( $(echo "$free_disk_gb < 45.0" | bc -l 2>/dev/null || awk "BEGIN {print ($free_disk_gb < 45.0)?1:0}") )); then
-    echo "         [AVISO] Espaço em disco baixo (< 45 GB livres). Para uma amostra completa no porte medido (300.000 pares e cerca de 30 milhões de HSPs), deixe pelo menos 45 GB livres no mesmo disco."
+# Checagem de espaço em disco nos lugares que de fato recebem dados: a pasta de
+# trabalho (bancos e saídas), o temporário e o ambiente científico.
+check_free_space() {
+  local label="$1" target="$2" free_kb free_gb
+  while [[ -n "$target" && ! -e "$target" ]]; do target="$(dirname "$target")"; done
+  free_kb=$(df -Pk -- "${target:-.}" 2>/dev/null | awk 'NR == 2 {print $4}')
+  if [[ -z "$free_kb" ]]; then
+    echo "  [INFO] Não foi possível medir o espaço livre de ${label} (${target})."
+    return
   fi
+  free_gb=$(awk -v kb="$free_kb" 'BEGIN {printf "%.1f", kb / 1048576}')
+  printf "  [INFO] Espaço livre para %s (%s): %s GiB\n" "$label" "$target" "$free_gb"
+  # 45 GB: porte da AMOSTRA01 no reteste (300.000 pares, cerca de 30 milhões de HSPs).
+  if [[ "$label" == "dados e resultados" ]] && awk -v g="$free_gb" 'BEGIN {exit !(g < 45.0)}'; then
+    echo "         [AVISO] Menos de 45 GB livres. Para uma amostra completa no porte medido (300.000 pares e cerca de 30 milhões de HSPs), deixe pelo menos 45 GB livres neste disco."
+    RESOURCE_WARNINGS=1
+  fi
+  if [[ "$label" == "temporários" ]] && awk -v g="$free_gb" 'BEGIN {exit !(g < 5.0)}'; then
+    echo "         [AVISO] Menos de 5 GB livres para temporários. Defina TMPDIR numa pasta com mais espaço."
+    RESOURCE_WARNINGS=1
+  fi
+}
+if command -v df >/dev/null 2>&1; then
+  check_free_space "dados e resultados" "${GENEIN_OUTPUT_ROOT:-${GENEIN_WORK_ROOT:-$REPO_ROOT}}"
+  check_free_space "temporários" "${TMPDIR:-/tmp}"
+  check_free_space "ambiente científico" "${GENEIN_BUNDLE_DIR:-$HOME/.gene-in-bundle}"
 else
   echo "  [INFO] Não foi possível verificar o espaço em disco livre."
 fi
@@ -607,6 +633,10 @@ if [[ -n "$BLAST_DB_FAILURE" ]]; then
 fi
 
 echo "-------------------------------------------------------"
+if [[ "${RESOURCE_WARNINGS:-0}" == "1" ]]; then
+  echo "⚠️  Ferramentas verificadas, mas há AVISOS DE RECURSOS acima (memória ou disco)."
+  echo "   A análise pode falhar por falta de memória ou de espaço. Leia os avisos antes de continuar."
+fi
 echo "✅ DIAGNÓSTICO CONCLUÍDO COM SUCESSO!"
 echo "   Versões dos softwares catalogadas em: $VERSIONS_FILE"
 echo "   Ferramentas verificadas. Confira o banco, o índice do hospedeiro e os recursos necessários antes da análise."

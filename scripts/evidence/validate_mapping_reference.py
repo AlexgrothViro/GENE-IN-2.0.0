@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Check the actual Bowtie2 index against the declared FASTA and BLAST loci."""
 from __future__ import annotations
 
@@ -20,14 +21,33 @@ def index_sequence(sequence: str) -> str:
     return ''.join(base if base in 'ACGT' else 'N' for base in sequence.upper())
 
 
+# A remapping reference is a curated panel, not a genome collection. The caps keep a
+# wrong file (or a hostile one) from exhausting memory while it is read twice.
+MAX_REFERENCE_BYTES = 2 * 1024**3
+MAX_REFERENCE_SEQUENCES = 200_000
+# bowtie2-inspect writes the whole index back as FASTA; a stuck call must not hang the job.
+INSPECT_TIMEOUT_SECONDS = 1800
+
+
+def operand(path: str) -> str:
+    """Keep a path that starts with '-' from being read as an option."""
+    return f'./{path}' if path.startswith('-') else path
+
+
 def validate(index: str, reference: str, loci_path: str | None) -> dict:
+    size = Path(reference).stat().st_size
+    if size > MAX_REFERENCE_BYTES:
+        raise ValueError(f'reference FASTA is larger than {MAX_REFERENCE_BYTES} bytes; use the curated panel, not a genome collection')
     reference_sequences = read_fasta(reference)
+    if len(reference_sequences) > MAX_REFERENCE_SEQUENCES:
+        raise ValueError(f'reference FASTA has more than {MAX_REFERENCE_SEQUENCES} sequences')
     if not reference_sequences or any(not seq for seq in reference_sequences.values()):
         raise ValueError('reference FASTA is empty or contains an empty sequence')
     with tempfile.TemporaryDirectory(prefix='genein-index-check-') as temp:
         inspected = Path(temp) / 'index.fa'
         with inspected.open('w') as handle:
-            subprocess.run(['bowtie2-inspect', index], stdout=handle, check=True)
+            subprocess.run(['bowtie2-inspect', operand(index)], stdout=handle, check=True,
+                           timeout=INSPECT_TIMEOUT_SECONDS)
         indexed = read_fasta(inspected)
     if set(reference_sequences) != set(indexed):
         raise ValueError('reference FASTA and Bowtie2 index have different sequence IDs')

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Runtime helpers for Validation (PATH isolation, tool presence)."""
 
 from __future__ import annotations

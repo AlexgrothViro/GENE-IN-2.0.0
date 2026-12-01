@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Parsing factual e regras versionadas para o Mapper v0.2.2."""
 from __future__ import annotations
 

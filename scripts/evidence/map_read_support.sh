@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -50,10 +51,33 @@ write_header_only_lineage() {
 REFERENCE_CHECK_ARGS=(--index "$INDEX" --reference "$REFERENCE" --out "$OUTDIR/mapping_reference_check.json")
 [[ -z "$LOCI" ]] || REFERENCE_CHECK_ARGS+=(--loci "$LOCI")
 python3 "$SCRIPT_DIR/validate_mapping_reference.py" "${REFERENCE_CHECK_ARGS[@]}"
-bowtie2 --very-sensitive-local -x "$INDEX" -1 "$R1" -2 "$R2" -p "$THREADS" -S "$TMPDIR_RUN/raw.sam" 2> "$OUTDIR/bowtie2.log"
-samtools view -b -F 2304 -q "$MIN_MAPQ" "$TMPDIR_RUN/raw.sam" | samtools sort -n -o "$TMPDIR_RUN/name.bam"
+
+# Disk gate before mapping. The working copies (BAMs sorted by name and by coordinate,
+# and the SAM text read by the summaries) can reach several times the size of the
+# reads; refuse up front instead of filling the disk halfway through.
+python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from disk_space import EvidenceDiskError, require_free
+work, reads = Path(sys.argv[2]), [Path(p) for p in sys.argv[3:]]
+factor = lambda p: 6 if p.suffix == ".gz" else 2
+needed = sum(p.stat().st_size * factor(p) for p in reads) + 512 * 1024**2
+try:
+    require_free(work, needed, "o remapeamento das leituras")
+except EvidenceDiskError as exc:
+    print(f"[FATAL] {exc} (ENOSPC previsto)", file=sys.stderr)
+    sys.exit(28)
+' "$SCRIPT_DIR" "$TMPDIR_RUN" "$R1" "$R2"
+
+# Alignments stream straight into the MAPQ filter: no SAM of every read on disk.
+bowtie2 --very-sensitive-local -x "$INDEX" -1 "$R1" -2 "$R2" -p "$THREADS" 2> "$OUTDIR/bowtie2.log" \
+  | samtools view -b -F 2304 -q "$MIN_MAPQ" - \
+  | samtools sort -n -m 512M -T "$TMPDIR_RUN/sort-name" -o "$TMPDIR_RUN/name.bam" -
 samtools fixmate -m "$TMPDIR_RUN/name.bam" "$TMPDIR_RUN/fixmate.bam"
-samtools sort -o "$TMPDIR_RUN/coordinate.bam" "$TMPDIR_RUN/fixmate.bam"
+rm -f "$TMPDIR_RUN/name.bam"
+samtools sort -m 512M -T "$TMPDIR_RUN/sort-coord" -o "$TMPDIR_RUN/coordinate.bam" "$TMPDIR_RUN/fixmate.bam"
+rm -f "$TMPDIR_RUN/fixmate.bam"
 samtools index "$TMPDIR_RUN/coordinate.bam"
 
 LINEAGE_SAM="$TMPDIR_RUN/lineage.sam"
@@ -62,8 +86,9 @@ if [[ "$UMI_MODE" == "none" ]]; then
   # Sem UMI não há identidade molecular para remoção segura. A deduplicação fica
   # desativada por padrão em todas as bibliotecas e seu uso futuro exigirá análise
   # de sensibilidade explicitamente versionada.
-  cp -f "$TMPDIR_RUN/coordinate.bam" "$TMPDIR_RUN/deduplicated.bam"
   samtools view -h "$TMPDIR_RUN/coordinate.bam" > "$LINEAGE_SAM"
+  mv -f "$TMPDIR_RUN/coordinate.bam" "$TMPDIR_RUN/deduplicated.bam"
+  rm -f "$TMPDIR_RUN/coordinate.bam.bai"
 else
   if ! command -v umi_tools >/dev/null 2>&1; then
     echo "[FATAL] umi_tools is required when umi_mode=$UMI_MODE" >&2

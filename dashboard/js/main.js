@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { createStore, loadActiveJob, OPTIONAL_EVIDENCE_DEFAULTS } from "./state.js";
 import { startRouter } from "./router.js";
 import { normalizeStatus } from "./adapters.js";

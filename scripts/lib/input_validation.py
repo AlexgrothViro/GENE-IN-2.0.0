@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Validation helpers shared by the CLI and the local dashboard.
 
 The pipeline writes user-controlled sample identifiers into filenames.  Keep

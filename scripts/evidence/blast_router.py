@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
 import argparse
@@ -100,6 +101,7 @@ def database_sequence_count(database: str, blastdbcmd: str) -> int:
         capture_output=True,
         text=True,
         check=True,
+        timeout=300,
     )
     match = re.search(r"([\d,]+)\s+sequences?;", result.stdout)
     if not match:

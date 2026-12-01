@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Structured experiment result records for Validation."""
 
 from __future__ import annotations

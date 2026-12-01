@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard Jobs & Execution Management Module
 Gerenciador de jobs em segundo plano, monitoramento de processos, cancelamento e histórico.
@@ -98,7 +99,7 @@ def force_evidence_state_terminal(run_id, status, message, failure_type=None, fa
     service = get_evidence_service()
     state_path = service.evidence_root / "state" / f"{run_id}.json"
     state = read_evidence_job_state(run_id)
-    resource_failure = failure_type in {"MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED"}
+    resource_failure = failure_type in {"MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED", "DISK_FULL"}
     if not state or (state["status"] in TERMINAL_RUN_STATUSES and not (state["status"] in {"failed", "cancelled"} and resource_failure)):
         return
     job_metadata = jobs.get(run_id, {})
@@ -686,10 +687,20 @@ def _truthy_flag(value):
     return str(value or "").strip().lower() in {"1", "true", "on", "yes"}
 
 
+# Characters that a shell or make would interpret. Paths reach the staging script
+# as argv items, but rejecting them keeps any later shell or make layer safe too.
+UNSAFE_PATH_CHARACTERS = set("$`;|&<>()\n\r\t\0'\"*?!{}")
+
+
 def resolve_dashboard_fastq_path(value):
     raw = str(value or "").strip().strip('"').strip("'")
     if not raw:
         raise ValueError("caminho FASTQ vazio")
+    if any(char in UNSAFE_PATH_CHARACTERS or ord(char) < 32 for char in raw):
+        raise ValueError(
+            "O nome ou caminho do FASTQ contém caracteres não aceitos ($ ` ; | & < > ( ) aspas, * ? ! { } "
+            "ou controle). Renomeie o arquivo e tente de novo."
+        )
     if not any(raw.lower().endswith(suffix) for suffix in FASTQ_SUFFIXES):
         raise ValueError("FASTQ deve terminar em .fastq, .fq, .fastq.gz ou .fq.gz")
     windows = re.match(r"^([A-Za-z]):[\\/](.*)$", raw)
@@ -780,9 +791,11 @@ def build_command(action, params, *, custom_database_prefix=None):
         sample = validate_sample_id(params["sample"])
         r1 = resolve_dashboard_fastq_path(params.get("r1"))
         r2 = resolve_dashboard_fastq_path(params.get("r2"))
-        cmd = ["make", "sample-add", f"ID={sample}", f"R1={r1}", f"R2={r2}"]
+        # Call the staging script directly: make would expand $(...) and backticks
+        # inside the R1/R2 values before bash ever sees them.
+        cmd = ["bash", "scripts/ops/stage_sample.sh", "--id", sample, "--r1", r1, "--r2", r2]
         if _truthy_flag(params.get("copy")):
-            cmd.append("COPY=1")
+            cmd.append("--copy")
 
     elif action == "pipeline":
         sample = validate_sample_id(params["sample"])

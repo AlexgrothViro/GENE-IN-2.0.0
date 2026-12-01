@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Check required Conda archive identities before using an existing prefix."""
 import json
 import sys

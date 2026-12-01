@@ -80,7 +80,7 @@ O ponto mais alto estimado é cerca de 40 GB. O diagnóstico avisa abaixo de **4
 
 ## Evidências e pacote
 
-Evidências locais em `EVIDENCIAS_RETESTE_B3_09OUT_2026/`: `ANEXOS_VERIFICADOS.json`, `COMMITS_ITENS.json`, `all-safe/report.json` e seus logs, `VERIFICACAO_FINAL.json`, `focused-final.log`, `shellcheck.log`, `U37_HTTP.json`, `PAINEL_HEADLESS.json` e capturas. Caminho Windows: `C:/Users/Admin/Desktop/Nova pasta/EVIDENCIAS_RETESTE_B3_09OUT_2026`.
+Evidências locais em `EVIDENCIAS_RETESTE_B3_09OUT_2026/`: `ANEXOS_VERIFICADOS.json`, `COMMITS_ITENS.json`, `all-safe/report.json` e seus logs, `VERIFICACAO_FINAL.json`, `focused-final.log`, `shellcheck.log`, `U37_HTTP.json`, `PAINEL_HEADLESS.json` e capturas. Caminho Windows: `C:/Users/usuario/Desktop/Nova pasta/EVIDENCIAS_RETESTE_B3_09OUT_2026`.
 
 O ZIP de distribuição é gerado por `scripts/ops/build_bundle_wsl.sh`. `RELEASE.json` na fonte deixa `source_archive_sha256` como `pending`: o valor `97b5429c…` era o arquivo da b1 e não identifica a b3. Depois de fechar o ZIP, o script grava o SHA-256 em `dist/<nome>.zip.sha256` e repete o metadado preenchido em `dist/archive-release.json`. Esse hash não é copiado de volta para dentro do ZIP. A execução do ZIP extraído, sem `.git`, deve declarar NÃO EXECUTADO o teste experimental que exige Git e manter os testes canônicos.
 

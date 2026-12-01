@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # =============================================================================
 # metaspades.sh — Montagem metagenômica com metaSPAdes
 # =============================================================================
@@ -48,12 +49,6 @@ if ! [[ "$THREADS" =~ ^[1-9][0-9]*$ ]]; then
   log_error "THREADS deve ser um inteiro positivo: '$THREADS'."
 fi
 
-# Forçar offset 33 para dados sintéticos do pipeline para evitar falhas do auto-detector
-if [[ "$SAMPLE" == "DEMO" || "$SAMPLE" == "nohits" ]]; then
-  if [[ " ${SPADES_PARAMS} " != *" --phred-offset "* ]]; then
-    SPADES_PARAMS="${SPADES_PARAMS} --phred-offset 33"
-  fi
-fi
 
 RAW_DIR="$(resolve_path "${RAW_DIR:-data/raw}")"
 ASSEMBLY_DIR="$(resolve_path "${ASSEMBLY_DIR:-data/assemblies}")"
@@ -179,18 +174,31 @@ if [[ -n "${SPADES_PARAMS}" ]]; then
   SAFE_PARAMS="${SAFE_PARAMS# }"  # remove espaço inicial
 fi
 [[ -n "$SAFE_PARAMS" ]] && log_info "[metaSPAdes] params extras aplicados: '$SAFE_PARAMS'"
+# Memory ceiling derived from what this machine can give now (scripts/lib/memory.sh).
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/memory.sh"
+if ! SAFE_PARAMS="$(genein_spades_params_with_memory "$SAFE_PARAMS" "metaSPAdes")"; then
+  exit 75
+fi
 read -r -a SAFE_PARAMS_ARGS <<< "$SAFE_PARAMS"
-if [[ -r /proc/meminfo && " $SAFE_PARAMS " =~ [[:space:]](-m|--memory)[[:space:]=]([0-9]+) ]]; then
-  requested_memory="${BASH_REMATCH[2]}"
-  available_memory=$(awk '/^MemAvailable:/ {print int($2/1024/1024)}' /proc/meminfo)
-  if [[ -n "$available_memory" ]] && (( requested_memory > available_memory )); then
-    log_warning "[metaSPAdes] Limite configurado de ${requested_memory} GiB excede MemAvailable (${available_memory} GiB). O limite não reserva memória; pode haver falha por falta de memória. Parâmetros preservados; libere recursos antes de executar amostras maiores."
-  fi
+
+# Phred offset read from the input itself: SPAdes' own detector stops with
+# "Failed to determine offset!" on constant qualities (scripts/lib/phred_offset.py).
+if [[ " ${SAFE_PARAMS} " != *" --phred-offset "* ]]; then
+  PHRED_OFFSET="$(python3 "${SCRIPTS_ROOT}/lib/phred_offset.py" "$RAW1")"
+  SAFE_PARAMS="${SAFE_PARAMS:+$SAFE_PARAMS }--phred-offset ${PHRED_OFFSET}"
+  read -r -a SAFE_PARAMS_ARGS <<< "$SAFE_PARAMS"
+  log_info "[metaSPAdes] --phred-offset ${PHRED_OFFSET} (detectado nas primeiras leituras)."
 fi
 
 # Criar ambiente temporário curto livre de espaços/parênteses para evitar bugs do spades.py
-SPADES_TMP_DIR="/tmp/spades_tmp_$(date +%s)_$$"
-mkdir -p "$SPADES_TMP_DIR"
+# mktemp creates a new private (0700) directory, so another user cannot pre-create it.
+# spades.py mishandles spaces and parentheses, so fall back to /tmp for such a TMPDIR.
+spades_tmp_base="${TMPDIR:-/tmp}"
+if [[ ! -d "$spades_tmp_base" || "$spades_tmp_base" =~ [[:space:]\(\)] ]]; then
+  spades_tmp_base=/tmp
+fi
+SPADES_TMP_DIR="$(mktemp -d "${spades_tmp_base%/}/genein-spades.XXXXXXXX")"
 SPADES_TMP_OUT="$SPADES_TMP_DIR/out"
 trap 'rm -rf "$SPADES_TMP_DIR"' EXIT
 

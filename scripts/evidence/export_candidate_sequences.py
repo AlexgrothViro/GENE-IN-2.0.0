@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Export every aligned query for human review, independently of its tier."""
 from __future__ import annotations
 

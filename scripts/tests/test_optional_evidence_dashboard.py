@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Optional-input integration, using artificial files and a controlled index inspector."""
 import hashlib
 import json
@@ -12,7 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts/pipeline")]
-from dashboard.evidence_options import optional_evidence_inputs
+from dashboard.evidence_options import local_path, optional_evidence_inputs
 from dashboard.jobs import build_command
 from resolve_config import resolve_pipeline_config
 
@@ -82,6 +83,16 @@ class OptionalEvidenceTests(unittest.TestCase):
         self.assertEqual(env["EVIDENCE_PANEL_FASTA"], str(self.reference))
         self.assertEqual(receipt["remapping"]["reference_sha256"], hashlib.sha256(self.reference.read_bytes()).hexdigest())
         self.assertEqual(receipt["competition"]["label_count"], 2)
+
+    def test_local_optional_paths_cannot_escape_selected_folder(self):
+        child = self.root / "selected"
+        child.mkdir()
+        link = child / "redirected.tsv"
+        link.symlink_to(self.labels)
+        self.assertEqual(local_path(str(self.labels), child, "rótulos"), self.labels.resolve())
+        for value in ("../labels.tsv", "~/labels.tsv", r"\\server\share\labels.tsv", str(link)):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                local_path(value, child, "rótulos")
 
     def test_missing_and_tampered_database_are_rejected(self):
         self.manifest.unlink()

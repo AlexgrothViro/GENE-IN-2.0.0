@@ -26,7 +26,7 @@ A recuperação curta usa `fragment_recovery_20_100_v1`. As buscas convencionais
 
 A composição do banco deve responder à pergunta da análise. O pacote não inclui referências biológicas ou índices prontos. O gerenciador registra FASTA, hashes, ferramentas e manifestos e promove o banco preparado de forma transacional.
 
-No painel, use **Nova análise → Banco → Preparar banco selecionado** e depois **Continuar nova análise**. A alternativa fica em **Ferramentas → Configuração → Preparar banco**. Há perfis históricos e consulta NCBI personalizada. Verifique consulta, fontes, accessions/versões e composição antes do uso; o nome de um perfil não garante especificidade biológica.
+No painel, use **Nova análise → Banco → Preparar banco selecionado** e depois **Continuar nova análise**. A alternativa fica em **Ferramentas → Configuração e lotes → Preparar banco viral**. Há perfis históricos e consulta NCBI personalizada. Verifique consulta, fontes, accessions/versões e composição antes do uso; o nome de um perfil não garante especificidade biológica.
 
 Para listar perfis e preparar o perfil histórico de PTV:
 

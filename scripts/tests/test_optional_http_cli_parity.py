@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Real HTTP and public CLI configuration boundaries; stop before processing."""
 import json
 import os
@@ -65,6 +66,11 @@ class OptionalHttpCliParityTests(unittest.TestCase):
                     return handler.json_response(self, HTTPStatus.INTERNAL_SERVER_ERROR, {"test_boundary_error": traceback.format_exc()})
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), InspectionHandler)
+        self.server.dashboard_token = "b" * 64
+        opener = urllib.request.build_opener()
+        opener.addheaders = [("Cookie", f"genein_session={self.server.dashboard_token}")]
+        urllib.request.install_opener(opener)
+        self.addCleanup(urllib.request.install_opener, None)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.addCleanup(self.close_server)

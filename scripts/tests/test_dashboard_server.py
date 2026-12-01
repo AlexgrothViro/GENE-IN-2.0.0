@@ -1,4 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 import errno
+import os
 import io
 import unittest
 import tempfile
@@ -18,7 +20,11 @@ class DashboardPortSelectionTests(unittest.TestCase):
             receipt = Path(directory) / "ready.url"
             with mock.patch.object(server, "ensure_dashboard_logging"), mock.patch.object(server, "_ensure_config_env"), mock.patch.object(server, "_bind_server", return_value=http):
                 server.run_server(["--port", "8000", "--ready-file", str(receipt)])
-            self.assertEqual(receipt.read_text().strip(), "http://127.0.0.1:8001/")
+            url = receipt.read_text().strip()
+            self.assertRegex(url, r"^http://127\.0\.0\.1:8001/\?t=[0-9a-f]{64}$")
+            self.assertEqual(url.rsplit("=", 1)[1], http.dashboard_token)
+            if os.name == "posix":
+                self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
             http.server_close.assert_called_once()
 
     def test_stale_receipt_is_rejected_without_overwrite(self):

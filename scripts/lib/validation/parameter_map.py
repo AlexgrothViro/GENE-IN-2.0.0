@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Map Validation optimization parameters to Gene-In pipeline stages."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard Server Launcher Module
 Inicialização do servidor HTTP multithreaded e tratamento de argumentos CLI.
@@ -23,6 +24,7 @@ from dashboard.config import (
     get_config_env_path,
     parse_env_file, is_loopback_host,
 )
+from dashboard import session
 from dashboard.handler import DashboardHandler, ensure_dashboard_logging, logger
 
 
@@ -120,18 +122,23 @@ def run_server(args_list=None):
 
     ThreadingHTTPServer.allow_reuse_address = True
     server = _bind_server(args.host, args.port, args.strict_port)
+    server.dashboard_token = session.new_token()
     actual_port = server.server_address[1]
     if actual_port != args.port:
         print(f"[INFO] Porta solicitada: {args.port}; porta escolhida: {actual_port}.", flush=True)
-    print("Painel ativo em:", flush=True)
-    print(f"  http://{args.host}:{actual_port}", flush=True)
+    url_host = "127.0.0.1" if args.host in ("localhost", "0:0:0:0:0:0:0:1", "::1") else args.host
+    session_url = f"http://{url_host}:{actual_port}/?{session.TOKEN_PARAMETER}={server.dashboard_token}"
+    print("Painel ativo. Abra este endereço no navegador (ele vale só para esta sessão):", flush=True)
+    print(f"  {session_url}", flush=True)
     ready_file = Path(args.ready_file) if args.ready_file else None
     if ready_file:
         ready_file.parent.mkdir(parents=True, exist_ok=True)
-        # Exclusive creation prevents a stale launcher receipt from being reused.
+        # Exclusive creation prevents a stale launcher receipt from being reused, and mode
+        # 0600 keeps the session token away from other users of the machine.
         try:
-            with ready_file.open("x", encoding="utf-8") as receipt:
-                receipt.write(f"http://{args.host}:{actual_port}/\n")
+            fd = os.open(ready_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as receipt:
+                receipt.write(session_url + "\n")
         except OSError:
             server.server_close()
             raise

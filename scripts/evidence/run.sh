@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -216,6 +217,18 @@ mkdir -p "$STATE_DIR" "$STAGING_ROOT" "$RUNS_ROOT"
 INIT_ARGS=(--state "$STATE_FILE" init --run-id "$RUN_ID" --action evidence_single --sample "$SAMPLE")
 INIT_ARGS+=("${STATE_POLICY_ARGS[@]}")
 [[ -z "$BATCH_ID" ]] || INIT_ARGS+=(--batch-id "$BATCH_ID")
+# A cancellation between the state reservation and the full handlers installed
+# further down must not leave the state file as "running"/"claimed".
+early_cancel_run() {
+  trap - INT TERM HUP
+  if [[ -f "$STATE_FILE" ]]; then
+    python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" status --value cancelled \
+      --failure-type CANCELLED --failed-stage input_validation \
+      --failure-message "Evidence V2 execution cancelled during start-up" 2>/dev/null || true
+  fi
+  exit 130
+}
+trap early_cancel_run INT TERM HUP
 if [[ -e "$FINAL_DIR" || -e "$OUTDIR" ]]; then
   echo "[FATAL] run id already has staging or final artifacts: $RUN_ID" >&2
   exit 2
@@ -338,7 +351,7 @@ cancel_run_v2() {
   exit 130
 }
 trap fail_run_v2 ERR
-trap cancel_run_v2 INT TERM
+trap cancel_run_v2 INT TERM HUP
 
 state_stage input_validation running
 if [[ ! -s "$PROFILES" ]]; then
@@ -475,7 +488,7 @@ state_stage competitive_search "done"
 READ_SUPPORT="$OUTDIR/read_support.tsv"; COVERAGE="$OUTDIR/coverage.tsv"
 state_stage read_remapping running
 if [[ -n "$PANEL_INDEX" && -n "$PANEL_FASTA" && -n "$R1" && -n "$R2" ]]; then
-  "$EVIDENCE_DIR/map_read_support.sh" --sample "$SAMPLE" --index "$PANEL_INDEX" --reference "$PANEL_FASTA" \
+  run_recording_stderr "$EVIDENCE_DIR/map_read_support.sh" --sample "$SAMPLE" --index "$PANEL_INDEX" --reference "$PANEL_FASTA" \
     --r1 "$R1" --r2 "$R2" --out-dir "$OUTDIR" --library-mode "$LIBRARY_MODE" --umi-mode "$UMI_MODE" \
     --loci "$OUTDIR/locus_evidence.tsv" --umi-seed 1 --minimum-mapq "$MIN_MAPQ" \
     --minimum-base-quality "$MIN_BASEQ" --window-bp "$WINDOW_BP" --threads "$THREADS" \

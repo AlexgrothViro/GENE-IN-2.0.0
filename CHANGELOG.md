@@ -1,5 +1,19 @@
 # Histórico de entregas
 
+## 2026-12-01 — correções da revisão de QA antes da release
+
+- Segurança do painel: importar um FASTQ com `$(...)` ou crases no nome não executa mais comandos (o painel chama o script de staging sem `make`, e o Makefile trata os caminhos como texto literal). O painel exige uma chave de sessão por início, confere `Host`, `Origin` e `Sec-Fetch-Site`, aceita só JSON nos POST e envia CSP, `nosniff` e `X-Frame-Options`. Do Desktop vieram as conferências do prefixo `-db` do BLAST e dos caminhos do painel competitivo.
+- Recursos: SPAdes e metaSPAdes sempre recebem `-m` de acordo com a memória livre (menos 1 GiB); abaixo de 2 GiB a montagem é recusada. `TMPDIR` fica dentro da saída. O remapeamento não grava mais um SAM de todas as leituras e confere o espaço antes; a saída é idêntica à anterior. O diagnóstico mede memória utilizável e o disco dos lugares certos. Instalação do ambiente, download de banco e genoma do hospedeiro conferem espaço; consulta NCBI acima de 20.000 sequências pede `DB_RETMAX` ou `DB_ALLOW_LARGE=1`.
+- Robustez: entradas inválidas (R1 igual a R2, FASTQ, contigs ou lote malformados) são recusadas antes de criar a saída; falhas de entrada e de disco cheio ganham rótulos próprios; disco cheio na montagem não aciona outros montadores; o resumo de uma execução que falhou diz que é parcial; fechar o terminal ou matar o wrapper cancela a análise; um banco não é trocado durante uma análise; `db` interrompido não deixa resto nem banco misto; cancelamento no início do Evidence fecha o estado.
+- Textos: validação de 20–100 pb descrita igual nos dois repositórios; caminho real do menu "Preparar banco viral"; demonstração escolhe um genoma completo; README com requisitos de memória e disco, chave de sessão, códigos JSON, Desktop e Builder; nome do repositório `Gene-In`; ORCID; SPDX nos fontes; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` e `SECURITY.md`; `install_linux.sh` preserva o commit. CI fixado por SHA.
+- Ficaram registrados, sem mudança: alertas de dependências (Pillow, pip, setuptools) do ambiente congelado e locks conda com MD5; ver `docs/desenvolvimento/PUBLICACAO.md`.
+
+## 2026-12-01 — documentação para publicação e licença GPL-3.0
+
+- Licença alterada de Gene-In Limited Public Use License v1.0 para **GNU GPL v3.0 ou posterior**. As versões anteriores continuam com a licença em que foram distribuídas.
+- README reescrito em inglês (`README.md`), com espelho em português (`README.pt-BR.md`): o que o programa faz, como funciona etapa por etapa, instalação, demonstração, banco, execução, saídas e limitações. O histórico de integrações saiu do README e fica neste arquivo.
+- `CITATION.cff` com licença, data e resumo em inglês; `LEIA_PRIMEIRO.md` reduzido. Código, parâmetros, perfis e contrato Evidence não mudam.
+
 ## 2026-11-03 — fechamento de engenharia e identidade dos pacotes
 
 - PR #10 incorporado à main: herança das opções do painel, recusa de configurações incompatíveis, conferência de IDs, cobertura restaurada e evidências de instalação/E2E de software. Resultados científicos não são reclassificados.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Functional synthetic verification with real QC, assembly and BLAST tools.
 
 This fixture is not a biological benchmark or a measurement of sensitivity.

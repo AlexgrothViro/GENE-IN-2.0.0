@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Local reference FASTA: the caller chooses the database name and the file."""
 import os
 from pathlib import Path

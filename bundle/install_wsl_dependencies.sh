@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # install_wsl_dependencies.sh — Instalador assistido de dependencias minimas do Gene-In
 # Chamado pelo launcher Windows (run.bat) quando make ou python3 estao ausentes.
 # Nao deve ser chamado diretamente pelo pipeline cientifico.

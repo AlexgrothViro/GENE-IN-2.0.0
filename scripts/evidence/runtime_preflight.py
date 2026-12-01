@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Fast operational checks for the Evidence V2 process.
 
 This intentionally checks only policy resolution and command availability. It

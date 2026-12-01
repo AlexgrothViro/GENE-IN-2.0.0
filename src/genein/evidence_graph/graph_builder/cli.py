@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """CLI do graph_builder — Mapper v0.2.2."""
 from __future__ import annotations
 

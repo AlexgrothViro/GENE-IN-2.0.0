@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """In-process adapter over scripts/evidence/run_state.py's existing state machine.
 
 Batch orchestration used to shell out to run_state.py for every state

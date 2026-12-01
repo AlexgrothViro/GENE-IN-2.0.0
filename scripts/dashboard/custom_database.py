@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Bind the panel's custom query to the selected, prepared database."""
 
 from datetime import datetime

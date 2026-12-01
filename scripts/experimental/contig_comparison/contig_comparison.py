@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Transactional, experimental comparison of registered contigs against a BLAST database.
 
 This module deliberately remains outside Evidence V2.  It records local alignments and

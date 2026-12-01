@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # bundle/run.sh — Wrapper shell do Gene-In
 # Chamado pelo launcher Windows (run.bat via WSL) ou diretamente no Linux.
 # Usa ambiente micromamba isolado em ~/.gene-in-bundle/ para não
@@ -70,6 +71,8 @@ genein_child_running() {
 
 genein_run_tree() {
   local child status
+  # The CLI cancels itself if this wrapper disappears without a signal (SIGKILL).
+  export GENEIN_WRAPPER_PID="$$"
   if command -v setsid >/dev/null 2>&1; then
     setsid "$@" <&0 &
   else
@@ -79,8 +82,9 @@ genein_run_tree() {
   genein_stop_tree() {
     local waited=0
     local limit="${GENEIN_CANCEL_WAIT:-120}"
-    echo "[CANCELADO] Execução interrompida (Ctrl+C / SIGINT). Processos filhos encerrados. / Cancelled; child processes were stopped." >&2
-    trap '' INT TERM
+    # stderr may be a closed terminal (SIGHUP); never let the message abort the cleanup.
+    echo "[CANCELADO] Execução interrompida (Ctrl+C, SIGTERM ou terminal fechado). Processos filhos encerrados. / Cancelled; child processes were stopped." >&2 || true
+    trap '' INT TERM HUP
     [[ "$limit" =~ ^[1-9][0-9]*$ ]] || limit=120
     kill -INT "$child" 2>/dev/null || true
     kill -INT -"$child" 2>/dev/null || true
@@ -97,12 +101,12 @@ genein_run_tree() {
     wait "$child" 2>/dev/null || true
     exit 130
   }
-  trap genein_stop_tree INT TERM
+  trap genein_stop_tree INT TERM HUP
   set +e
   wait "$child"
   status=$?
   set -e
-  trap - INT TERM
+  trap - INT TERM HUP
   return "$status"
 }
 

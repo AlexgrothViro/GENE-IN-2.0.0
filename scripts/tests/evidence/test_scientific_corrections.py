@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Regression tests for the concrete failures from the academic review."""
 import copy
 import json

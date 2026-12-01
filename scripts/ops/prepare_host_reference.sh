@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,6 +11,7 @@ INCOMING_HOST_NAME="${HOST_NAME:-}"
 INCOMING_HOST_INDEX_PREFIX="${HOST_INDEX_PREFIX:-}"
 INCOMING_HOST_FASTA="${HOST_FASTA:-}"
 INCOMING_HOST_RSYNC_URL="${HOST_RSYNC_URL:-}"
+INCOMING_HOST_DOWNLOAD_URL="${HOST_DOWNLOAD_URL:-}"
 
 # shellcheck disable=SC1091
 source "${SCRIPTS_ROOT}/lib/genein_config_path.sh"
@@ -35,9 +37,13 @@ fi
 if [[ -n "$INCOMING_HOST_RSYNC_URL" ]]; then
   HOST_RSYNC_URL="$INCOMING_HOST_RSYNC_URL"
 fi
+if [[ -n "$INCOMING_HOST_DOWNLOAD_URL" ]]; then
+  HOST_DOWNLOAD_URL="$INCOMING_HOST_DOWNLOAD_URL"
+fi
 
 source "${SCRIPTS_ROOT}/lib/common.sh"
 source "${SCRIPTS_ROOT}/lib/host_filter.sh"
+source "${SCRIPTS_ROOT}/lib/disk.sh"
 
 : "${HOST_ACCESSION:?Defina HOST_ACCESSION antes de chamar este script}"
 HOST_NAME="${HOST_NAME:-hospedeiro}"
@@ -51,11 +57,17 @@ LOG_DIR="${REPO_ROOT}/logs/ref"
 BUILD_STDOUT="${LOG_DIR}/${HOST_SLUG}_bowtie2_build.stdout.log"
 BUILD_STDERR="${LOG_DIR}/${HOST_SLUG}_bowtie2_build.stderr.log"
 
-DEFAULT_SUS_SCROFA_RSYNC_URL="rsync://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/003/025/GCF_000003025.6_Sscrofa11.1/"
-RSYNC_URL="${HOST_RSYNC_URL:-${SUS_SCROFA_RSYNC_URL:-}}"
-if [[ -z "$RSYNC_URL" && "$HOST_ACCESSION" == "GCF_000003025.6" ]]; then
-  RSYNC_URL="$DEFAULT_SUS_SCROFA_RSYNC_URL"
+# Fallback when NCBI Datasets is missing: the assembly folder of the NCBI FTP site over
+# HTTPS. The older rsync:// setting is still read and converted, so the MD5 manifest
+# and the genome both travel over TLS.
+DEFAULT_SUS_SCROFA_DOWNLOAD_URL="https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/003/025/GCF_000003025.6_Sscrofa11.1/"
+DOWNLOAD_URL="${HOST_DOWNLOAD_URL:-${HOST_RSYNC_URL:-${SUS_SCROFA_RSYNC_URL:-}}}"
+DOWNLOAD_URL="${DOWNLOAD_URL/#rsync:\/\//https://}"
+if [[ -z "$DOWNLOAD_URL" && "$HOST_ACCESSION" == "GCF_000003025.6" ]]; then
+  DOWNLOAD_URL="$DEFAULT_SUS_SCROFA_DOWNLOAD_URL"
 fi
+# Genome FASTA, its compressed download and the Bowtie2 index of a mammalian host.
+HOST_MIN_FREE_GIB="${HOST_MIN_FREE_GIB:-12}"
 
 TMP_DIR="$(mktemp -d)"
 cleanup() {
@@ -124,35 +136,38 @@ download_with_datasets() {
   install_fasta "$fasta"
 }
 
-download_with_rsync() {
-  if [[ -z "$RSYNC_URL" ]]; then
-    log_error "datasets nao encontrado e HOST_RSYNC_URL nao foi definido para fallback rsync."
+download_with_https() {
+  if [[ -z "$DOWNLOAD_URL" ]]; then
+    log_error "datasets nao encontrado e HOST_DOWNLOAD_URL nao foi definido para o download alternativo."
   fi
-  if ! command -v rsync >/dev/null 2>&1; then
-    log_error "datasets nao encontrado e rsync tambem nao esta disponivel para fallback."
+  if [[ "$DOWNLOAD_URL" != https://* ]]; then
+    log_error "HOST_DOWNLOAD_URL deve usar https:// (recebido: ${DOWNLOAD_URL})."
   fi
-
-  log_info "Baixando genoma do hospedeiro '${HOST_NAME}' via rsync com retomada parcial..."
-  mkdir -p "${TMP_DIR}/rsync"
-  if ! rsync -av --partial "$RSYNC_URL" "${TMP_DIR}/rsync/"; then
-    log_error "falha no download rsync do genoma do hospedeiro '${HOST_NAME}': ${RSYNC_URL}"
+  if ! command -v curl >/dev/null 2>&1; then
+    log_error "datasets nao encontrado e curl tambem nao esta disponivel para o download alternativo."
   fi
 
-  local manifest
-  manifest="$(find "${TMP_DIR}/rsync" -type f -name 'md5checksums.txt' | head -n 1)"
-  if [[ -z "$manifest" ]]; then
-    log_error "md5checksums.txt nao encontrado no diretorio rsync do NCBI."
+  local base="${DOWNLOAD_URL%/}" assembly fasta_name
+  assembly="${base##*/}"
+  fasta_name="${assembly}_genomic.fna.gz"
+  log_info "Baixando genoma do hospedeiro '${HOST_NAME}' via HTTPS (NCBI FTP), com retomada..."
+  mkdir -p "${TMP_DIR}/https"
+  if ! curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 \
+      -o "${TMP_DIR}/https/md5checksums.txt" "${base}/md5checksums.txt"; then
+    log_error "falha ao baixar md5checksums.txt de ${base}/"
   fi
-  if ! validate_md5_manifest "$manifest"; then
-    log_error "falha na validacao MD5 do download rsync."
+  if ! curl --fail --location --show-error --proto '=https' --tlsv1.2 --continue-at - \
+      -o "${TMP_DIR}/https/${fasta_name}" "${base}/${fasta_name}"; then
+    log_error "falha no download HTTPS do genoma do hospedeiro '${HOST_NAME}': ${base}/${fasta_name}"
   fi
 
-  local fasta
-  fasta="$(find_genome_fasta "${TMP_DIR}/rsync")"
-  if [[ -z "$fasta" ]]; then
-    log_error "FASTA genomico nao encontrado no download rsync."
+  local expected actual
+  expected="$(awk -v name="./${fasta_name}" '$2 == name {print $1}' "${TMP_DIR}/https/md5checksums.txt")"
+  actual="$(md5sum "${TMP_DIR}/https/${fasta_name}" | awk '{print $1}')"
+  if [[ -z "$expected" || "$expected" != "$actual" ]]; then
+    log_error "falha na validacao MD5 do genoma baixado (${fasta_name})."
   fi
-  install_fasta "$fasta"
+  install_fasta "${TMP_DIR}/https/${fasta_name}"
 }
 
 build_bowtie_index() {
@@ -180,7 +195,7 @@ build_bowtie_index() {
 echo "============================================="
 echo "  Preparo da referencia de hospedeiro"
 echo "  Fonte primaria: NCBI Datasets"
-echo "  Fallback: rsync NCBI com checksum"
+echo "  Alternativa: NCBI FTP por HTTPS, com checksum"
 echo "============================================="
 echo "Hospedeiro: ${HOST_NAME}"
 echo "Accession: ${HOST_ACCESSION}"
@@ -188,13 +203,19 @@ echo "FASTA: ${FA}"
 echo "Indice Bowtie2: ${HOST_INDEX_PREFIX}"
 echo
 
+genein_require_free_gib "$DEST_DIR" "$HOST_MIN_FREE_GIB" "o genoma e o indice Bowtie2 do hospedeiro" || exit 1
+TMP_FREE_DIR="$(dirname "$TMP_DIR")"
+if [[ ! -s "$FA" ]]; then
+  genein_require_free_gib "$TMP_FREE_DIR" 4 "o download temporario do genoma do hospedeiro" || exit 1
+fi
+
 if [[ -s "$FA" ]]; then
   log_info "FASTA existente encontrado: ${FA}"
 else
   if command -v datasets >/dev/null 2>&1; then
     download_with_datasets
   else
-    download_with_rsync
+    download_with_https
   fi
 fi
 

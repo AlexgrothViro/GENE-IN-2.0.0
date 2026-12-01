@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """U-48-b3: aggregated HSP rows stay byte-identical while using less disk."""
 from __future__ import annotations
 

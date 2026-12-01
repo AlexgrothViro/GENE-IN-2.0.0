@@ -38,22 +38,22 @@ Já presentes no host: `bash`, `make`, `python3`, `curl`, `tar`, `bzip2`, `insta
 Ambiente do instalador: `PATH=/usr/bin:/bin`, `PYTHONNOUSERSITE=1`, `PYTHONDONTWRITEBYTECODE=1` e `GENEIN_BUNDLE_DIR=/tmp/genein-pr10-package-clean-vjmjuo_q/bundle`. Os diretórios abaixo identificam o ensaio encerrado; para repetir, use diretórios novos e preserve as evidências anteriores.
 
 ```bash
-# cwd: /mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f
+# cwd: /mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f
 sha256sum -c SHA256SUMS
 
-# cwd: /mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO
-unzip -q '/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f/Gene-In-2.0.2-PR10-e2e-isolado.zip' -d '/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0'
+# cwd: /mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO
+unzip -q '/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/pacote-6f7639f/Gene-In-2.0.2-PR10-e2e-isolado.zip' -d '/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0'
 
-# cwd: /mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
+# cwd: /mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
 sha256sum -c SOURCE_MANIFEST.sha256
 
-# cwd: /mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
+# cwd: /mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
 bash bundle/install_wsl.sh
 
-# cwd: /mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
+# cwd: /mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
 /tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env/bin/python -m pip check
 
-# cwd: /mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
+# cwd: /mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado
 /tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env/bin/genein --version
 ```
 
@@ -61,13 +61,13 @@ Depois da instalação, o PATH passou a ser `/tmp/genein-pr10-package-clean-vjmj
 
 ### Abertura real do painel
 
-No diretório `/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado`, o processo dedicado foi iniciado com:
+No diretório `/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/Gene-In-2.0.2-PR10-e2e-isolado`, o processo dedicado foi iniciado com:
 
 ```bash
-/tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env/bin/python scripts/ux_dashboard.py --host 127.0.0.1 --port 39965 --ready-file '/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/dashboard.url'
+/tmp/genein-pr10-package-clean-vjmjuo_q/bundle/env/bin/python scripts/ux_dashboard.py --host 127.0.0.1 --port 39965 --ready-file '/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/dashboard.url'
 ```
 
-Ambiente adicional: `GENEIN_WORK_ROOT=/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/panel work with spaces` e `GENEIN_CONFIG_FILE` apontando para `not-present.env` nesse diretório. A prontidão foi lida de `dashboard.url`. As requisições HTTP foram feitas com `urllib.request.urlopen` no mesmo ensaio:
+Ambiente adicional: `GENEIN_WORK_ROOT=/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/package installation with spaces dc1fr0f0/panel work with spaces` e `GENEIN_CONFIG_FILE` apontando para `not-present.env` nesse diretório. A prontidão foi lida de `dashboard.url`. As requisições HTTP foram feitas com `urllib.request.urlopen` no mesmo ensaio:
 
 | Rota | HTTP | Bytes |
 |---|---|---|
@@ -82,7 +82,7 @@ O processo do painel usado no teste foi encerrado após essas leituras. A instâ
 Com o Python e as ferramentas do prefixo novo, no diretório do pacote extraído:
 
 ```bash
-GENEIN_TEST_ARTIFACT_ROOT='/mnt/c/Users/Admin/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA' make e2e
+GENEIN_TEST_ARTIFACT_ROOT='/mnt/c/Users/usuario/Desktop/Nova pasta/FECHAMENTO_E2E_PR10_20261102/ISOLADO/E2E_INSTALACAO_LIMPA' make e2e
 sha256sum -c SOURCE_MANIFEST.sha256
 ```
 

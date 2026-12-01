@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Render denominator-explicit recovery and candidate tables from run artifacts."""
 from __future__ import annotations
 

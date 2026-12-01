@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Write the public per-sample execution receipt (``execution.json``).
 
 This is the technical/scientific outcome contract for a single sample run:

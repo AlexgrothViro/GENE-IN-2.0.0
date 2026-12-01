@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 export function normalizeStatus(value) {
   const raw = String(value || "").toLowerCase();
   if (["queued", "starting", "running", "cancelling"].includes(raw)) return "running";

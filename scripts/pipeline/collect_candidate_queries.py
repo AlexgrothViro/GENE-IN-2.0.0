@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Union assembled sequences and short/read rescue queries with provenance.
 
 Contig IDs are preserved for assembly concordance. Additional exact sequences

@@ -1,6 +1,6 @@
 # Licenças e componentes de terceiros
 
-A licença [Gene-In Limited Public Use License v1.0](LICENSE) aplica-se ao código próprio do Gene-In. Componentes de terceiros mantêm suas respectivas licenças; as restrições do Gene-In não substituem os direitos concedidos por elas.
+O código próprio do Gene-In é distribuído sob a [GNU General Public License v3.0 ou posterior](LICENSE). Componentes de terceiros mantêm suas respectivas licenças. Os componentes incluídos abaixo (ISC e SIL OFL 1.1) são compatíveis com a GPL-3.0. As ferramentas científicas (BLAST+, Bowtie2, fastp, SPAdes, Velvet, samtools e outras) não são embutidas: são instaladas pelo Conda e executadas como programas separados.
 
 ## Incluídos neste pacote
 

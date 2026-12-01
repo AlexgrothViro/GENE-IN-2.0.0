@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -82,7 +83,41 @@ if [[ "${DB_MANAGER_LOCK_HELD:-0}" != "1" ]]; then
   exec 9>"${LOCK_DIR}/db-manager.lock"
   flock -x 9
 fi
-trap 'rm -f "${REF_TMP:-}" "${NORMALIZED_FASTA:-}"' EXIT
+# Interrupted builds leave nothing behind: temporary FASTA, BLAST staging and Bowtie2
+# files are removed on exit, and INT/TERM become exits so this trap runs.
+db_manager_cleanup() {
+  rm -f "${REF_TMP:-}" "${NORMALIZED_FASTA:-}"
+  if [[ -n "${BLAST_BUILD_DIR:-}" && -d "${BLAST_BUILD_DIR}" ]]; then
+    rm -rf -- "${BLAST_BUILD_DIR}"
+  fi
+  if [[ -n "${BT2_TMP_PREFIX:-}" ]]; then
+    rm -f -- "${BT2_TMP_PREFIX}".*.bt2 "${BT2_TMP_PREFIX}".*.bt2l "${BT2_TMP_PREFIX}".*.bt2.tmp "${BT2_TMP_PREFIX}".*.bt2l.tmp
+  fi
+}
+# Long builders run in the background and are waited for: bash only runs a trap after
+# a foreground command returns, and bowtie2-build ignores Ctrl+C.
+INTERRUPTIBLE_PID=""
+run_interruptible() {
+  local rc=0
+  "$@" &
+  INTERRUPTIBLE_PID=$!
+  wait "$INTERRUPTIBLE_PID" || rc=$?
+  INTERRUPTIBLE_PID=""
+  return "$rc"
+}
+db_manager_interrupted() {
+  local code="$1"
+  if [[ -n "${INTERRUPTIBLE_PID:-}" ]]; then
+    pkill -TERM -P "$INTERRUPTIBLE_PID" 2>/dev/null || true
+    kill -TERM "$INTERRUPTIBLE_PID" 2>/dev/null || true
+    wait "$INTERRUPTIBLE_PID" 2>/dev/null || true
+  fi
+  echo "[CANCELADO] Preparo do banco interrompido; o banco anterior foi preservado." >&2 || true
+  exit "$code"
+}
+trap db_manager_cleanup EXIT
+trap 'db_manager_interrupted 130' INT
+trap 'db_manager_interrupted 143' TERM HUP
 
 declare -A DB_QUERIES
 declare -A DB_DESC
@@ -352,14 +387,39 @@ fi
 
 mkdir -p "$(dirname "$REF_FASTA")" "$(dirname "$BLAST_DB")" "$(dirname "$BOWTIE2_INDEX")"
 
+# Space for the FASTA, the BLAST and Bowtie2 indexes and their staging copies.
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/disk.sh"
+DB_MIN_FREE_GIB="${DB_MIN_FREE_GIB:-5}"
+for space_dir in "$(dirname "$REF_FASTA")" "$(dirname "$BLAST_DB")" "$(dirname "$BOWTIE2_INDEX")"; do
+  genein_require_free_gib "$space_dir" "$DB_MIN_FREE_GIB" "o banco ${DB} (FASTA e índices)" || exit 1
+done
+
 if [[ "$LOCAL_REFERENCE" -eq 0 && ( ! -s "$REF_FASTA" || "$REFRESH_CUSTOM" -eq 1 ) ]]; then
   if ! command -v esearch >/dev/null 2>&1 || ! command -v efetch >/dev/null 2>&1; then
     log_error "EDirect não encontrado (esearch/efetch). No ambiente Gene-In ele acompanha o prefixo (bash bundle/run.sh db ...). Para usar um arquivo seu, sem download: DB=meu_banco REF_FASTA=/dados/referencia.fa bash scripts/ops/db_manager.sh setup"
   fi
-  log_info "Baixando FASTA (NCBI_DB=${NCBI_DB}; DB_QUERY=${DB_QUERY})..."
+  # A broad query (for example the "[gigante]" profiles) can mean hundreds of thousands
+  # of sequences. Count first and stop above DB_MAX_SEQUENCES unless the user caps the
+  # download with DB_RETMAX or confirms with DB_ALLOW_LARGE=1.
+  DB_MAX_SEQUENCES="${DB_MAX_SEQUENCES:-20000}"
+  DB_RETMAX="${DB_RETMAX:-}"
+  [[ -z "$DB_RETMAX" || "$DB_RETMAX" =~ ^[1-9][0-9]*$ ]] || log_error "DB_RETMAX deve ser um inteiro positivo: $DB_RETMAX"
+  if [[ -z "$DB_RETMAX" && "${DB_ALLOW_LARGE:-0}" != "1" ]] && command -v xtract >/dev/null 2>&1; then
+    QUERY_COUNT="$(esearch -db "$NCBI_DB" -query "$DB_QUERY" 2>/dev/null | xtract -pattern ENTREZ_DIRECT -element Count 2>/dev/null || true)"
+    if [[ "$QUERY_COUNT" =~ ^[0-9]+$ ]]; then
+      log_info "A consulta encontrou ${QUERY_COUNT} sequências no NCBI."
+      if (( QUERY_COUNT > DB_MAX_SEQUENCES )); then
+        log_error "A consulta tem ${QUERY_COUNT} sequências (limite ${DB_MAX_SEQUENCES}). Isso pode ocupar muitos GB e horas. Para limitar: DB_RETMAX=<n>. Para baixar tudo mesmo assim: DB_ALLOW_LARGE=1."
+      fi
+    else
+      log_warning "Não foi possível contar as sequências da consulta antes do download; seguindo."
+    fi
+  fi
+  log_info "Baixando FASTA (NCBI_DB=${NCBI_DB}; DB_QUERY=${DB_QUERY}${DB_RETMAX:+; DB_RETMAX=${DB_RETMAX}})..."
   REF_TMP="${REF_FASTA}.download.$$"
   rm -f "$REF_TMP"
-  if ! fetch_ncbi_fasta "$REF_TMP" "$NCBI_DB" "$DB_QUERY"; then
+  if ! fetch_ncbi_fasta "$REF_TMP" "$NCBI_DB" "$DB_QUERY" "$DB_RETMAX"; then
     log_error "Download NCBI falhou apos ${EDIRECT_RETRIES:-3} tentativa(s). O FASTA anterior foi preservado; revise a conectividade TLS, a query e tente novamente. Alternativa sem download: DB=meu_banco REF_FASTA=/dados/referencia.fa"
   fi
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$REF_TMP"
@@ -407,8 +467,9 @@ if [[ $blast_missing -eq 1 ]]; then
   # BLAST+ reparses filenames internally; shell quoting alone does not make
   # makeblastdb support output paths containing spaces. Build outside the
   # project path, then copy into same-filesystem staging for atomic promotion.
-  (
+  build_blast_outside_project() {
     set -e
+    # /tmp, not TMPDIR: the BLAST+ -out path must be free of spaces.
     BLAST_SAFE_DIR="$(mktemp -d /tmp/genein-makeblastdb.XXXXXX)"
     # The temporary basename must also be free of spaces; BLAST+ reparses -out.
     BLAST_SAFE_PREFIX="$BLAST_SAFE_DIR/database"
@@ -419,7 +480,8 @@ if [[ $blast_missing -eq 1 ]]; then
     for index_file in "$BLAST_SAFE_PREFIX".*; do
       cp -- "$index_file" "$BLAST_BUILD_DIR/"
     done
-  )
+  }
+  run_interruptible build_blast_outside_project
   validate_blast_database "$BLAST_TMP_PREFIX"
   BLAST_INDEX_MANIFEST_TMP="${BLAST_BUILD_DIR}/index-cache.json"
   python3 "$INDEX_CACHE_HELPER" --write --manifest "$BLAST_INDEX_MANIFEST_TMP" \
@@ -428,17 +490,28 @@ if [[ $blast_missing -eq 1 ]]; then
   if [[ "$LOCAL_REFERENCE" -eq 0 && "$DB" == "custom" && -n "$DB_QUERY" ]]; then
     BLAST_QUERY_SOURCE=(--source-query="$DB_QUERY" --source-ncbi-db="$NCBI_DB")
   fi
-  python3 "$BLAST_PROMOTION_HELPER" --build-dir "$BLAST_BUILD_DIR" \
-    --build-name database \
-    --destination "$BLAST_DB" --reference "$REF_FASTA" --manifest "$BLAST_GENERATION_MANIFEST" \
-    --index-manifest-source "$BLAST_INDEX_MANIFEST_TMP" "${BLAST_QUERY_SOURCE[@]}"
-  BLAST_BUILD_DIR=""
+  # Promotion waits until the Bowtie2 index (when requested) is also built, so an
+  # interruption never leaves a new BLAST database next to the previous Bowtie2 index.
+  BLAST_PROMOTION_PENDING=1
   [[ -z "$NORMALIZED_FASTA" ]] || rm -f "$NORMALIZED_FASTA"
 else
+  BLAST_PROMOTION_PENDING=0
   log_info "BLAST DB atualizado: $BLAST_DB"
 fi
 
+promote_pending_blast() {
+  if [[ "${BLAST_PROMOTION_PENDING:-0}" == "1" ]]; then
+    python3 "$BLAST_PROMOTION_HELPER" --build-dir "$BLAST_BUILD_DIR" \
+      --build-name database \
+      --destination "$BLAST_DB" --reference "$REF_FASTA" --manifest "$BLAST_GENERATION_MANIFEST" \
+      --index-manifest-source "$BLAST_INDEX_MANIFEST_TMP" "${BLAST_QUERY_SOURCE[@]}"
+    BLAST_BUILD_DIR=""
+    BLAST_PROMOTION_PENDING=0
+  fi
+}
+
 if [[ "$SETUP_BOWTIE2" -eq 0 ]]; then
+  promote_pending_blast
   log_info "Indice Bowtie2 omitido por solicitacao (setup-blast)."
   log_info "OK (DB=${DB})"
   exit 0
@@ -474,7 +547,7 @@ if [[ $bt2_missing -eq 1 ]]; then
   log_info "Gerando índice Bowtie2 em $BOWTIE2_INDEX"
   BT2_TMP_PREFIX="${BOWTIE2_INDEX}.tmp.$$"
   rm -f "${BT2_TMP_PREFIX}"*.bt2 "${BT2_TMP_PREFIX}"*.bt2l
-  bowtie2-build "$REF_FASTA" "$BT2_TMP_PREFIX"
+  run_interruptible bowtie2-build "$REF_FASTA" "$BT2_TMP_PREFIX"
   BUILD_EXT=""
   if [[ -s "${BT2_TMP_PREFIX}.1.bt2l" && -s "${BT2_TMP_PREFIX}.2.bt2l" &&
         -s "${BT2_TMP_PREFIX}.3.bt2l" && -s "${BT2_TMP_PREFIX}.4.bt2l" &&
@@ -487,12 +560,15 @@ if [[ $bt2_missing -eq 1 ]]; then
   else
     log_error "Índice Bowtie2 temporário incompleto; o índice anterior foi preservado."
   fi
+  promote_pending_blast
   for suffix in 1 2 3 4 rev.1 rev.2; do
     mv -f "${BT2_TMP_PREFIX}.${suffix}.${BUILD_EXT}" "${BOWTIE2_INDEX}.${suffix}.${BUILD_EXT}"
   done
+  BT2_TMP_PREFIX=""
   python3 "$INDEX_CACHE_HELPER" --write --manifest "$INDEX_MANIFEST" \
     --reference "$REF_FASTA" --builder makeblastdb --builder bowtie2-build
 else
+  promote_pending_blast
   log_info "Índice Bowtie2 atualizado: $BOWTIE2_INDEX"
 fi
 

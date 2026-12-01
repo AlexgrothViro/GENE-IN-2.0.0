@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Real Bowtie2, 100%-host FASTQ input -> full scripts/pipeline/run.sh.
 # Verifies the recognized host-saturation outcome end to end:
 #   - the sample terminates cleanly (exit 0), without attempting assembly

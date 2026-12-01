@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Rótulos de etapa do QC, do resgate, do BLAST e da falha de preflight do banco."""
 import json
 import os

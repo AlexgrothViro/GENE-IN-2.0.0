@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Data and CLI output can live outside the source tree when requested."""
 import json
 import os

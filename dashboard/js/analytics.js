@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { getJSON, waitForValidation } from "./api.js";
 import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, outcomePanel, pageHeader, panel, statusPanel, toast } from "./components.js";
 import { advancedShell } from "./advanced.js";

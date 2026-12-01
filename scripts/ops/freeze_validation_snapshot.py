@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Create a deterministic checksum manifest from a canonical, already frozen v1.1 tree."""
 from __future__ import annotations
 

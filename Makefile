@@ -26,6 +26,13 @@ DB      ?= custom
 DB_QUERY ?=
 TRACK ?= all-safe
 
+# Paths given on the command line are literal text. Without this, make expands a
+# $(shell ...) inside R1=... (for example from a file name) when it exports the variable.
+override R1 := $(value R1)
+override R2 := $(value R2)
+override SINGLE := $(value SINGLE)
+override ID := $(value ID)
+
 # Force simply-expanded evaluation to break any imported environment/recursive loops
 SAMPLE := $(SAMPLE)
 KMER   := $(KMER)
@@ -271,11 +278,17 @@ db-blast:
 	BLAST_DB="$(BLAST_DB)" BOWTIE2_INDEX="$(BOWTIE2_INDEX)" \
 	$(SCRIPTS_DIR)/ops/db_manager.sh setup-blast
 
+# The paths travel in the environment as literal text, and bash reads "$$VAR"
+# without re-parsing backticks or $(...) inside it.
+sample-add: export GENEIN_STAGE_ID := $(ID)
+sample-add: export GENEIN_STAGE_R1 := $(R1)
+sample-add: export GENEIN_STAGE_R2 := $(R2)
+sample-add: export GENEIN_STAGE_SINGLE := $(SINGLE)
 sample-add:
-	ARGS=(--id "$(ID)")
-	if [[ -n "$(R1)" ]]; then ARGS+=(--r1 "$(R1)"); fi
-	if [[ -n "$(R2)" ]]; then ARGS+=(--r2 "$(R2)"); fi
-	if [[ -n "$(SINGLE)" ]]; then ARGS+=(--single "$(SINGLE)"); fi
+	ARGS=(--id "$$GENEIN_STAGE_ID")
+	if [[ -n "$$GENEIN_STAGE_R1" ]]; then ARGS+=(--r1 "$$GENEIN_STAGE_R1"); fi
+	if [[ -n "$$GENEIN_STAGE_R2" ]]; then ARGS+=(--r2 "$$GENEIN_STAGE_R2"); fi
+	if [[ -n "$$GENEIN_STAGE_SINGLE" ]]; then ARGS+=(--single "$$GENEIN_STAGE_SINGLE"); fi
 	if [[ -n "$(COPY)" ]]; then ARGS+=(--copy); fi
 	$(SCRIPTS_DIR)/ops/stage_sample.sh "$${ARGS[@]}"
 
@@ -410,12 +423,14 @@ db-setup:
 	BLAST_DB="$(BLAST_DB)" BOWTIE2_INDEX="$(BOWTIE2_INDEX)" \
 	scripts/ops/db_manager.sh setup
 
+run: export GENEIN_RUN_R1 := $(R1)
+run: export GENEIN_RUN_R2 := $(R2)
 run:
-	@if [[ -z "$(SAMPLE)" || -z "$(R1)" || -z "$(R2)" ]]; then \
+	@if [[ -z "$(SAMPLE)" || -z "$$GENEIN_RUN_R1" || -z "$$GENEIN_RUN_R2" ]]; then \
 	  echo "Uso: make run SAMPLE=<id> R1=<R1.fastq.gz> R2=<R2.fastq.gz> [DB=ptv] [ASSEMBLER=velvet|spades|metaspades]"; \
 	  exit 2; \
 	fi
-	$(MAKE) sample-add ID="$(SAMPLE)" R1="$(R1)" R2="$(R2)" $(if $(COPY),COPY=1,)
+	bash scripts/ops/stage_sample.sh --id "$(SAMPLE)" --r1 "$$GENEIN_RUN_R1" --r2 "$$GENEIN_RUN_R2" $(if $(COPY),--copy,)
 	$(MAKE) db DB="$(DB)"
 	$(MAKE) pipeline SAMPLE="$(SAMPLE)" DB="$(DB)" \
 	  $(if $(ASSEMBLER),ASSEMBLER="$(ASSEMBLER)",) \

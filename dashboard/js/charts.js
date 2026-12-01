@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { h, statusPanel } from "./components.js";
 import { comparisonMetricValue } from "./adapters.js";
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Contracts for the public tools, without executing any analysis command."""
 import sys
 import gzip

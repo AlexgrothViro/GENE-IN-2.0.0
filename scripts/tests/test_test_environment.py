@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The test entry point must not install into a system Python."""
 import os
 from pathlib import Path

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise design assets through the production HTTP handler."""
 import http.client
 import re
@@ -15,6 +16,7 @@ class DashboardStaticAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), DashboardHandler)
+        cls.server.dashboard_token = "a" * 64
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
 
@@ -27,7 +29,7 @@ class DashboardStaticAssetTests(unittest.TestCase):
     def request(self, path):
         connection = http.client.HTTPConnection(*self.server.server_address, timeout=5)
         try:
-            connection.request("GET", path)
+            connection.request("GET", path, headers={"Cookie": f"genein_session={self.server.dashboard_token}"})
             response = connection.getresponse()
             return response.status, dict(response.getheaders()), response.read()
         finally:

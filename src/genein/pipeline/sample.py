@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Private sample boundary and lifecycle of processes owned by the batch.
 
 Stage/state/configuration logic still belongs to the existing shell adapters.
@@ -11,6 +12,7 @@ import os
 from pathlib import Path
 import signal
 import subprocess
+import threading
 import time
 
 
@@ -46,10 +48,31 @@ class ProcessRunner:
                 except ProcessLookupError:
                     pass
 
-        previous = {sig: signal.signal(sig, cancel) for sig in (signal.SIGINT, signal.SIGTERM)}
+        # SIGHUP: the terminal or SSH session that started the run was closed.
+        previous = {sig: signal.signal(sig, cancel)
+                    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+        stop_watch = threading.Event()
+        watcher = None
+        wrapper = os.environ.get("GENEIN_WRAPPER_PID", "")
+        if wrapper.isdigit() and int(wrapper) > 1:
+            # The bundle wrapper starts this CLI in its own session. If the wrapper is
+            # killed outright (SIGKILL, closed console window), no signal reaches us:
+            # watch it and cancel instead of running on unseen.
+            def watch(pid=int(wrapper)):
+                while not stop_watch.wait(2):
+                    try:
+                        os.kill(pid, 0)
+                    except ProcessLookupError:
+                        cancel(None, None)
+                        return
+                    except PermissionError:
+                        continue
+            watcher = threading.Thread(target=watch, name="genein-wrapper-watch", daemon=True)
+            watcher.start()
         try:
             yield
         finally:
+            stop_watch.set()
             for sig, handler in previous.items():
                 signal.signal(sig, handler)
 

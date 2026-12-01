@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Free-space checks for evidence steps that spill to the run directory."""
 from __future__ import annotations
 

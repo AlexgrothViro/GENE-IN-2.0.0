@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Scientific optimization orchestration (contract + pipeline levels)."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Record the indexes just built by a real-tool test; never used in production."""
 import hashlib
 import json

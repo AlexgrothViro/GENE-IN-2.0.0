@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """The installer pins micromamba instead of downloading an unversioned latest build."""
 import unittest
 from pathlib import Path

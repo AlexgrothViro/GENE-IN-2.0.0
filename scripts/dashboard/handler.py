@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """
 Gene-In Dashboard HTTP Handler Module
 Manipulador HTTP de requisições, endpoints REST, upload de arquivos e arquivos estáticos.
@@ -52,6 +53,7 @@ from dashboard.experimental import (
     direct_map_artifact, direct_map_run, list_direct_map_runs,
 )
 from dashboard.evidence_options import optional_evidence_inputs, optional_evidence_defaults
+from dashboard import session
 from contig_comparison import (
     comparison_artifact, finalize_contig_comparison_cancellation,
     import_local_fasta, list_comparisons, list_sources,
@@ -326,7 +328,54 @@ def import_zip_sample(sample, zip_bytes, replace=False):
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
+    # A subclass that authenticates requests itself (the Desktop backend) sets this to False.
+    REQUIRE_SESSION = True
+    UPLOAD_PATHS = frozenset({"/api/import-upload", "/api/experimental/contig-sources/import"})
+
+    def end_headers(self):
+        for name, value in session.SECURITY_HEADERS:
+            self.send_header(name, value)
+        super().end_headers()
+
+    def _deny(self, status, message):
+        logger.warning("Requisição recusada (%s): %s %s Host=%s Origin=%s", int(status), self.command,
+                       getattr(self, "path", "?"), self.headers.get("Host"), self.headers.get("Origin"))
+        self.close_connection = True
+        text_response(self, status, message)
+        return False
+
+    def _session_guard(self):
+        """Return True to continue; False when the response was already sent."""
+        if not self.REQUIRE_SESSION:
+            return True
+        token = getattr(self.server, "dashboard_token", None)
+        port = self.server.server_address[1]
+        if not session.request_origin_ok(self.headers, port):
+            return self._deny(HTTPStatus.FORBIDDEN, "Origem não autorizada. Abra o painel pelo endereço 127.0.0.1 exibido no terminal.")
+        parsed = urlparse(self.path)
+        if self.command == "GET" and parsed.query:
+            supplied = parse_qs(parsed.query).get(session.TOKEN_PARAMETER, [None])[-1]
+            if supplied is not None:
+                if not session.token_matches(supplied, token):
+                    return self._deny(HTTPStatus.FORBIDDEN, "Endereço de sessão inválido. Use o endereço mais recente exibido no terminal.")
+                # Move the token from the URL into an HttpOnly cookie and drop it from the address bar.
+                self.send_response(HTTPStatus.SEE_OTHER)
+                self.send_header("Set-Cookie", session.session_cookie(token))
+                self.send_header("Location", parsed.path or "/")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return False
+        if not session.token_matches(session.cookie_token(self.headers), token):
+            return self._deny(HTTPStatus.FORBIDDEN, "Sessão não autorizada. Abra o endereço completo exibido no terminal "
+                              "(termina em ?t=...). Cada início do painel gera um endereço novo.")
+        if self.command == "POST" and parsed.path not in self.UPLOAD_PATHS and not session.is_json_content_type(self.headers.get("Content-Type")):
+            return self._deny(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "Content-Type deve ser application/json.")
+        return True
+
     def do_GET(self):
+        if not self._session_guard():
+            return
         try:
             self._do_GET_inner()
         except FileNotFoundError as exc:
@@ -549,6 +598,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return self.send_error(HTTPStatus.NOT_FOUND, "Rota inválida")
 
     def do_POST(self):
+        if not self._session_guard():
+            return
         try:
             self._do_POST_inner()
         except FileExistsError as exc:

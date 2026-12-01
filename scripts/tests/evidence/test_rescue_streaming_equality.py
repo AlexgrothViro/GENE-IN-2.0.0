@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Equality of the streaming rescue path against the historical in-memory rules.
 
 The disk deduplicator must keep the same coordinate key, the same rank

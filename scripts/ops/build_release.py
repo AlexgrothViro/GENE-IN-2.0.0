@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Build verified source archives from a clean Git checkout, without local data."""
 from __future__ import annotations
 

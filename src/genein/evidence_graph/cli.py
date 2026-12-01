@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Register evidence graph commands on the application CLI."""
 from genein.evidence_graph.graph_builder import cli as builder_cli
 from genein.evidence_graph.validator import cli as validator_cli

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """5. Writer — staging único, promoção atômica, sem apagar pacote válido."""
 from __future__ import annotations
 
