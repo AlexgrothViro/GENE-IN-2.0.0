@@ -178,8 +178,13 @@ if [[ "$OUTDIR" == *" "* || "$OUTDIR" == *"("* || "$OUTDIR" == *")"* ]]; then
 fi
 
 # Criar ambiente temporário curto livre de espaços/parênteses para evitar bugs do spades.py
-SPADES_TMP_DIR="/tmp/spades_tmp_$(date +%s)_$$"
-mkdir -p "$SPADES_TMP_DIR"
+# mktemp creates a new private (0700) directory, so another user cannot pre-create it.
+# spades.py mishandles spaces and parentheses, so fall back to /tmp for such a TMPDIR.
+spades_tmp_base="${TMPDIR:-/tmp}"
+if [[ ! -d "$spades_tmp_base" || "$spades_tmp_base" =~ [[:space:]\(\)] ]]; then
+  spades_tmp_base=/tmp
+fi
+SPADES_TMP_DIR="$(mktemp -d "${spades_tmp_base%/}/genein-spades.XXXXXXXX")"
 SPADES_TMP_OUT="$SPADES_TMP_DIR/out"
 SPADES_LOG_DIR="${GENEIN_WORK_ROOT:-$REPO_ROOT}/logs/assembly"
 mkdir -p "$SPADES_LOG_DIR"

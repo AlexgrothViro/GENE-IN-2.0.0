@@ -100,6 +100,7 @@ def database_sequence_count(database: str, blastdbcmd: str) -> int:
         capture_output=True,
         text=True,
         check=True,
+        timeout=300,
     )
     match = re.search(r"([\d,]+)\s+sequences?;", result.stdout)
     if not match:

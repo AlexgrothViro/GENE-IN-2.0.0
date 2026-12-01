@@ -43,6 +43,10 @@ check_file() {
 # database name.
 blast_db_arg() {
   local database="$1"
+  if [[ "$database" == -* || "$database" == *[\"\'$'\n'$'\r']* ]]; then
+    echo "[ERRO] Prefixo de banco BLAST inválido (começa com '-' ou contém aspas/quebra de linha): ${database}" >&2
+    return 1
+  fi
   if [[ "$database" == *[[:space:]]* ]]; then
     printf '"%s"' "$database"
   else

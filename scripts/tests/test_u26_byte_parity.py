@@ -32,8 +32,14 @@ def test_only_documented_memory_reference_expands():
         path = Path(tmp) / 'config.env'
         marker = Path(tmp) / 'executed'
         value = f'-m ${{SPADES_MEMORY}} $(touch {marker}) `touch {marker}` $HOME "quoted" \\literal'
-        path.write_text('SPADES_MEMORY=12\n')
-        with patch.object(config, 'CONFIG_ENV_PRIMARY', path):
-            config.save_config_env({'SPADES_PARAMS': value})
+        # The dashboard now refuses such a value before saving; the quoting below is the
+        # second line of defence for a value written by any other route.
+        try:
+            config.validate_config_updates({'SPADES_PARAMS': value})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('hostile SPADES_PARAMS was accepted')
+        path.write_text('SPADES_MEMORY=12\nSPADES_PARAMS=' + config.quote_config_value('SPADES_PARAMS', value) + '\n')
         assert effective(path) == ('12\0' + value.replace('${SPADES_MEMORY}', '12')).encode()
         assert not marker.exists()

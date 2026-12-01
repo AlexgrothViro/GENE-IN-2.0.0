@@ -26,9 +26,18 @@ class DashboardSecurityTests(unittest.TestCase):
             original = dashboard.CONFIG_ENV_PRIMARY
             dashboard.CONFIG_ENV_PRIMARY = target
             try:
-                dashboard.save_config_env({"SPADES_PARAMS": "$(touch should_not_run)"})
+                with self.assertRaisesRegex(ValueError, "não permitida"):
+                    dashboard.save_config_env({"SPADES_PARAMS": "$(touch should_not_run)"})
+                for hostile in ("-o /tmp/xx", "--tmp-dir /tmp", "-1 other.fq", "--continue", "-m 4; touch x"):
+                    with self.assertRaises(ValueError):
+                        dashboard.validate_config_updates({"SPADES_PARAMS": hostile})
+                dashboard.save_config_env({"SPADES_PARAMS": "--rnaviral -k 21,33,55 -m ${SPADES_MEMORY} --cov-cutoff=auto"})
                 content = target.read_text(encoding="utf-8")
-                self.assertIn("'$(touch should_not_run)'", content)
+                self.assertIn("--rnaviral -k 21,33,55", content)
+                self.assertFalse(Path("should_not_run").exists())
+                with self.assertRaises(ValueError):
+                    dashboard.validate_config_updates({"VELVET_PARAMS": "-cov_cutoff $(id)"})
+                dashboard.validate_config_updates({"VELVET_PARAMS": "-cov_cutoff auto -min_contig_lgth 100"})
             finally:
                 dashboard.CONFIG_ENV_PRIMARY = original
 
@@ -179,20 +188,33 @@ class DashboardSecurityTests(unittest.TestCase):
                 "import_sample",
                 {"sample": "safe", "r1": str(r1), "r2": str(r2), "copy": True},
             )
-            self.assertEqual(command[0], "make")
-            self.assertIn("sample-add", command)
-            self.assertTrue(any(item.startswith("ID=safe") for item in command))
-            self.assertTrue(any(item.startswith("R1=") and "safe_R1.fastq" in item for item in command))
-            self.assertTrue(any(item.startswith("R2=") and "safe_R2.fastq" in item for item in command))
-            self.assertIn("COPY=1", command)
+            self.assertEqual(command[:2], ["bash", "scripts/ops/stage_sample.sh"])
+            self.assertNotIn("make", command)
+            self.assertEqual(command[command.index("--id") + 1], "safe")
+            self.assertIn("safe_R1.fastq", command[command.index("--r1") + 1])
+            self.assertIn("safe_R2.fastq", command[command.index("--r2") + 1])
+            self.assertIn("--copy", command)
             if os.name == "nt":
-                r1_arg = next(item for item in command if item.startswith("R1="))
-                self.assertTrue(r1_arg.startswith("R1=/mnt/"), r1_arg)
+                self.assertTrue(command[command.index("--r1") + 1].startswith("/mnt/"))
             with self.assertRaisesRegex(ValueError, "nao encontrado"):
                 dashboard.build_command(
                     "import_sample",
                     {"sample": "safe", "r1": str(r1), "r2": str(Path(tmp) / "missing_R2.fastq")},
                 )
+
+    def test_import_sample_rejects_shell_and_make_metacharacters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            payload = "@r\nACGT\n+\nIIII\n"
+            safe = Path(tmp) / "ok_R2.fastq"
+            safe.write_text(payload, encoding="utf-8")
+            for name in ("x`touch PWNED_backtick`_R1.fastq", "x$(shell touch PWNED_make)_R1.fastq",
+                         "x;touch PWNED_semicolon_R1.fastq"):
+                hostile = Path(tmp) / name
+                hostile.write_text(payload, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "caracteres não aceitos"):
+                    dashboard.build_command("import_sample", {"sample": "s", "r1": str(hostile), "r2": str(safe)})
+            self.assertFalse(any(Path(tmp).glob("PWNED*")))
+            self.assertFalse(any(Path.cwd().glob("PWNED*")))
 
     def test_evidence_requires_database_and_defaults_to_no_host_filter(self):
         with self.assertRaisesRegex(ValueError, "explicitamente"):

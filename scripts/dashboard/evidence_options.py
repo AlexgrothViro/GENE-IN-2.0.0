@@ -78,13 +78,24 @@ def optional_evidence_defaults(*, root=None):
 
 def local_path(value, root, label):
     raw = str(value or "").strip().strip('"').strip("'")
-    if not raw or any(character in raw for character in "\0\r\n"):
+    segments = re.split(r"[\\/]", raw)
+    if (not raw or raw.startswith(("//", "\\"))
+            or any(ord(character) < 32 for character in raw)
+            or any(part == ".." or part.startswith("~") for part in segments)):
         raise ValueError(f"Informe um caminho local válido para {label}.")
     windows = re.match(r"^([A-Za-z]):[\\/](.*)$", raw)
     if windows and os.name != "nt":
         raw = f"/mnt/{windows.group(1).lower()}/{windows.group(2).replace(chr(92), '/')}"
-    path = Path(raw).expanduser()
-    return (path if path.is_absolute() else root / path).resolve()
+    path = Path(raw)
+    if not path.is_absolute():
+        path = root / path
+        boundary = root.resolve()
+    else:
+        boundary = path.parent.absolute()
+    resolved = path.resolve()
+    if not resolved.is_relative_to(boundary) or resolved != path.absolute():
+        raise ValueError(f"O caminho de {label} deve permanecer na pasta escolhida.")
+    return resolved
 
 
 def optional_evidence_inputs(params, *, root=None):
@@ -98,7 +109,8 @@ def optional_evidence_inputs(params, *, root=None):
         if details["competition_enabled"]:
             prefix = local_path(effective["competition_db"], root, "o banco competitivo")
             labels_path = local_path(effective["competition_labels"], root, "a tabela de rótulos")
-            if not Path(str(prefix) + ".db-manifest.json").is_file() or not labels_path.is_file():
+            manifest = local_path(str(prefix) + ".db-manifest.json", root, "o manifesto do banco")
+            if not manifest.is_file() or not labels_path.is_file():
                 raise ValueError("Manifesto do banco competitivo ou tabela de rótulos não encontrado.")
             count = verify_database(prefix)
             labels = load_labels(str(labels_path))

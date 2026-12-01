@@ -25,6 +25,8 @@ def blast_db_arg(database: str | Path) -> str:
     not the shell's own quoting, which already preserves the path intact.
     """
     text = str(database)
+    if text.startswith("-") or any(character in text for character in ('"', "'", "\x00", "\r", "\n")):
+        raise ValueError("invalid BLAST database prefix")
     return f'"{text}"' if any(character.isspace() for character in text) else text
 
 
@@ -154,14 +156,18 @@ def read_fasta(path: str | Path) -> dict[str, str]:
             if not line:
                 continue
             if line.startswith(">"):
-                current = line[1:].split()[0]
-                if not current or current in sequences:
+                fields = line[1:].split(maxsplit=1)
+                current = fields[0] if fields else ""
+                if not current or not current.isprintable() or current in sequences:
                     raise ValueError(f"invalid or duplicate FASTA identifier: {current!r}")
                 sequences[current] = ""
             elif current is None:
                 raise ValueError("FASTA sequence found before first header")
             else:
-                sequences[current] += line.upper()
+                sequence = line.upper()
+                if set(sequence) - set("ACGTURYSWKMBDHVN-"):
+                    raise ValueError(f"invalid FASTA alphabet for {current!r}")
+                sequences[current] += sequence
     return sequences
 
 
