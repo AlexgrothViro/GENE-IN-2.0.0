@@ -30,6 +30,7 @@ Estado em 01/12/2026. Esta pasta não entra no pacote distribuído. A ordem impo
 
 ## Builder
 
+- Faça o merge do PR #56 do Builder com **Create a merge commit** (não squash): o Desktop fixa o commit `27f6e68` dessa branch.
 - A tag `genein-builder-1.0.0` (commit `5b507f6`, a versão do Desktop 0.1.8) e, depois do merge do PR do Builder, `genein-builder-1.0.1` também precisam ser criadas por você:
 
   ```bash
