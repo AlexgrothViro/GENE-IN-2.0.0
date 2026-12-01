@@ -546,7 +546,8 @@ evidence_state_stage assembly "done" "Montagem concluída ou contigs fornecidos 
 
 # Artefatos do perfil C (fragmentos curtos). Ficam vazios quando C não roda —
 # que é o padrão — e alimentam o manifesto do perfil de busca quando roda.
-if [[ "${SHORT_FRAGMENT_MODE:-false}" == "true" && "$INPUT_MODE" != "BUILDER" && -s "$ASSEMBLY_CONTIGS" ]]; then
+if [[ "$INPUT_MODE" != "BUILDER" ]]; then
+if [[ "${SHORT_FRAGMENT_MODE:-false}" == "true" && -s "$ASSEMBLY_CONTIGS" ]]; then
   log "[4.5/6] Extração de fragmentos curtos"
   SHORT_INPUT="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/all_kmers_contigs.fa"
   if [[ ! -f "$SHORT_INPUT" ]]; then
@@ -572,7 +573,7 @@ if [[ "${SHORT_FRAGMENT_MODE:-false}" == "true" && "$INPUT_MODE" != "BUILDER" &&
   fi
 fi
 
-  if [[ "${SHORT_FRAGMENT_BLAST:-false}" == "true" && "$INPUT_MODE" != "BUILDER" ]]; then
+  if [[ "${SHORT_FRAGMENT_BLAST:-false}" == "true" ]]; then
     log "[4.6/6] BLAST sensível dos fragmentos curtos"
     SF_UNIQUE="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_short_fragments_unique.fa"
     SF_RAW="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_short_fragments.fa"
@@ -603,6 +604,7 @@ fi
       echo "        Ative SHORT_FRAGMENT_MODE=true para gerar os fragmentos antes."
     fi
   fi
+fi
 
 export PIPELINE_ETAPA="BLAST"
 evidence_state_stage initial_blast running "Executando BLAST inicial do fluxo preservado."
