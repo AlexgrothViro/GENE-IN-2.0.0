@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Validate and stage Gene-In Builder outputs into the Gene-In pipeline.
 
 This module is an input importer only: it never registers Builder as an
@@ -24,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from input_validation import StreamDigest, iter_fasta, validate_fastq  # noqa: E402
 
 SCHEMA_VERSION = "1.0"
-ACCEPTED_BUILDER_VERSIONS = ("1.0.0",)
+ACCEPTED_BUILDER_VERSIONS = ("1.0.0", "1.0.1")
 VALID_BUILDER_STATUSES = ("ok", "so_fragmentos", "sem_registros")
 
 CONTIG_MIN_LEN = 200

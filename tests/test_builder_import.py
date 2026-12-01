@@ -811,3 +811,21 @@ def test_builder_collection_uses_its_own_failure_stage():
     assert pipeline_cli.classify_launcher_failure(1, "[FATAL] [CANDIDATE_COLLECTION]")[0:2] == (
         "TOOL_FAILURE", "candidate_collection"
     )
+
+
+def test_builder_1_0_1_accepted_and_restricted_excluded(tmp_path):
+    directory = _make_builder_dir(
+        tmp_path / "builder101",
+        version="1.0.1",
+        status="ok",
+        contigs=[("contig_1", "ACGT" * 60)],
+        fragments=[("contig_1", "ACGT" * 60), ("frag_55", "TGCA" * 15)],
+        restricted=[("rest_30", "A" * 30)],
+        unmapped_r1=[],
+        unmapped_r2=[],
+    )
+    inspected = importer.inspect_builder_dir(directory)
+    assert inspected.version == "1.0.1"
+    assert inspected.receipt_payload["fragmentos_restritos"]["registros_fasta"] == 1
+    assert len(inspected.contigs) == 1
+    assert len(inspected.short_fragments) == 1

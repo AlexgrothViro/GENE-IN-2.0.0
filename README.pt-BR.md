@@ -113,7 +113,7 @@ O painel atende só em 127.0.0.1. Para encerrar, use Ctrl+C; fechar o terminal t
 
 | Opção | Para que serve |
 |---|---|
-| `--sample` com `--r1/--r2`, `--single` ou `--contigs` | Uma amostra: leituras pareadas, leituras single-end ou contigs já montados |
+| `--sample` com `--r1/--r2`, `--single`, `--contigs` ou `--builder-dir` | Uma amostra: leituras pareadas, single-end, contigs ou pasta de saída do Gene-In Builder (`1.0.0`/`1.0.1`) |
 | `--batch-manifest lote.tsv` | Várias amostras com seus controles (positivo/negativo), a partir de um TSV |
 | `--blast-db PREFIXO` | Banco preparado (precisa de `PREFIXO.db-manifest.json`) |
 | `--output-root DIR` | Pasta de saída nova, fora da fonte |
