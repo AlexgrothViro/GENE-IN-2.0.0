@@ -15,7 +15,7 @@ out=""
 while [[ $# -gt 0 ]]; do
   if [[ "$1" == "-S" ]]; then out="$2"; shift 2; else shift; fi
 done
-printf '@HD\tVN:1.6\tSO:unknown\n' > "$out"
+if [[ -n "$out" ]]; then printf '@HD\tVN:1.6\tSO:unknown\n' > "$out"; else printf '@HD\tVN:1.6\tSO:unknown\n'; fi
 EOF
 
 cat > "$TMP/bin/samtools" <<'EOF'

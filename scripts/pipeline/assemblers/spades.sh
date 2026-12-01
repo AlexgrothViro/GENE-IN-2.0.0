@@ -59,24 +59,11 @@ if [[ "$SAMPLE" == "DEMO" || "$SAMPLE" == "nohits" ]]; then
   fi
 fi
 
-# Validar limite de memória do SPAdes contra a RAM total disponível no sistema
-if [[ -f /proc/meminfo ]]; then
-  mem_kb=$(grep MemTotal /proc/meminfo | awk '{print $2}')
-  ram_gb=$(( mem_kb / 1024 / 1024 ))
-else
-  ram_gb=16
-fi
-
-if [[ " ${SPADES_PARAMS} " =~ [[:space:]](-m|--memory)[[:space:]\=]([0-9]+) ]]; then
-  spades_mem="${BASH_REMATCH[2]}"
-  if (( spades_mem > ram_gb )); then
-    safe_mem=$(( ram_gb * 80 / 100 ))
-    if (( safe_mem < 4 )); then
-      safe_mem=4
-    fi
-    SPADES_PARAMS=$(echo "${SPADES_PARAMS}" | sed -E "s/(-m|--memory)([[:space:]\=])${spades_mem}/\1\2${safe_mem}/")
-    log_info "[WARN] SPAdes -m ${spades_mem} excede RAM disponível; ajustando para -m ${safe_mem}."
-  fi
+# Memory ceiling derived from what this machine can give now (scripts/lib/memory.sh).
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/memory.sh"
+if ! SPADES_PARAMS="$(genein_spades_params_with_memory "$SPADES_PARAMS" "SPAdes")"; then
+  exit 75
 fi
 read -r -a SPADES_ARGS <<< "$SPADES_PARAMS"
 

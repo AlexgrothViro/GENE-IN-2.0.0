@@ -8,6 +8,10 @@ ENV_DIR="${2:?environment prefix}"
   echo "[ERROR] This explicit lock supports Linux x86_64 only." >&2; exit 2;
 }
 if [[ ! -e "$ENV_DIR" ]]; then
+  # The pinned environment takes about 2.5 GB once extracted, plus the package cache.
+  # shellcheck disable=SC1091
+  source "$ROOT/scripts/lib/disk.sh"
+  genein_require_free_gib "$(dirname "$ENV_DIR")" "${GENEIN_ENV_MIN_FREE_GIB:-6}" "o ambiente científico" || exit 1
   "$MICRO" create -y -p "$ENV_DIR" -f "$ROOT/environment.linux-64.explicit.txt"
 fi
 # Do not silently replace an existing scientific environment.

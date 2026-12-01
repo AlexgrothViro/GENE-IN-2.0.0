@@ -30,6 +30,10 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$out" ]] || exit 2
 [[ "${FAKE_SPADES_RESULT:-success}" == hard ]] && exit 42
+if [[ "${FAKE_SPADES_RESULT:-success}" == nospace ]]; then
+  echo "OSError: [Errno 28] No space left on device" >&2
+  exit 1
+fi
 mkdir -p "$out"
 if [[ "${FAKE_SPADES_RESULT:-success}" == empty ]]; then
   : > "$out/contigs.fasta"
@@ -98,6 +102,12 @@ FAKE_SPADES_RESULT=success FAKE_VELVET_RESULT=hard run_router velvet fallback
 grep -q 'ASSEMBLER_USED="spades"' "$TMP_DIR/fallback/B3ROUTER_assembly/assembly_metadata.env"
 grep -q 'ASSEMBLY_FALLBACK=1' "$TMP_DIR/fallback/B3ROUTER_assembly/assembly_metadata.env"
 
+# A full disk stops the router: no fallback to another assembler.
+nospace_rc=0
+FAKE_SPADES_RESULT=nospace FAKE_VELVET_RESULT=success run_router spades nospace || nospace_rc=$?
+[[ "$nospace_rc" -eq 28 ]]
+[[ ! -s "$TMP_DIR/nospace/B3ROUTER_assembly/contigs.fa" ]]
+
 FAKE_SPADES_ARGS_FILE="$TMP_DIR/spades-demo.args" \
   PATH="$TMP_DIR/bin:$PATH" PIPELINE_CONFIG_LOADED=1 \
   GENEIN_WORK_ROOT="$TMP_DIR" \
@@ -107,4 +117,4 @@ FAKE_SPADES_ARGS_FILE="$TMP_DIR/spades-demo.args" \
 grep -Fxq -- '--phred-offset' "$TMP_DIR/spades-demo.args"
 grep -Fxq -- '33' "$TMP_DIR/spades-demo.args"
 
-echo "PASS router stale-output, short-contig, symmetric-fallback and SPAdes argument regressions"
+echo "PASS router stale-output, short-contig, symmetric-fallback, full-disk and SPAdes argument regressions"

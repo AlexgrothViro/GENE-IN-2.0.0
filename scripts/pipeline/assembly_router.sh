@@ -158,6 +158,12 @@ run_single_assembler() {
   esac
 
   if [[ $rc -ne 0 ]]; then
+    # A full disk is not an assembler problem: another assembler would hit the same wall,
+    # so stop here instead of starting a fallback.
+    if grep -Eqi 'No space left on device|Errno 28|ENOSPC|disk is full' "$stdout_log" "$stderr_log" 2>/dev/null; then
+      echo "[FATAL] Disco cheio durante a montagem com $asm (No space left on device). Sem fallback: libere espaço na pasta de saída e no TMPDIR (${TMPDIR:-/tmp}) e execute novamente. Logs: ${stderr_log}" >&2
+      exit 28
+    fi
     log_warning "Montador $asm falhou com exit code $rc (falha dura). Logs: stdout=${stdout_log}; stderr=${stderr_log}"
     return 1
   fi

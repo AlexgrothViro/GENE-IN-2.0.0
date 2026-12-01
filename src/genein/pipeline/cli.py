@@ -7,7 +7,9 @@ adapters; execution.json is only a launcher receipt, never a scientific result.
 from __future__ import annotations
 
 import argparse
+import contextlib
 from datetime import datetime, timezone
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -17,6 +19,7 @@ import uuid
 
 from genein.identity import source_commit, software_version
 from genein.paths import user_config_env_path
+from . import preflight
 from .sample import BatchCancelled, ProcessRunner
 
 
@@ -136,6 +139,13 @@ def _database_preflight_message(excerpt: str) -> str:
     return default
 
 
+# Messages of the shell input checks. A bad input is the user's to fix, not a tool failure.
+_INPUT_TOKENS = ("[qc_preflight]", "fastq inválido", "fastq invalido", "fastq truncado", "fastq sem registros",
+                 "corrompido ou .gz inválido", "corrompido ou .gz invalido", "velvet_k invalido",
+                 "fasta de contigs", "fasta ausente ou vazio", "fasta sem sequencias", "parece corrompido")
+_DISK_TOKENS = ("no space left on device", "errno 28", "enospc", "database or disk is full")
+
+
 def classify_launcher_failure(code: int, excerpt: str = "") -> tuple[str, str | None, str | None]:
     """Map a child exit the way the dashboard classifies a killed process.
 
@@ -154,7 +164,64 @@ def classify_launcher_failure(code: int, excerpt: str = "") -> tuple[str, str | 
         return "INPUT_INVALID", "database_preflight", _database_preflight_message(excerpt)
     if code == 130:
         return "CANCELLED", None, None
+    if any(token in lowered for token in _DISK_TOKENS):
+        return "DISK_FULL", None, ("Disco cheio durante a análise (ENOSPC). Libere espaço na pasta de saída "
+                                   "e no TMPDIR, ou escolha outra pasta, e execute novamente.")
+    for line in reversed(excerpt.splitlines()):
+        if any(token in line.lower() for token in _INPUT_TOKENS):
+            return "INPUT_INVALID", "input_validation", line.split("—", 1)[-1].strip() or line.strip()
     return "TOOL_FAILURE", None, None
+
+
+@contextlib.contextmanager
+def _database_leases(*prefixes: str):
+    """Hold a shared lease on each BLAST database for the whole run.
+
+    scripts/evidence/promote_blast_database.py takes the same lock exclusively before
+    swapping in a new generation, so a rebuild waits for the analysis instead of
+    changing the database between the preflight check and the search.
+    """
+    handles = []
+    try:
+        for prefix in prefixes:
+            if not prefix:
+                continue
+            path = Path(prefix)
+            lock = path.parent / f".{path.name}.promotion.lock"
+            try:
+                handle = lock.open("a+", encoding="utf-8")
+            except OSError:
+                print(f"[AVISO] Não foi possível travar o banco {path} (pasta sem escrita); "
+                      "não o reconstrua durante esta análise.", file=sys.stderr)
+                continue
+            handles.append(handle)
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                print(f"[INFO] O banco {path.name} está sendo reconstruído; aguardando para começar.",
+                      file=sys.stderr, flush=True)
+                fcntl.flock(handle.fileno(), fcntl.LOCK_SH)
+        yield
+    finally:
+        for handle in handles:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            finally:
+                handle.close()
+
+
+def _mark_partial_reports(output: Path, code: int) -> None:
+    """A summary written before a later failure must not read as a finished analysis."""
+    status = "cancelada" if code == 130 else "falhou"
+    banner = (f"> **Execução {status} (código {code}). Este resumo é PARCIAL:** foi escrito antes do fim "
+              "da análise. Consulte `execution.json` e os logs.\n\n")
+    for report in sorted((output / "results/reports").glob("*_summary.md")):
+        try:
+            text = report.read_text(encoding="utf-8")
+            if not text.startswith("> **Execução"):
+                report.write_text(banner + text, encoding="utf-8")
+        except OSError:
+            continue
 
 
 def _receipt(path: Path, data: dict) -> None:
@@ -189,6 +256,20 @@ def _host_arguments(args) -> None:
         raise ValueError("--host-name/--host-accession describe a filter that only runs with --host-index.")
 
 
+def _input_preflight(args, root: Path) -> None:
+    """Refuse wrong inputs before the output directory exists (exit 2, nothing created)."""
+    if args.r1 and args.r2 and preflight.same_file(args.r1, args.r2):
+        raise ValueError("--r1 e --r2 apontam para o mesmo arquivo. Informe os dois arquivos do par (R1 e R2).")
+    if args.batch_manifest:
+        preflight.batch_manifest(root, _file(args.batch_manifest))
+    elif args.r1:
+        preflight.quick_fastq(root, _file(args.r1), _file(args.r2))
+    elif args.single:
+        preflight.quick_fastq(root, _file(args.single))
+    elif args.contigs:
+        preflight.quick_fasta(root, _file(args.contigs))
+
+
 def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     """Validate the invocation before reserving or writing anything."""
     if os.name != "posix":
@@ -207,6 +288,7 @@ def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     if args.analysis_profile == "assembly-consensus" and args.assembler:
         raise ValueError("--assembler cannot be combined with --analysis-profile assembly-consensus.")
     _host_arguments(args)
+    _input_preflight(args, root)
     output = Path(args.output_root).expanduser().resolve()
     if output.is_relative_to(root):
         raise ValueError("--output-root must be outside the Gene-In source tree.")
@@ -238,7 +320,10 @@ def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     if not env.get("GENEIN_CONFIG_FILE"):
         env["GENEIN_CONFIG_FILE"] = str(user_config_env_path(env))
     env.update({"GENEIN_WORK_ROOT": str(output), "BLAST_DB": db,
-                "EVIDENCE_RUN_ID": run_id, "PYTHONDONTWRITEBYTECODE": "1"})
+                "EVIDENCE_RUN_ID": run_id, "PYTHONDONTWRITEBYTECODE": "1",
+                # Temporary files go with the run, on the disk the user chose for it,
+                # not into a possibly small /tmp.
+                "TMPDIR": str(output / "tmp")})
     # Shell adapters call python3; use the interpreter running this CLI.
     env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
     env["GENEIN_ENV_DIR"] = str(Path(sys.executable).parent.parent)
@@ -303,6 +388,7 @@ def run(args) -> int:
         root = source_root()
         output, command, env, run_id = prepare(args, root)
         output.mkdir(parents=True, exist_ok=False)
+        (output / "tmp").mkdir(mode=0o700)
     except (OSError, ValueError) as exc:
         print(f"[FATAL] {exc}", file=sys.stderr)
         return 2
@@ -321,7 +407,7 @@ def run(args) -> int:
     _receipt(receipt_path, receipt)
     runner = ProcessRunner(env)
     code = 0
-    with runner.signals():
+    with runner.signals(), _database_leases(env.get("BLAST_DB", ""), env.get("EVIDENCE_COMPOSITE_DB", "")):
         try:
             runner.run(command)
         except BatchCancelled:
@@ -339,6 +425,7 @@ def run(args) -> int:
     receipt.update(status="completed" if code == 0 else "cancelled" if code == 130 else "failed",
                    exit_code=code, finished_at=datetime.now(timezone.utc).isoformat())
     if code:
+        _mark_partial_reports(output, code)
         failure_type, failed_stage, failure_message = classify_launcher_failure(
             code, _pipeline_log_excerpt(output),
         )

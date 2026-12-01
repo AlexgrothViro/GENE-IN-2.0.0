@@ -179,14 +179,13 @@ if [[ -n "${SPADES_PARAMS}" ]]; then
   SAFE_PARAMS="${SAFE_PARAMS# }"  # remove espaço inicial
 fi
 [[ -n "$SAFE_PARAMS" ]] && log_info "[metaSPAdes] params extras aplicados: '$SAFE_PARAMS'"
-read -r -a SAFE_PARAMS_ARGS <<< "$SAFE_PARAMS"
-if [[ -r /proc/meminfo && " $SAFE_PARAMS " =~ [[:space:]](-m|--memory)[[:space:]=]([0-9]+) ]]; then
-  requested_memory="${BASH_REMATCH[2]}"
-  available_memory=$(awk '/^MemAvailable:/ {print int($2/1024/1024)}' /proc/meminfo)
-  if [[ -n "$available_memory" ]] && (( requested_memory > available_memory )); then
-    log_warning "[metaSPAdes] Limite configurado de ${requested_memory} GiB excede MemAvailable (${available_memory} GiB). O limite não reserva memória; pode haver falha por falta de memória. Parâmetros preservados; libere recursos antes de executar amostras maiores."
-  fi
+# Memory ceiling derived from what this machine can give now (scripts/lib/memory.sh).
+# shellcheck disable=SC1091
+source "${SCRIPTS_ROOT}/lib/memory.sh"
+if ! SAFE_PARAMS="$(genein_spades_params_with_memory "$SAFE_PARAMS" "metaSPAdes")"; then
+  exit 75
 fi
+read -r -a SAFE_PARAMS_ARGS <<< "$SAFE_PARAMS"
 
 # Criar ambiente temporário curto livre de espaços/parênteses para evitar bugs do spades.py
 # mktemp creates a new private (0700) directory, so another user cannot pre-create it.

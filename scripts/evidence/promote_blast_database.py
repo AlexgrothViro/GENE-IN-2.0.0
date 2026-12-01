@@ -68,7 +68,17 @@ def promotion_lock(destination: Path, *, shared: bool = False, nonblocking: bool
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+", encoding="utf-8") as handle:
         mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
-        fcntl.flock(handle.fileno(), mode | (fcntl.LOCK_NB if nonblocking else 0))
+        try:
+            fcntl.flock(handle.fileno(), mode | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if nonblocking:
+                raise
+            # An analysis holds a shared lease on this database (genein run). The new
+            # generation waits instead of replacing the database under a running search.
+            if not shared:
+                print(f"[INFO] Banco {destination.name} em uso por uma análise; a promoção aguarda o fim dela.",
+                      file=sys.stderr, flush=True)
+            fcntl.flock(handle.fileno(), mode)
         try:
             yield
         finally:

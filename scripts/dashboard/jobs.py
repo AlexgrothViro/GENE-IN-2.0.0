@@ -98,7 +98,7 @@ def force_evidence_state_terminal(run_id, status, message, failure_type=None, fa
     service = get_evidence_service()
     state_path = service.evidence_root / "state" / f"{run_id}.json"
     state = read_evidence_job_state(run_id)
-    resource_failure = failure_type in {"MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED"}
+    resource_failure = failure_type in {"MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED", "DISK_FULL"}
     if not state or (state["status"] in TERMINAL_RUN_STATUSES and not (state["status"] in {"failed", "cancelled"} and resource_failure)):
         return
     job_metadata = jobs.get(run_id, {})
