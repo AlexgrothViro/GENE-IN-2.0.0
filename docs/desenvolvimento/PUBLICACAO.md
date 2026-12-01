@@ -12,6 +12,7 @@ Estado em 01/12/2026. Esta pasta não entra no pacote distribuído.
 ## Ações que dependem de você
 
 - [ ] **DOI (Zenodo).** Entre em zenodo.org com o GitHub e ative o repositório `GENE-IN-2.0.0` em *GitHub → Repositories*. Só depois publique o rascunho da release `v2.0.2`. O Zenodo cria o DOI na publicação. Depois acrescente o `doi:` no `CITATION.cff` e um badge no README.
+- [ ] **Descrição e topics do repositório.** Na página do repositório, clique na engrenagem de *About*. Descrição sugerida: "Recovery and human review of candidate viral sequences from sequencing reads (QC, assembly, short-fragment rescue, BLAST, evidence report)". Topics: `bioinformatics`, `metagenomics`, `virus`, `virus-discovery`, `blast`, `ngs`, `sequence-assembly`.
 - [ ] **ORCID e afiliação.** Se tiver, acrescente `orcid:` e `affiliation:` ao autor no `CITATION.cff`. Se a orientadora for coautora do software, acrescente-a também.
 - [ ] **Nome do repositório (opcional).** `GENE-IN-2.0.0` tem a versão no nome. Renomear para `Gene-In` deixa a citação estável; o GitHub redireciona os links antigos. Se renomear, troque a URL no README, no `CITATION.cff`, no `pyproject.toml`, em `RELEASE.json`, em `docs/citacao.md` e em `scripts/tests/test_repository_links.py`.
 - [ ] **Teste da demonstração numa instalação limpa.** O comando `db DB=ptv` baixa a referência do NCBI. Ele não pôde ser executado no ambiente desta revisão, que não tinha acesso ao NCBI.
