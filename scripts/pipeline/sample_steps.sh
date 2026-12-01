@@ -788,7 +788,7 @@ if [[ "$INPUT_MODE" == "BUILDER" ]]; then
   fi
   evidence_state_stage candidate_collection running "Conferindo e preparando os candidatos do Builder."
   if python3 "$SCRIPT_DIR/collect_candidate_queries.py" "${BUILDER_COLLECT_ARGS[@]}"; then
-    evidence_state_stage candidate_collection done "Coleta de candidatos do Builder concluída."
+    evidence_state_stage candidate_collection "done" "Coleta de candidatos do Builder concluída."
   else
     collection_exit=$?
     echo "[FATAL] [CANDIDATE_COLLECTION] Falha na coleta de candidatos do Builder (código $collection_exit)." >&2
