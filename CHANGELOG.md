@@ -24,6 +24,7 @@ Motivo: a revisão pré-lançamento de 02/12/2026 (amostra sintética suja com h
 - A 2.0.2 não terá DOI; a primeira release arquivada é a 2.1.0.
 - Montador efetivo: quando o roteador troca de montador (por exemplo, SPAdes falha e o Velvet monta), a tabela BLAST leva o nome do que montou (`<amostra>_k<k>_vs_db.tsv`, não mais `_spades_vs_db.tsv`) e o resumo final diz `Montador: velvet (fallback de spades)`. O Evidence já recebia o montador efetivo. Teste real: `scripts/tests/run_assembler_fallback_regression.py` (em `make e2e`).
 - Avisos no topo: o resumo e o `evidence_report.md` abrem com "uso para pesquisa e triagem, não diagnóstico"; o resumo destaca `UNASSEMBLED_READS_ABOVE_LIMIT` quando o Builder tem leituras não montadas demais; o `sample_evidence.json` ganha `alerts`, com `COMPETITION_NOT_TESTED` quando nenhum candidato teve a especificidade testada (sem painel competitivo ou banco sem fundo rotulado).
+- `--builder-dir` aceita também o Builder 1.0.2 (portão de memória no `indice`; produtos iguais aos da 1.0.1).
 - Painel: arquivo acima de 500 MB é recusado já no navegador, com a indicação de usar "Importar por caminho", que lê o FASTQ do disco; as mensagens do servidor dizem o mesmo.
 
 ## 2026-12-02 — entrada do Builder, parâmetros experimentais e organização da fonte

@@ -113,7 +113,7 @@ The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C; closing the termina
 
 | Option | Purpose |
 |---|---|
-| `--sample` with `--r1/--r2`, `--single`, `--contigs` or `--builder-dir` | One sample: paired reads, single-end reads, contigs or prepared Gene-In Builder output folder (`1.0.0`/`1.0.1`) |
+| `--sample` with `--r1/--r2`, `--single`, `--contigs` or `--builder-dir` | One sample: paired reads, single-end reads, contigs or prepared Gene-In Builder output folder (`1.0.0`–`1.0.2`) |
 | `--batch-manifest lote.tsv` | Several samples with their controls (positive/negative), from a TSV file |
 | `--blast-db PREFIX` | Prepared database (needs `PREFIX.db-manifest.json`) |
 | `--output-root DIR` | New output directory, outside the source folder |
