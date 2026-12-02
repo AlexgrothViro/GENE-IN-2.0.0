@@ -50,6 +50,7 @@ class ScientificCorrectionsTests(unittest.TestCase):
         self.assertEqual(value["evidence_label"], "Nenhum candidato recuperado")
         self.assertEqual(value["candidates"], [])
         self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 0)
+        self.assertEqual(value["metrics"]["reference_coverage_status"], "NO_ELIGIBLE_REFERENCE")
         self.assertEqual(value["metrics"]["qualification_status"], "NOT_QUALIFIED")
         [kept] = value["exploratory_candidates"]
         self.assertEqual(kept["exploratory_reason"], "NON_TARGET_BEST")

@@ -42,11 +42,6 @@ def background_from_labels(path: str | Path | None) -> bool:
     return any(row.get("category") in BACKGROUND_CATEGORIES for row in iter_tsv(Path(path)))
 
 
-def coverage_against_target_pp(target_qcov: float, competitor_qcov: float) -> float:
-    """Percentage points by which the competitor covers more of the query than the target."""
-    return (competitor_qcov - target_qcov) * 100.0
-
-
 def reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete, *, background_present=False):
     """Compare each target reference without lending the best target's status.
 
@@ -92,14 +87,15 @@ def reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete,
             flags.append("NO_OTHER_TAXON_IN_REPORTED_HITS")
         else:
             delta = as_float(target.get("best_bitscore")) - as_float(rival.get("best_bitscore"))
-            rival_ahead_pp = coverage_against_target_pp(
-                as_float(target.get("query_coverage")), as_float(rival.get("query_coverage"))
-            )
-            taxonomic_status = (
-                "PANEL_TAXON_PREFERRED"
-                if delta >= min_delta and rival_ahead_pp <= max_qcov_difference_pp
-                else "AMBIGUOUS"
-            )
+            qcov_diff = (as_float(target.get("query_coverage")) - as_float(rival.get("query_coverage"))) * 100
+            if delta >= min_delta and qcov_diff >= -max_qcov_difference_pp:
+                taxonomic_status = "PANEL_TAXON_PREFERRED"
+            elif abs(delta) < min_delta and abs(qcov_diff) <= max_qcov_difference_pp:
+                taxonomic_status = "AMBIGUOUS"
+            elif delta <= -min_delta:
+                taxonomic_status = "NON_TARGET_BEST"
+            else:
+                flags.append("SCORE_COVERAGE_CRITERIA_NOT_MET")
         output.append({
             "reference_id": target["sseqid"], "taxon": taxon,
             "specificity_status": group["specificity_status"],
@@ -183,7 +179,12 @@ def evaluate(
                 as_float(known_competitor.get("best_bitscore"))
                 if known_competitor else 0.0
             )
-            if known_competitor is not None and known_score > target_score:
+            # A competitor slightly ahead (within the bitscore margin and the
+            # coverage tolerance) is a tie, not a better non-target hit.
+            if known_competitor is not None and known_score > target_score and not (
+                known_competitor is competitor and abs(delta) < min_delta
+                and qcov_difference_abs_pp <= max_qcov_difference_pp
+            ):
                 status = "NON_TARGET_BEST"
                 competitor = known_competitor
                 competitor_score = known_score
@@ -196,12 +197,16 @@ def evaluate(
                 status = "AMBIGUOUS"
             elif (
                 delta >= min_delta
-                and coverage_against_target_pp(target_qcov, competitor_qcov) <= max_qcov_difference_pp
+                and qcov_diff_pp >= -max_qcov_difference_pp
                 and not [flag for flag in flags if flag not in INFORMATIVE_FLAGS]
             ):
                 status = "TARGET_SPECIFIC"
-            else:
+            elif abs(delta) < min_delta and qcov_difference_abs_pp <= max_qcov_difference_pp:
                 status = "AMBIGUOUS"
+            else:
+                # The bitscore favours one side and the query coverage the other.
+                status = "NOT_EVALUATED"
+                flags.append("SCORE_COVERAGE_CRITERIA_NOT_MET")
         if not search_complete and status == "TARGET_SPECIFIC":
             status = "NOT_EVALUATED"
         output.append({

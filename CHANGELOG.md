@@ -7,6 +7,8 @@ Motivo: a revisão pré-lançamento de 02/12/2026 (amostra sintética suja com h
 | Regra | Antes (2.0.2) | Agora (2.1.0) |
 |---|---|---|
 | Cobertura na competição | Recusa se `|qcov alvo − qcov competidor|` > 5 pp, inclusive quando o alvo cobre mais | Recusa só se o competidor cobre mais de 5 pp além do alvo (`qcov_difference_abs_pp` fica como informação) |
+| Bitscore e cobertura em conflito | `AMBIGUOUS` | `NOT_EVALUATED` com a flag `SCORE_COVERAGE_CRITERIA_NOT_MET`, como já fazia o Desktop. Não promove em nenhum dos dois casos |
+| Não-alvo só um pouco à frente | `NON_TARGET_BEST` | `AMBIGUOUS` quando a diferença de bitscore é menor que a margem e a de cobertura fica na tolerância (regra do Desktop): um empate não tira o locus do veredito |
 | Alvo sem competidor | Sempre `NOT_EVALUATED` | `TARGET_SPECIFIC` com a flag informativa `NO_COMPETITOR_HIT_WITH_BACKGROUND` se o banco tem `HOST`, `KNOWN_CONTAMINANT`, `NEAR_NON_TARGET_VIRUS` ou `VECTOR_ADAPTER` e a busca foi completa; senão `NOT_EVALUATED` |
 | Ordem do Evidence | Loci antes da competição | Competição antes dos loci (`competitive_hits.py` só lê `fragment_evidence.tsv`) |
 | Loci | Agrupados só por referência, segmento, fita e tarefa | Também por classe da query naquela referência: elegível, melhor hit não-alvo, ou alinhamento < `minimum_candidate_bp` (50 pb). Nova coluna `locus_class`; loci antigos sem ela continuam válidos |
@@ -17,6 +19,7 @@ Motivo: a revisão pré-lançamento de 02/12/2026 (amostra sintética suja com h
 | Controle validado | `CONTROL_BELOW_SAMPLE`, `CONTROL_NOT_DETECTED` e `CONTROL_NOT_APPLICABLE` | Sem `CONTROL_NOT_APPLICABLE`; `controls.uncontrolled_maximum` passa a `REVIEW` e é conferido |
 | Leitura isolada | Uma leitura não montada ou resgatada podia levar a `DETECTED` | Só com ≥ `minimum_unique_templates` e ≥ `minimum_distinct_starts_shotgun` no remapeamento; senão `REVIEW` (trava de `8698c92`, agora ligada também no lote) |
 | `support.minimum_unique_templates` | 3, sem uso | 2, usado na trava acima (o mesmo número do Desktop) |
+| Cobertura principal sem referência elegível | 0 pb, `reference_coverage_status` `NOT_EVALUATED` | 0 pb, `NO_ELIGIBLE_REFERENCE` (igual no Desktop) |
 
 - Também: a mensagem de categoria inválida em `subject_labels` lista as categorias aceitas; o relatório mostra a qualificação da amostra e quantos loci ficaram exploratórios; o painel e as métricas de validação conhecem `REVIEW`.
 - Os IDs das rodadas de validação 2–4 (`config/experimental/validation/pipeline_round*_parameter_sets.json`) mudam, porque o perfil de base agora tem 2 templates; o mapeamento é um para um.

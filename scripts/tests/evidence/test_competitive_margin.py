@@ -28,10 +28,11 @@ class CompetitiveMarginTests(unittest.TestCase):
         self.assertEqual(by_task["blastn"]["specificity_status"], "NON_TARGET_BEST")
         self.assertEqual(float(by_task["blastn-short"]["competitor_bitscore"]), 0.0)
 
-    def test_large_absolute_coverage_difference_is_ambiguous(self):
+    def test_score_and_coverage_pointing_opposite_ways_is_not_evaluated(self):
         result = evaluate([hit("target", "TARGET_VIRUS", 100, qcov=0.40),
                            hit("near", "NEAR_NON_TARGET_VIRUS", 85, qcov=0.95)])
-        self.assertEqual(result[0]["specificity_status"], "AMBIGUOUS")
+        self.assertEqual(result[0]["specificity_status"], "NOT_EVALUATED")
+        self.assertIn("SCORE_COVERAGE_CRITERIA_NOT_MET", result[0]["specificity_flags"])
         self.assertEqual(float(result[0]["qcov_difference_abs_pp"]), 55.0)
 
 

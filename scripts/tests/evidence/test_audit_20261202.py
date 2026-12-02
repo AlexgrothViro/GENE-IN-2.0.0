@@ -35,9 +35,18 @@ class SpecificityTests(unittest.TestCase):
         self.assertEqual(row["specificity_status"], "TARGET_SPECIFIC")
         self.assertAlmostEqual(float(row["qcov_difference_abs_pp"]), 98.5)
 
-    def test_competitor_covering_more_than_the_target_stays_ambiguous(self):
+    def test_competitor_covering_more_than_the_target_is_not_specific(self):
+        # Bitscore for the target, query coverage for the competitor: the two
+        # criteria disagree, so the status is not evaluated, with its own flag.
         row = evaluate([hit("virus", "TARGET_VIRUS", 900, "0.40"), hit("host", "HOST", 200, "0.90")])[0]
+        self.assertEqual(row["specificity_status"], "NOT_EVALUATED")
+        self.assertIn("SCORE_COVERAGE_CRITERIA_NOT_MET", row["specificity_flags"])
+
+    def test_competitor_slightly_ahead_is_a_tie_not_a_better_non_target_hit(self):
+        row = evaluate([hit("virus", "TARGET_VIRUS", 100), hit("host", "HOST", 102)])[0]
         self.assertEqual(row["specificity_status"], "AMBIGUOUS")
+        row = evaluate([hit("virus", "TARGET_VIRUS", 100), hit("host", "HOST", 200)])[0]
+        self.assertEqual(row["specificity_status"], "NON_TARGET_BEST")
 
     def test_no_competitor_is_specific_only_when_the_database_has_a_background(self):
         # 1a
