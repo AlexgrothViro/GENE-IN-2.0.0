@@ -189,10 +189,36 @@ class AlertTests(unittest.TestCase):
 class BatchReclassificationTests(unittest.TestCase):
     def test_batch_reclassification_reads_the_fragment_table(self):
         source = (ROOT / "scripts/evidence/apply_control_status.py").read_text(encoding="utf-8")
-        self.assertIn('fragments=read_tsv(directory / "fragment_evidence.tsv")', source)
+        self.assertIn('fragments=compact_fragments(iter_tsv(directory / "fragment_evidence.tsv"))', source)
         run = (ROOT / "scripts/evidence/run.sh").read_text(encoding="utf-8")
         self.assertIn('--fragments "$OUTDIR/fragment_evidence.tsv"', run)
         self.assertLess(run.index("competitive_hits.py"), run.index("build_loci.py"))
+
+
+class LegacyIdentityTests(unittest.TestCase):
+    def test_only_a_v1_document_with_the_previous_public_identity_uses_it(self):
+        from activation_policy import load_public_activation_policy, policy_identity
+        from evidence_contract import (PREVIOUS_POLICY_IDENTITIES, SCIENCE_REVISION, SCIENCE_REVISION_V1,
+                                       expected_policy_identity)
+        active = load_public_activation_policy()
+        previous = PREVIOUS_POLICY_IDENTITIES[SCIENCE_REVISION_V1]
+        legacy = dict(previous, scientific_revision=SCIENCE_REVISION_V1)
+        self.assertEqual(expected_policy_identity(legacy, active), previous)
+        # A new revision, or an explicitly requested policy, needs the active identity.
+        self.assertEqual(expected_policy_identity(dict(legacy, scientific_revision=SCIENCE_REVISION), active),
+                         policy_identity(active))
+        self.assertEqual(expected_policy_identity(legacy, active, explicit=True), policy_identity(active))
+        self.assertNotEqual(previous, policy_identity(active))
+
+
+class CompactFragmentsTests(unittest.TestCase):
+    def test_one_row_per_query_read_level_only_when_every_row_is(self):
+        from classify_sample import compact_fragments
+        rows = [dict(qseqid="r1", assembly_method="read_level"), dict(qseqid="r1", assembly_method="read_level"),
+                dict(qseqid="c1", assembly_method="megahit"), dict(qseqid="m", assembly_method="read_level"),
+                dict(qseqid="m", assembly_method="spades")]
+        self.assertEqual({row["qseqid"]: row["assembly_method"] for row in compact_fragments(iter(rows))},
+                         {"r1": "read_level", "c1": "assembled", "m": "assembled"})
 
 
 if __name__ == "__main__":

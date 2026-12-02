@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 try:
-    from .common import as_float, as_int, format_intervals, interval_size, parse_intervals, read_tsv, write_json_atomic
+    from .common import as_float, as_int, format_intervals, interval_size, parse_intervals, iter_tsv, read_tsv, write_json_atomic
     from .activation_policy import (
         conclusion_for,
         load_experimental_activation_policy,
@@ -18,7 +18,7 @@ try:
         CONTROL_PASS, PIPELINE_VERSION, SCHEMA_VERSION, SCIENCE_REVISION, labels_for_control, validate_document,
     )
 except ImportError:
-    from common import as_float, as_int, format_intervals, interval_size, parse_intervals, read_tsv, write_json_atomic
+    from common import as_float, as_int, format_intervals, interval_size, parse_intervals, iter_tsv, read_tsv, write_json_atomic
     from activation_policy import (
         conclusion_for,
         load_experimental_activation_policy,
@@ -95,6 +95,19 @@ def _dominant_status(locus: dict, query_ids: list[str], statuses: list[str]) -> 
         covered[query_id] = interval_size(parse_intervals(intervals))
     ranked = sorted(zip(query_ids, statuses), key=lambda pair: (-covered.get(pair[0], 0), pair[0]))
     return ranked[0][1] if ranked else "NOT_EVALUATED"
+
+
+def compact_fragments(rows) -> list[dict]:
+    """One row per query with its assembly method, read in a stream (the table can be very large)."""
+    read_level_only: dict[str, bool] = {}
+    for row in rows:
+        query = str(row.get("qseqid") or "")
+        if not query:
+            continue
+        tokens = {part.strip() for part in str(row.get("assembly_method") or "").lower().split(",") if part.strip()}
+        read_level_only[query] = tokens == {"read_level"} and read_level_only.get(query, True)
+    return [{"qseqid": query, "assembly_method": "read_level" if only else "assembled"}
+            for query, only in read_level_only.items()]
 
 
 def only_unsupported_read_level_evidence(
@@ -612,7 +625,7 @@ def main() -> None:
         args.sample, read_tsv(args.loci), read_tsv(args.competitive), read_support, coverage,
         args.control_status, args.library_mode, policy["shadow_mode"],
         provenance, args.run_id, policy, assembly_concordance,
-        fragments=read_tsv(args.fragments) if args.fragments else None,
+        fragments=compact_fragments(iter_tsv(args.fragments)) if args.fragments else None,
     )
     write_json_atomic(args.out, result)
 

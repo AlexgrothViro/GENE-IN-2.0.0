@@ -38,6 +38,18 @@ ANALYSIS_OUTCOMES = {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW", "NO_EVIDENCE
 RECOVERED_OUTCOMES = {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"}
 SCIENCE_REVISION_V1 = "scientific_review_20261005_v1"
 SCIENCE_REVISION = "scientific_review_20261202_v1"
+# Identidade pública da política em vigor na revisão v1 (perfil open-analysis
+# 3.0). Documentos gravados nessa revisão continuam legíveis depois que o perfil
+# 3.1 passou a ser o ativo; documentos novos precisam da identidade ativa.
+PREVIOUS_POLICY_IDENTITIES = {
+    SCIENCE_REVISION_V1: {
+        "profile_id": "open-analysis",
+        "profile_version": "3.0",
+        "profile_sha256": "2f69e4c2463ab779355fd709718786001fbe31866560240ad1c9d7334d41ec00",
+        "activation_record_id": "OPEN-ANALYSIS",
+        "activation_record_sha256": "4fba0cba0cd107d1fe402500d2c5eee0029908462dfd2c287a7df572411b91bb",
+    },
+}
 EXECUTION_STATUSES = {"queued", "running", "done", "warning", "blocked", "failed", "cancelled"}
 # CONTROL_NOT_APPLICABLE is not a validated control (2.1.0).
 CONTROL_PASS = {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED"}
@@ -152,6 +164,14 @@ def _validate_compatibility_document(value: dict, compatibility_mode: str) -> No
         raise ValueError("historical evidence cannot carry a partial active policy identity")
 
 
+def expected_policy_identity(value: dict, active_policy: dict, *, explicit: bool = False) -> dict:
+    """Active identity, or the previous public one for a document of that earlier revision."""
+    previous = PREVIOUS_POLICY_IDENTITIES.get(value.get("scientific_revision"))
+    if previous and not explicit and {field: value.get(field) for field in previous} == previous:
+        return previous
+    return policy_identity(active_policy)
+
+
 def validate_document(
     value: object,
     *,
@@ -187,9 +207,9 @@ def validate_document(
         active_policy = load_public_activation_policy()
     else:
         active_policy = policy or load_public_activation_policy()
-        expected_identity = policy_identity(active_policy)
         validate_policy_identity(
-            value, expected=expected_identity, context="evidence document",
+            value, expected=expected_policy_identity(value, active_policy, explicit=policy is not None),
+            context="evidence document",
         )
         expected_conclusion = conclusion_for(active_policy, value["analysis_outcome"])
     if value["reported_conclusion"] != expected_conclusion:
