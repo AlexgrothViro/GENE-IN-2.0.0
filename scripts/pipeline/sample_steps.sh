@@ -871,6 +871,18 @@ case "${EVIDENCE_V2,,}" in
     # Remapping can accompany either external BLAST or the composite search.
     [[ -z "$EVIDENCE_PANEL_FASTA" ]] || EVIDENCE_ARGS+=(--panel-fasta "$EVIDENCE_PANEL_FASTA")
     [[ -z "$EVIDENCE_PANEL_INDEX" ]] || EVIDENCE_ARGS+=(--panel-index "$EVIDENCE_PANEL_INDEX")
+    if [[ "${EVIDENCE_EULERIAN_DECOY:-false}" =~ ^(true|TRUE|1|yes|YES)$ ]]; then
+      EVIDENCE_ARGS+=(--eulerian-decoy)
+      [[ -z "${EVIDENCE_EULERIAN_REPLICATES:-}" ]] || EVIDENCE_ARGS+=(--eulerian-replicates "$EVIDENCE_EULERIAN_REPLICATES")
+      [[ -z "${EVIDENCE_EULERIAN_SEED:-}" ]] || EVIDENCE_ARGS+=(--eulerian-seed "$EVIDENCE_EULERIAN_SEED")
+      EULERIAN_REF_CANDIDATE="${EVIDENCE_EULERIAN_REFERENCE:-${REF_FASTA:-}}"
+      if [[ -z "$EULERIAN_REF_CANDIDATE" && -n "${WORK_ROOT:-}" && -s "${WORK_ROOT}/data/ref/${DB:-custom}.fa" ]]; then
+        EULERIAN_REF_CANDIDATE="${WORK_ROOT}/data/ref/${DB:-custom}.fa"
+      elif [[ -z "$EULERIAN_REF_CANDIDATE" && -s "${REPO_ROOT}/data/ref/${DB:-custom}.fa" ]]; then
+        EULERIAN_REF_CANDIDATE="${REPO_ROOT}/data/ref/${DB:-custom}.fa"
+      fi
+      [[ -z "$EULERIAN_REF_CANDIDATE" ]] || EVIDENCE_ARGS+=(--eulerian-reference "$EULERIAN_REF_CANDIDATE")
+    fi
     EVIDENCE_ARGS+=(--search-profile-manifest "$SEARCH_PROFILE_MANIFEST")
     if [[ "$INPUT_MODE" == "READS" ]]; then
       if [[ -n "${SAMPLE_SINGLE:-}" ]]; then

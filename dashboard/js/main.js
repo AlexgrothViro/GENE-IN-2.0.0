@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { createStore, loadActiveJob, OPTIONAL_EVIDENCE_DEFAULTS } from "./state.js";
+import { createStore, loadActiveJob, OPTIONAL_EVIDENCE_DEFAULTS, EULERIAN_DEFAULTS } from "./state.js";
 import { startRouter } from "./router.js";
 import { normalizeStatus } from "./adapters.js";
 import { getJSON } from "./api.js";
@@ -7,6 +7,7 @@ import { loading, statusPanel } from "./components.js";
 import { renderHome, renderHistory, renderNewAnalysis, renderResults, renderTrack } from "./operational.js";
 import { renderAdvanced, renderContigs, renderResearch, renderSettings } from "./advanced.js";
 import { renderAnalytics, renderComparison } from "./analytics.js";
+import { renderEulerianTool } from "./eulerian.js";
 
 export const appStore = createStore({
   route: "home",
@@ -14,6 +15,7 @@ export const appStore = createStore({
   activeJob: loadActiveJob(),
   wizard: {
     ...OPTIONAL_EVIDENCE_DEFAULTS,
+    ...EULERIAN_DEFAULTS,
     step: 0, loaded: false, environment: null, databases: [], samples: [],
     database: "", dbQuery: "", sample: "", assembler: "consensus", kmer: "31", hostMode: "none",
     qcAdapterR1: "", qcAdapterR2: "",
@@ -47,7 +49,7 @@ function updateContext(state) {
 }
 
 function updateNavigation(route) {
-  const tools = new Set(["advanced", "analytics", "compare", "research", "contigs", "settings"]);
+  const tools = new Set(["advanced", "analytics", "compare", "research", "contigs", "eulerian", "settings"]);
   const activeRoute = tools.has(route) ? "advanced" : route;
   document.querySelectorAll("[data-route]").forEach((link) => {
     if (link.dataset.route === activeRoute) link.setAttribute("aria-current", "page");
@@ -70,6 +72,7 @@ async function viewFor(route, params, readOptions) {
   if (route === "compare") return renderComparison(params.getAll("run"), readOptions);
   if (route === "research") return renderResearch();
   if (route === "contigs") return renderContigs(appStore);
+  if (route === "eulerian") return renderEulerianTool(appStore);
   if (route === "settings") return renderSettings(appStore);
   return statusPanel("unavailable", "Página não encontrada", "Use a navegação principal.");
 }

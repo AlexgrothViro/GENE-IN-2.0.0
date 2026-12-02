@@ -2,7 +2,8 @@
 import { getJSON, postForm, postJSON } from "./api.js";
 import { jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./adapters.js";
 import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
-import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence } from "./state.js";
+import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence, EULERIAN_DEFAULTS } from "./state.js";
+import { eulerianTriggerForm, renderEulerianReportSection } from "./eulerian.js";
 
 const WIZARD_STEPS = ["Ambiente", "Banco", "Amostra", "Configuração", "Revisão", "Execução"];
 const CUSTOM_DATABASE = "custom";
@@ -406,6 +407,19 @@ export async function renderNewAnalysis(store, rerender) {
     details.append(field("Adaptador R1 (opcional)", adapterR1, "Cole Adapter do SampleSheet: adaptador 3′ que pode aparecer quando o fragmento é menor que a leitura (read-through). Use A/C/G/T/N. Vazio usa a configuração salva ou busca automática de adaptadores."), field("Adaptador R2 (opcional)", adapterR2, "Cole AdapterRead2 do SampleSheet; confirme a sequência da biblioteca. Vazio usa a configuração salva ou busca automática de adaptadores."));
     card.append(details);
     card.append(optionalEvidenceControls(store));
+    const eulerianCheckbox = h("input", { id: "wizard-eulerian-decoy", type: "checkbox" });
+    eulerianCheckbox.checked = Boolean(wizard.eulerianDecoy);
+    const eulerianRepInput = h("input", { id: "wizard-eulerian-replicates", type: "number", min: "1", max: "20", value: String(wizard.eulerianReplicates ?? EULERIAN_DEFAULTS.eulerianReplicates) });
+    const eulerianSeedInput = h("input", { id: "wizard-eulerian-seed", type: "number", min: "0", value: String(wizard.eulerianSeed ?? EULERIAN_DEFAULTS.eulerianSeed) });
+    eulerianCheckbox.addEventListener("change", () => store.set({ wizard: { eulerianDecoy: Boolean(eulerianCheckbox.checked) } }));
+    eulerianRepInput.addEventListener("change", () => store.set({ wizard: { eulerianReplicates: Number(eulerianRepInput.value || 1) } }));
+    eulerianSeedInput.addEventListener("change", () => store.set({ wizard: { eulerianSeed: Number(eulerianSeedInput.value || EULERIAN_DEFAULTS.eulerianSeed) } }));
+    card.append(panel("Controle nulo local — Decoy euleriano (opcional)", [
+      h("p", { text: "Embaralha o FASTA do banco preservando dinucleotídeos (Altschul–Erickson) e compara os escores em paralelo ao veredito principal." }),
+      h("div", { class: "gi-field" }, [h("label", {}, [eulerianCheckbox, " Avaliar com decoy euleriano (controle nulo local)"])]),
+      field("Réplicas de embaralhamento (1–20)", eulerianRepInput),
+      field("Semente base determinística", eulerianSeedInput),
+    ]));
   }
   if (wizard.step === 4) {
     card.append(panelHead("5. Revisão"));
@@ -424,6 +438,7 @@ export async function renderNewAnalysis(store, rerender) {
       ["Referência do remapeamento", optional.remappingEnabled ? optional.remappingReference || "Não informada" : "Não utilizada"],
       ["Índice do remapeamento", optional.remappingEnabled ? optional.remappingIndex || "Não informado" : "Não utilizado"],
       ["Biblioteca do remapeamento", optional.remappingEnabled ? optional.libraryMode : "Não utilizada"],
+      ["Decoy euleriano (controle nulo local)", wizard.eulerianDecoy ? `Ligado (${wizard.eulerianReplicates || 1} réplica(s), semente ${wizard.eulerianSeed ?? EULERIAN_DEFAULTS.eulerianSeed})` : "Desligado"],
     ];
     card.append(dataTable([{ key: "label", label: "Item" }, { key: "value", label: "Seleção" }], rows.map(([label, value]) => ({ label, value })), "Revisão da análise"));
     if (wizard.hostMode === "none") card.append(statusPanel("warning", "Filtro de hospedeiro desligado", "Leituras e contigs do hospedeiro ou de outros organismos podem permanecer. Um contig longo não estabelece origem viral. Compare os comprimentos com as referências e revise os alinhamentos; use um índice apropriado se desejar filtrar o hospedeiro."));
@@ -465,6 +480,11 @@ export async function renderNewAnalysis(store, rerender) {
         if (wizard.database === CUSTOM_DATABASE && wizard.dbQuery) params.db_query = wizard.dbQuery.trim();
         if (wizard.qcAdapterR1) params.qc_adapter_r1 = wizard.qcAdapterR1;
         if (wizard.qcAdapterR2) params.qc_adapter_r2 = wizard.qcAdapterR2;
+        if (wizard.eulerianDecoy) {
+          params.eulerian_decoy = true;
+          params.eulerian_replicates = Number(wizard.eulerianReplicates || 1);
+          params.eulerian_seed = Number(wizard.eulerianSeed ?? EULERIAN_DEFAULTS.eulerianSeed);
+        }
         const response = await postJSON("/api/run", { action: "evidence_pipeline", params });
         activateJob(store, response.job_id, "Iniciando");
       } catch (error) { execute.disabled = false; toast(error.payload?.error || error.payload || error.message, "error"); }
@@ -644,6 +664,28 @@ export async function renderResults(store, selectedRunId = "") {
             reported_conclusion: summary.metadata.reported_conclusion,
           }),
         ]));
+        const eulerianHost = h("div");
+        const loadEulerianIntoHost = async () => {
+          try {
+            const payload = await getJSON(`/api/eulerian-decoy/result?run=${encodeURIComponent(run.id)}`);
+            if (payload?.found && payload.report) {
+              const downloadLinks = payload.source === "run"
+                ? [
+                    ["Baixar decoy (JSON)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_report`],
+                    ["Baixar decoy (Markdown)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_markdown`],
+                    ["Baixar decoy (TSV)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_queries`],
+                  ]
+                : [
+                    ["Baixar decoy (JSON)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=json`],
+                    ["Baixar decoy (Markdown)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=md`],
+                    ["Baixar decoy (TSV)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=tsv`],
+                  ];
+              eulerianHost.replaceChildren(renderEulerianReportSection(payload.report, { downloadLinks }));
+            }
+          } catch (_) {}
+        };
+        await loadEulerianIntoHost();
+        root.append(eulerianHost, eulerianTriggerForm({ sourceRunId: run.id, onCompleted: loadEulerianIntoHost }));
       }
     } catch (error) {
       root.append(statusPanel("not_evaluable", "Resultados indisponíveis para interpretação", error.payload?.error || error.message));

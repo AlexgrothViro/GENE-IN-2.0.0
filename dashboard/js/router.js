@@ -2,7 +2,7 @@
 const DEFAULT_ROUTE = "home";
 const KNOWN_ROUTES = new Set([
   "home", "new", "track", "results", "history", "advanced",
-  "analytics", "compare", "research", "contigs", "settings",
+  "analytics", "compare", "research", "contigs", "eulerian", "settings",
 ]);
 
 export function parseRoute(hash = "") {

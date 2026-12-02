@@ -40,7 +40,14 @@ from run_state import (
 from analysis_profiles import load_profiles, resolve_profile
 from common import fsync_directory, sha256_file
 from .custom_database import custom_blast_prefix, custom_database_env
-from .evidence_options import optional_evidence_inputs
+from .evidence_options import local_path as _local_option_path, optional_evidence_inputs
+from .eulerian import (
+    get_eulerian_root,
+    resolve_eulerian_inputs,
+    validate_replicates as validate_eulerian_replicates,
+    validate_seed as validate_eulerian_seed,
+    write_eulerian_metadata,
+)
 from contig_comparison import (
     finalize_contig_comparison_cancellation, list_comparisons, resolve_source,
     safe_id, safe_name,
@@ -859,6 +866,13 @@ def build_command(action, params, *, custom_database_prefix=None):
             cmd.extend(["--kmer", str(params["kmer"])])
         if token:
             env["EVIDENCE_RESERVATION_TOKEN"] = token
+        if _truthy_flag(params.get("eulerian_decoy")):
+            env["EVIDENCE_EULERIAN_DECOY"] = "true"
+            env["EVIDENCE_EULERIAN_REPLICATES"] = str(validate_eulerian_replicates(params.get("eulerian_replicates")))
+            env["EVIDENCE_EULERIAN_SEED"] = str(validate_eulerian_seed(params.get("eulerian_seed")))
+            raw_ref = str(params.get("eulerian_reference") or "").strip()
+            if raw_ref:
+                env["EVIDENCE_EULERIAN_REFERENCE"] = str(_local_option_path(raw_ref, get_repo_root(), "a referência euleriana"))
 
     elif action == "evidence_batch":
         manifest_id = validate_sample_id(params["manifest_id"])
@@ -983,6 +997,24 @@ def build_command(action, params, *, custom_database_prefix=None):
         if params.get("ncbi_db"):
             cmd.extend(["--ncbi-db", str(params["ncbi_db"]).strip()])
 
+    elif action == "eulerian_decoy":
+        resolved = resolve_eulerian_inputs(params, get_repo_root())
+        eval_id = validate_run_id(params.get("eval_id") or "eulerian-preview")
+        out_dir = get_eulerian_root(repo_root=get_repo_root()) / eval_id
+        threads = int(params.get("threads") or 2)
+        if threads < 1:
+            raise ValueError("Número de threads inválido.")
+        cmd = [
+            sys.executable,
+            "scripts/evidence/eulerian_decoy.py",
+            "--queries", str(resolved["queries_fasta"]),
+            "--reference", str(resolved["reference_fasta"]),
+            "--out-dir", str(out_dir),
+            "--replicates", str(resolved["replicates"]),
+            "--seed", str(resolved["seed"]),
+            "--threads", str(threads),
+        ]
+
     else:
         raise ValueError(f"Acao desconhecida: {action}")
 
@@ -1029,6 +1061,23 @@ def _run_job(job_id, action, params, leases):
         p_details = parse_pipeline_details(params)
         for k, v in p_details.items():
             env[k] = str(v)
+
+    if action == "eulerian_decoy":
+        resolved_eulerian = resolve_eulerian_inputs(params, get_repo_root())
+        eval_id = validate_run_id(params["eval_id"])
+        write_eulerian_metadata(
+            get_eulerian_root(repo_root=get_repo_root()) / eval_id,
+            {
+                "eval_id": eval_id,
+                "source_run_id": resolved_eulerian["source_run_id"],
+                "db": resolved_eulerian["db"],
+                "queries_fasta": str(resolved_eulerian["queries_fasta"]),
+                "reference_fasta": str(resolved_eulerian["reference_fasta"]),
+                "replicates": resolved_eulerian["replicates"],
+                "seed": resolved_eulerian["seed"],
+                "created_at": iso_now(),
+            },
+        )
 
     try:
         custom_prefix = None
@@ -1211,6 +1260,12 @@ def _run_job(job_id, action, params, leases):
                     if comparison is None:
                         raise RuntimeError("comparacao concluiu sem artefato promovido valido")
                     jobs[job_id]["run"] = comparison
+                elif action == "eulerian_decoy":
+                    jobs[job_id]["run"] = {
+                        "eval_id": params["eval_id"],
+                        "source_run_id": str(params.get("source_run_id") or ""),
+                        "action": "eulerian_decoy",
+                    }
             else:
                 failure_type = classify_evidence_failure(output_buf, rc)
                 failure_message = {

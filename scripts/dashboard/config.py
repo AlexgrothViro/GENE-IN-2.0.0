@@ -51,8 +51,8 @@ BUNDLE_ENV_BIN = Path(
 
 JAVASCRIPT_MODULES = frozenset({
     "adapters.js", "advanced.js", "analytics.js", "api.js", "charts.js",
-    "components.js", "dom.js", "main.js", "operational.js", "router.js",
-    "state.js",
+    "components.js", "dom.js", "eulerian.js", "main.js", "operational.js",
+    "router.js", "state.js",
 })
 
 PREFLIGHT_TOOLS = (

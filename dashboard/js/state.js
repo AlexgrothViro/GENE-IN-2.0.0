@@ -11,6 +11,12 @@ export const OPTIONAL_EVIDENCE_DEFAULTS = {
   optionalDefaults: {},
 };
 
+export const EULERIAN_DEFAULTS = {
+  eulerianDecoy: false,
+  eulerianReplicates: 1,
+  eulerianSeed: 20261202,
+};
+
 export function effectiveOptionalEvidence(wizard) {
   const saved = wizard.optionalDefaults || {};
   const value = (key, field, option) => (wizard[option] == null ? saved[field] : wizard[key] ?? saved[field]) ?? "";

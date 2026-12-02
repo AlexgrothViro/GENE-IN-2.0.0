@@ -8,12 +8,22 @@ biológicos nem uma validação dos resultados produzidos por esses métodos.
 
 ## Para que serve cada opção
 
-| Opção | Informação que acrescenta |
-|---|---|
-| Comparação competitiva (decoy) | Permite examinar correspondências com referências que representam explicações alternativas para o resultado |
-| Remapeamento de reads | Acrescenta informações sobre o suporte das leituras originais à referência selecionada |
+| Opção | Pergunta científica | Dependência | Informação que acrescenta |
+|---|---|---|---|
+| **Decoy euleriano (controle nulo local)** | Quanto alinhamento ainda aparece ao embaralhar as referências preservando dinucleotídeos? | Nenhuma (100% local direto do FASTA) | Compara buscas pareadas separadas (original vs. réplicas embaralhadas) com os mesmos parâmetros de BLAST e cobertura |
+| Comparação competitiva (decoy biológico) | O candidato alinha igual ou melhor em vírus próximos, hospedeiro ou contaminantes? | Painel competitivo com rótulos | Permite examinar correspondências com referências que representam explicações alternativas para o resultado |
+| Remapeamento de reads | Há suporte de leituras pareadas sobre a referência selecionada? | Referência + índice Bowtie2 + FASTQ | Acrescenta informações sobre o suporte das leituras originais à referência selecionada |
 
-As opções são independentes e começam em **Usar configuração**. Cada escolha
+## Decoy euleriano (controle nulo local)
+
+O módulo `scripts/evidence/eulerian_decoy.py` implementa o embaralhamento euleriano preservando dinucleotídeos (**Altschul–Erickson, 1985**). Bases fora de `ACGT` (como blocos `N` e ambiguidades IUPAC) permanecem em suas posições originais enquanto cada segmento `ACGT` contíguo é embaralhado com semente determinística.
+
+- **Buscas pareadas separadas:** o mesmo conjunto de consultas roda contra a referência original e contra cada réplica embaralhada separada (padrão: `1` réplica; configurável até `20` réplicas), mantendo `e-value` e espaço de busca idênticos.
+- **Controle analítico paralelo:** o decoy euleriano **não altera** o veredito principal da amostra (`DETECTED`, `REVIEW` ou `NO_SIGNAL`).
+- **Interpretação e alertas:** para cada consulta e faixa de comprimento, o relatório compara o bitscore original contra o **maior escore observado no decoy** e registra quantas réplicas atingiram ou superaram o escore original (*"Em X de N réplicas, o decoy igualou ou superou o escore original."*), além do filtro visual **"Mostrar apenas candidatos com alerta"** na interface.
+- **Onde acionar no painel:** em **Nova análise → Configuração** (checkbox opcional), diretamente na tela de **Resultados** de uma execução concluída (botão **Gerar controle e comparar**), ou de forma avulsa em **Ferramentas → Decoy euleriano** (`#/eulerian`).
+
+Na comparação competitiva e no remapeamento abaixo, as opções são independentes e começam em **Usar configuração**. Cada escolha
 explícita vale para a execução atual. O programa não seleciona automaticamente referências,
 contaminantes, tipo de biblioteca ou identificadores moleculares.
 

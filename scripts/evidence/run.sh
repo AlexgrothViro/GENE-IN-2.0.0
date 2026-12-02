@@ -28,6 +28,10 @@ QUERY_MANIFEST=""
 SUPPLEMENT_ROUTING=""
 ASSEMBLER_USED="${ASSEMBLER_USED:-}"
 EVIDENCE_RESERVATION_TOKEN="${EVIDENCE_RESERVATION_TOKEN:-}"
+EULERIAN_DECOY=false
+EULERIAN_REPLICATES=1
+EULERIAN_SEED=20261202
+EULERIAN_REFERENCE=""
 BLAST_SPECS=()
 BLAST_PARAM_SOURCE="external_input_unverified"
 BLAST_SEARCH_COMPLETE=false
@@ -75,6 +79,10 @@ while [[ $# -gt 0 ]]; do
     --query-manifest) QUERY_MANIFEST="$2"; shift 2 ;;
     --supplement-routing) SUPPLEMENT_ROUTING="$2"; shift 2 ;;
     --assembly-method) ASSEMBLER_USED="$2"; shift 2 ;;
+    --eulerian-decoy) EULERIAN_DECOY=true; shift 1 ;;
+    --eulerian-replicates) EULERIAN_REPLICATES="$2"; shift 2 ;;
+    --eulerian-seed) EULERIAN_SEED="$2"; shift 2 ;;
+    --eulerian-reference) EULERIAN_REFERENCE="$2"; shift 2 ;;
     *) echo "[FATAL] invalid evidence-v2 option: $1" >&2; exit 2 ;;
   esac
 done
@@ -615,6 +623,22 @@ if [[ -n "$QUERY_MANIFEST" ]]; then
     --manifest "$QUERY_MANIFEST" --fragments "$OUTDIR/fragment_evidence.tsv" --out-dir "$OUTDIR" \
     "${EXPORT_REFERENCE[@]}"
 fi
+if [[ "$EULERIAN_DECOY" == "true" && "$QUERIES_HAS_SEQUENCES" == "true" ]]; then
+  EFFECTIVE_EULERIAN_REF="${EULERIAN_REFERENCE:-${REF_FASTA:-${PANEL_FASTA:-}}}"
+  if [[ -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ]]; then
+    EULERIAN_DB_SOURCE="${COMPOSITE_DB:-${BLAST_DB:-}}"
+    if [[ -n "$EULERIAN_DB_SOURCE" ]] && command -v blastdbcmd >/dev/null 2>&1; then
+      EFFECTIVE_EULERIAN_REF="$TMPDIR_RUN/eulerian_reference.fa"
+      blastdbcmd -db "$EULERIAN_DB_SOURCE" -entry all -outfmt "%f" -out "$EFFECTIVE_EULERIAN_REF" || EFFECTIVE_EULERIAN_REF=""
+    fi
+  fi
+  if [[ -n "$EFFECTIVE_EULERIAN_REF" && -s "$EFFECTIVE_EULERIAN_REF" ]]; then
+    run_recording_stderr python3 "$EVIDENCE_DIR/eulerian_decoy.py" \
+      --queries "$QUERIES" --reference "$EFFECTIVE_EULERIAN_REF" --out-dir "$OUTDIR" \
+      --replicates "$EULERIAN_REPLICATES" --seed "$EULERIAN_SEED" --threads "$THREADS" \
+      "${EVIDENCE_POLICY_ARGS[@]}"
+  fi
+fi
 # Astra: um único caminho técnico de conclusão para experimentos e para o
 # público — export/validate/finalize sempre executam; a identidade
 # experimental (ACTIVATION_POLICY/PROFILES corretos) já está em
@@ -635,6 +659,15 @@ for artifact in fragment_evidence locus_evidence hsp_evidence competitive_hits r
 done
 if [[ -f "$OUTDIR/candidate_sequences.fa" ]]; then
   python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name candidate_fasta --path "runs/${RUN_ID}/candidate_sequences.fa"
+fi
+if [[ -f "$OUTDIR/eulerian_decoy_report.json" ]]; then
+  python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name eulerian_decoy_report --path "runs/${RUN_ID}/eulerian_decoy_report.json"
+fi
+if [[ -f "$OUTDIR/eulerian_decoy_report.md" ]]; then
+  python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name eulerian_decoy_markdown --path "runs/${RUN_ID}/eulerian_decoy_report.md"
+fi
+if [[ -f "$OUTDIR/eulerian_decoy_queries.tsv" ]]; then
+  python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name eulerian_decoy_queries --path "runs/${RUN_ID}/eulerian_decoy_queries.tsv"
 fi
 python3 "$EVIDENCE_DIR/validate_run_artifacts.py" --dir "$OUTDIR" "${EVIDENCE_POLICY_ARGS[@]}"
 state_stage report_export "done" "Artefatos validados antes da promocao transacional."

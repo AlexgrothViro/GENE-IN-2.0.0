@@ -85,6 +85,7 @@ def render(
     )
     details = ""
     detailed_artifacts = False
+    eulerian_section = ""
     if run_dir is not None:
         run_path = Path(run_dir)
         detailed_artifacts = any(
@@ -97,6 +98,29 @@ def render(
             from report_details import render_details
         if detailed_artifacts:
             details = render_details(run_path, data)
+        eulerian_path = run_path / "eulerian_decoy_report.json"
+        if eulerian_path.is_file():
+            eulerian = json.loads(eulerian_path.read_text(encoding="utf-8", errors="strict"))
+            prov = eulerian.get("provenance") or {}
+            summ = eulerian.get("summary") or {}
+            reps = int(prov.get("replicates") or 1)
+            rep_word = "réplica" if reps == 1 else "réplicas"
+            bin_rows = "\n".join(
+                f"| {row.get('label', '')} | {row.get('summary_text', '')} | "
+                f"{row.get('original_covered_ref_bp', 0)} | {row.get('decoy_max_observed_covered_ref_bp', 0)} |"
+                for row in (eulerian.get("by_length_bin") or [])
+            )
+            eulerian_section = f"""## Controle analítico — Decoy euleriano
+
+- Controle paralelo ao veredito principal (`DETECTED` / `REVIEW` / `NO_SIGNAL` inalterado).
+- Método: `{prov.get('method', '')}` | Semente: `{prov.get('base_seed', '')}` | Réplicas: `{reps}` | SHA-256 da referência: `{prov.get('input_reference_sha256', '')}`
+- Alertas contra o maior escore observado no decoy: {summ.get('alert_candidates', 0)} de {summ.get('original_hit_candidates', 0)} candidato(s) com hit original.
+
+| Faixa | Candidatos com alerta / total (em {reps} {rep_word}) | Cobertura original (pb) | Maior cobertura observada no decoy (pb) |
+|---|---|---|---|
+{bin_rows}
+
+"""
     candidate_section = (
         f"## Candidatos medidos\n\n{candidate_lines}"
         if not detailed_artifacts
@@ -128,7 +152,7 @@ def render(
 
 {caveat_lines}
 
-{details}
+{eulerian_section}{details}
 
 """
 

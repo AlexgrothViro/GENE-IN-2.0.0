@@ -1,5 +1,12 @@
 # Histórico de entregas
 
+## Em desenvolvimento (2.2.0 — Marco 2: Decoy Euleriano)
+
+- Novo módulo `scripts/evidence/eulerian_decoy.py`: gera controle nulo local a partir de qualquer FASTA de referência por embaralhamento euleriano preservando dinucleotídeos (**Altschul–Erickson, 1985**), mantendo blocos `N`/IUPAC em suas posições originais, com padrão de `1` réplica (configurável até `20`) e semente determinística.
+- Buscas pareadas separadas usando exatamente o mesmo roteamento e parâmetros de `scripts/evidence/blast_router.py` e critério idêntico de cobertura nos dois lados, registrando hashes `SHA-256`, método, semente base e sementes de réplicas.
+- Controle analítico paralelo (veredito principal da amostra `DETECTED` / `REVIEW` / `NO_SIGNAL` e contrato científico da `2.1.0` permanecem inalterados): compara contra o **maior escore observado no decoy**, emite alerta por fragmento (*"Em X de N réplicas, o decoy igualou ou superou o escore original."*), tabela estratificada por faixa de comprimento com denominador visível e filtro **"Mostrar apenas candidatos com alerta"**.
+- Integração no pipeline (`--eulerian-decoy`, `--eulerian-replicates`, `--eulerian-seed`, `--eulerian-reference` em `scripts/evidence/run.sh`, `sample_steps.sh`, `export_evidence.py`, `validate_run_artifacts.py`) e nos três pontos do painel (`Nova análise`, `Resultados` pós-execução sem mutar execuções seladas, e `Ferramentas → Decoy euleriano` em `#/eulerian`).
+
 ## 2026-12-02 — 2.1.0: regras de decisão corrigidas depois da revisão pré-lançamento
 
 Motivo: a revisão pré-lançamento de 02/12/2026 (amostra sintética suja com hospedeiro, bactéria e vírus divergente em 5%, e controle negativo sujo) mostrou o controle negativo como `DETECTED`, com bases "cobertas" por hits acidentais de 12–20 pb, e contigs virais limpos como `NON_TARGET_BEST`/`AMBIGUOUS`. Revisão científica `scientific_review_20261202_v1`; perfil `open-analysis` 3.0 → 3.1. Execuções anteriores mantêm a revisão e o perfil com que foram feitas.

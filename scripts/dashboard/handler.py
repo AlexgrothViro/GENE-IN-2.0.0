@@ -52,6 +52,9 @@ from dashboard.config import (
 from dashboard.experimental import (
     direct_map_artifact, direct_map_run, list_direct_map_runs,
 )
+from dashboard.eulerian import (
+    list_eulerian_evaluations, load_eulerian_result, resolve_eulerian_artifact,
+)
 from dashboard.evidence_options import optional_evidence_inputs, optional_evidence_defaults
 from dashboard import session
 from contig_comparison import (
@@ -526,6 +529,40 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 else "text/plain; charset=utf-8"
             )
             return serve_file(self, target, ctype)
+        if parsed.path == "/api/eulerian-decoy/runs":
+            try:
+                source_run = query_one(query, "source_run")
+                return json_response(self, HTTPStatus.OK, {
+                    "evaluations": list_eulerian_evaluations(source_run or None, repo_root=REPO_ROOT),
+                })
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        if parsed.path == "/api/eulerian-decoy/result":
+            try:
+                return json_response(self, HTTPStatus.OK, load_eulerian_result(
+                    eval_id=query_one(query, "id"),
+                    run_id=query_one(query, "run"),
+                    repo_root=REPO_ROOT,
+                ))
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        if parsed.path == "/api/eulerian-decoy/artifact":
+            try:
+                target = resolve_eulerian_artifact(
+                    query_one(query, "id"),
+                    query_one(query, "type"),
+                    repo_root=REPO_ROOT,
+                )
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            except FileNotFoundError:
+                return self.send_error(HTTPStatus.NOT_FOUND, "Artefato euleriano não encontrado")
+            ctype = (
+                "application/json; charset=utf-8" if target.suffix == ".json"
+                else "text/tab-separated-values; charset=utf-8" if target.suffix == ".tsv"
+                else "text/markdown; charset=utf-8"
+            )
+            return serve_file(self, target, ctype, download=True)
         if parsed.path == "/api/evidence/options":
             try:
                 return json_response(self, HTTPStatus.OK, optional_evidence_defaults(root=REPO_ROOT))
@@ -911,7 +948,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def start_job(self, action, params):
         cleanup_old_jobs()
-        if action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch"}:
+        if action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch", "eulerian_decoy"}:
             logger.warning("Tentativa de ação inválida: '%s'", action)
             return text_response(self, HTTPStatus.BAD_REQUEST, "Ação inválida")
         params = params or {}
@@ -941,6 +978,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if action == "compare_contigs":
             params["comparison_id"] = job_id
             build_command(action, params)
+        if action == "eulerian_decoy":
+            params["eval_id"] = job_id
+            try:
+                build_command(action, params)
+            except ValueError as exc:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(exc)})
         if action in {"evidence_pipeline", "evidence_batch"}:
             params["run_id"] = job_id
             build_command(action, params)
