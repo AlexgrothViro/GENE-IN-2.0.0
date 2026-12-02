@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 import os
-import sys
 import csv
 import argparse
-from pathlib import Path
-from common import REPO_ROOT, WORK_DIR, repo_path
+from common import WORK_DIR, repo_path
 
 REPORT_DEFAULT = "run_T1/work/ptv_report.tsv"
 OUT_TSV_DEFAULT = "run_T1/work/extend_plan.tsv"

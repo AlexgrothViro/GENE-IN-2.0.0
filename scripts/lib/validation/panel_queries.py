@@ -7,7 +7,6 @@ TARGET_SPECIFIC, a numeric delta, recovery, or false-positive outcome.
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -225,24 +224,6 @@ def write_query_fasta(
     return seq
 
 
-def write_competition_panel(path: Path, target_seq: str, host_seq: str, neighbor_seq: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        "\n".join(
-            [
-                ">target_ref",
-                target_seq,
-                ">host_ref",
-                host_seq,
-                ">neighbor_ref",
-                neighbor_seq,
-            ]
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-
 def write_pipeline_panel_fasta(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines: list[str] = []
@@ -256,11 +237,6 @@ def write_labels(path: Path) -> None:
     for seqid, _seq, category, taxon in PANEL_REFERENCES:
         rows.append(f"{seqid}\t{category}\t{taxon}\tunsegmented")
     path.write_text("\n".join(rows) + "\n", encoding="utf-8")
-
-
-def panel_fingerprint(category: str, length: int) -> str:
-    payload = f"{category}:{length}"
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
 def construction_catalog() -> dict[str, Any]:

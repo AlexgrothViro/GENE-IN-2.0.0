@@ -151,13 +151,13 @@ Details: [docs/validacao.md](docs/validacao.md) (PT).
 ## Related software
 
 - **Gene-In Desktop** (Windows installer, in preparation): runs this pipeline in a WSL2 distribution that the app manages. Its engine is a separate build (`2.0.2+desktop`) with extra features (graded evidence, the Builder assembler); cite the Desktop version and commit when you use it.
-- **Gene-In Builder** (MIT): host and contaminant filtering plus MEGAHIT assembly, whose output can be passed to Gene-In. Integrated in the Desktop as an optional assembler; with this repository it is used by hand.
+- **Gene-In Builder** (MIT): host and contaminant filtering plus MEGAHIT assembly, whose output can be passed to Gene-In. Integrated in the Desktop as an optional assembler; with this repository, pass its output folder with `genein run --builder-dir`. Contigs, fragments and unassembled reads (whole, from 20 bp) are searched; the restricted fragments (< 50 bp) are only counted.
 
 ## Citation
 
 > Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.0.2, 2026. https://github.com/AlexgrothViro/Gene-In
 
-Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
+Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. In a ZIP without the `.git` folder, the commit is the first line of `SOURCE_COMMIT`, written by `scripts/ops/build_release.py`. The program version is 2.0.2 (`pyproject.toml`, `RELEASE.json`); the `VERSION` file (`2.0.0-alpha.2`) names the Evidence results contract, not the program. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
 
 ## Issues
 

@@ -27,7 +27,7 @@ from dashboard.config import (
     require_sample_id, iso_now, is_loopback_host, get_preflight_status,
     list_targets, list_db_profiles, get_config_env_path, parse_env_file,
     load_config_env, validate_config_updates,
-    validate_host_index, host_env_from_params, get_environment_status, tool_versions,
+    validate_host_index, host_env_from_params, get_environment_status,
     runtime_environment,
 )
 from dashboard.jobs import (
@@ -37,15 +37,15 @@ from dashboard.jobs import (
     force_evidence_state_terminal, terminate_process_group, mark_cancellation_failure,
     claim_job_for_execution, launch_claimed_job, request_job_cancellation,
     classify_evidence_failure, evidence_status_summary, cleanup_old_jobs,
-    read_tail, clamp_output, find_blast_path, find_hit_contigs_fasta_path,
+    clamp_output, find_blast_path, find_hit_contigs_fasta_path,
     find_report_path, find_advanced_report_path, find_assembly_summary_path,
     snapshot_run_artifacts, parse_pipeline_details, build_command, run_job,
     resolve_history_file, Popen,
 )
 from dashboard.handler import (
     logger, CACHE_BYPASS_CONTENT_TYPES, MAX_UPLOAD_BYTES,
-    MAX_ARCHIVE_UNCOMPRESSED_BYTES, sanitize_token, sanitize_for_log,
-    params_for_log, command_for_log, json_response, request_content_length,
+    MAX_ARCHIVE_UNCOMPRESSED_BYTES, sanitize_for_log,
+    params_for_log, json_response, request_content_length,
     text_response, serve_file, list_samples, cleanup_temp_files,
     import_zip_sample, DashboardHandler, query_one,
 )

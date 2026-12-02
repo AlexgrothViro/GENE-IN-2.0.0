@@ -21,7 +21,7 @@ try:
     from .build_hsp_evidence import FIELDS as HSP_FIELDS
     from .build_loci import FIELDS as LOCUS_FIELDS
     from .build_template_lineage import FIELDS as LINEAGE_FIELDS
-    from .common import configure_csv_field_limit, sha256_file, sha256_text, read_fasta, read_tsv, iter_tsv, validate_artifact_manifest
+    from .common import configure_csv_field_limit, sha256_file, sha256_text, read_fasta, iter_tsv, validate_artifact_manifest
     from .competitive_hits import FIELDS as COMPETITIVE_FIELDS
     from .evidence_contract import PIPELINE_VERSION, promote_for_public_output, validate_document
     from .evaluate_controls import FIELDS as CONTROL_FIELDS
@@ -39,7 +39,7 @@ except ImportError:
     from build_hsp_evidence import FIELDS as HSP_FIELDS
     from build_loci import FIELDS as LOCUS_FIELDS
     from build_template_lineage import FIELDS as LINEAGE_FIELDS
-    from common import configure_csv_field_limit, sha256_file, sha256_text, read_fasta, read_tsv, iter_tsv, validate_artifact_manifest
+    from common import configure_csv_field_limit, sha256_file, sha256_text, read_fasta, iter_tsv, validate_artifact_manifest
     from competitive_hits import FIELDS as COMPETITIVE_FIELDS
     from evidence_contract import PIPELINE_VERSION, promote_for_public_output, validate_document
     from evaluate_controls import FIELDS as CONTROL_FIELDS

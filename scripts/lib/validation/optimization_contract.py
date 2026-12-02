@@ -18,10 +18,9 @@ from blast_router import profiles_for_length  # noqa: E402
 from classify_sample import classify  # noqa: E402
 from competitive_hits import evaluate as evaluate_competitive  # noqa: E402
 
-from .experimental_policy import apply_parameters, baseline_thresholds, load_experimental_policy, materialize_experimental_policy
+from .experimental_policy import baseline_thresholds, load_experimental_policy, materialize_experimental_policy
 from .parameter_map import contract_active_parameters
 from .parameter_set import expand_grid, materialize_parameter_set, write_json_atomic
-from .panel_queries import sequence_for_category
 from .results import ExperimentResult, write_results_csv, write_results_json
 
 

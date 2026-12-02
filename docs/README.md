@@ -11,7 +11,7 @@
 | Preparar bancos, executar e interpretar arquivos | [Uso e bancos](uso-e-bancos.md) |
 | Selecionar decoy e remapeamento na análise individual | [Manual das opções](decoy-e-remapeamento.md) |
 | Conhecer as ferramentas reunidas no painel | [Painel e opções](painel-e-opcoes.md) |
-| Preparar e informar índice do hospedeiro | [Hospedeiro](HOSPEDEIRO_BETA.md) |
+| Preparar e informar índice do hospedeiro | [Hospedeiro](hospedeiro.md) |
 | Resolver erros | [Solução de problemas](solucao-de-problemas.md) |
 | Entender portas e servidor local | [Portas do painel](dashboard-portas.md) |
 | Citar software, bancos e execução | [Citação e atribuição](citacao.md) |
@@ -25,7 +25,7 @@
 | Entender o alcance científico demonstrado | [Estado da validação](validacao.md) |
 | Entender componentes e diretórios | [Arquitetura](arquitetura.md) |
 | Instalar a fonte editável e executar testes | [Desenvolvimento e testes](guia-de-desenvolvimento.md) |
-| Processamento em disco, resumo e limites da 2.0.2 | [Integração de memória](integracao-memoria-22out.md) |
+| Processamento em disco, resumo e limites da 2.0.2 | [Integração de memória](memoria-e-disco.md) |
 | Consultar mudanças | [CHANGELOG](../CHANGELOG.md) |
 | Localizar repositórios e contribuições anteriores | [Repositórios e histórico](repositorios-e-historico.md) |
 
@@ -33,7 +33,7 @@ O contrato Evidence continua `2.0.0-alpha.2`, a recuperação é `fragment_recov
 
 ## Registros de desenvolvimento
 
-Os registros de desenvolvimento e `PROBLEMAS_GENEIN.md` estão em `docs/desenvolvimento/` no repositório Git. Essa pasta não entra no pacote distribuído. Esses registros documentam suas próprias versões e ambientes. Não substituem a verificação identificada do pacote nem a referência oficial das análises mantida pelo autor.
+Os registros de desenvolvimento e `problemas.md` estão em `docs/desenvolvimento/` no repositório Git. Essa pasta não entra no pacote distribuído. Esses registros documentam suas próprias versões e ambientes. Não substituem a verificação identificada do pacote nem a referência oficial das análises mantida pelo autor.
 
 | Entrega ainda neste pacote | Registro |
 |---|---|

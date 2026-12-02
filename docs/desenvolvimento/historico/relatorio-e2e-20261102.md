@@ -91,4 +91,4 @@ Os testes e ensaios repetidos são grupos sobrepostos: não somar os contadores 
 
 ## OPINIÃO
 
-O percurso mecânico e a instalação no ambiente registrado estão sustentados por recibos, logs e hashes. A proposta de [validação científica](../validacao/PROJETO_VALIDACAO_DECOY_REMAP.md) ainda depende de decisões de Alexsander e Orientador, piloto, margem/N congelados e recursos reais do Argon. O artigo deve continuar descrevendo funcionalidades, sem alegação de desempenho até terminar o estudo.
+O percurso mecânico e a instalação no ambiente registrado estão sustentados por recibos, logs e hashes. A proposta de [validação científica](../projeto-validacao-decoy-remap.md) ainda depende de decisões de Alexsander e Orientador, piloto, margem/N congelados e recursos reais do Argon. O artigo deve continuar descrevendo funcionalidades, sem alegação de desempenho até terminar o estudo.

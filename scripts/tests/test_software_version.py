@@ -40,14 +40,15 @@ class SoftwareVersionTests(unittest.TestCase):
             "não representa merge na main",
             "não significa incorporá-la à main",
         )
-        for relative in ("README.md", "README.pt-BR.md", "LEIA_PRIMEIRO.md", "RELEASE.json"):
+        for relative in ("README.md", "README.pt-BR.md", "RELEASE.json"):
             text = (ROOT / relative).read_text(encoding="utf-8")
             for phrase in banned:
                 self.assertNotIn(phrase, text, relative)
-        leia = (ROOT / "LEIA_PRIMEIRO.md").read_text(encoding="utf-8")
-        self.assertIn("SOURCE_COMMIT", leia)
-        self.assertIn("não inclui banco BLAST", leia)
-        self.assertIn("build_release.py", leia)
+        for relative in ("README.md", "README.pt-BR.md"):
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertIn("SOURCE_COMMIT", text, relative)
+            self.assertIn("build_release.py", text, relative)
+            self.assertIn("2.0.0-alpha.2", text, relative)
 
 
 if __name__ == "__main__":

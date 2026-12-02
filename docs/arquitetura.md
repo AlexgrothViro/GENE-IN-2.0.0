@@ -26,7 +26,8 @@ flowchart LR
 | `bundle/` | Instalação do ambiente científico e lançadores |
 | `tests/`, `scripts/tests/` | Verificações de CLI, contratos e fluxo |
 | `scripts/legacy/`, `scripts/experimental/` | Caminhos históricos e estudos explicitamente selecionados |
-| `docs/` | Documentação da versão atual |
+| `docs/` | Documentação da versão atual; `docs/desenvolvimento/` guarda registros internos e fica fora do pacote |
+| Raiz | `INSTALAR_GENEIN.bat`, `ABRIR_GENEIN.bat`, `ATUALIZAR_GENEIN.bat` e `REMOVER_GENEIN.bat` (Windows/WSL, via `start_platform.bat` e `bundle/run.bat`); `install_linux.sh`, `run_linux.sh` e `uninstall_linux.sh` (Linux) |
 
 MULTI reúne sequências dos montadores e registra a origem de cada uma. Ele preserva contigs presentes em apenas um montador; não é consenso de bases. Reads curtos pós-QC/filtro podem ser consultados mesmo quando existem contigs longos. Comprimento de read, comprimento de sequência emitida e comprimento do HSP são unidades distintas.
 
@@ -36,6 +37,6 @@ O BLAST do resgate é deduplicado por SQLite, sem fallback que carregue todas as
 
 A exportação percorre os alinhamentos e grava o TSV completo em fluxo. Para o resumo, conserva um melhor hit e contadores por candidato, em vez de uma lista de todos os alinhamentos. A validação do resumo adota a mesma acumulação incremental. O catálogo de referências FASTA/BLAST, o desempate, a tabela completa e a identidade da execução permanecem disponíveis. Os quatro módulos de disco da b3 — `aggregate_hsps.py`, `build_loci.py`, `build_hsp_evidence.py` e `competitive_hits.py` — são preservados byte a byte em relação à base 2.0.1.
 
-As estruturas por candidato, as sequências e os catálogos ainda usam RAM; o banco temporário e o ledger usam disco. Isso reduz a retenção de linhas nas etapas alteradas, sem fixar um teto global de recursos. A [nota da integração](integracao-memoria-22out.md) identifica o alcance e os limites da atualização. O Builder continua um trabalho separado.
+As estruturas por candidato, as sequências e os catálogos ainda usam RAM; o banco temporário e o ledger usam disco. Isso reduz a retenção de linhas nas etapas alteradas, sem fixar um teto global de recursos. A [nota da integração](memoria-e-disco.md) identifica o alcance e os limites da atualização. O Gene-In Builder é um programa separado; uma pasta de saída dele entra pela CLI com `--builder-dir` (`scripts/pipeline/import_builder_output.py`).
 
 Dados, bancos, ambientes, resultados, caches e evidências de execução são produzidos localmente e não integram a fonte no GitHub. `genein run` exige uma árvore de fonte completa e instalação editável: os adaptadores shell não são incluídos como executáveis independentes em um wheel Python.

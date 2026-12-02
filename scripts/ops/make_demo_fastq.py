@@ -121,7 +121,7 @@ def main():
         random.seed(args.seed)
         seq = "".join(random.choices("ACGT", k=10000))
         header = "random_synthetic_nohits"
-        print(f"[INFO] Gerando sequência aleatória de 10kb para controle negativo", file=sys.stderr)
+        print("[INFO] Gerando sequência aleatória de 10kb para controle negativo", file=sys.stderr)
     else:
         ref = Path(args.ref)
         records = read_fasta_records(ref)

@@ -103,8 +103,8 @@ echo "=============================================="
 # Reject an unavailable host index before any FASTQ processing.
 if [[ "$HOST_FILTER_ENABLED" == "true" && $SKIP_HOST_FILTER -eq 0 && "$INPUT_MODE" == "READS" ]]; then
   export PIPELINE_ETAPA="HOST_PREFLIGHT"
-  [[ -n "$HOST_NAME" && -n "$HOST_INDEX_PREFIX" ]] || log_fatal "Informe nome e prefixo do índice do hospedeiro. Veja docs/HOSPEDEIRO_BETA.md."
-  validate_bt2_index "$HOST_INDEX_PREFIX" >/dev/null || log_fatal "Índice do hospedeiro inválido em ${HOST_INDEX_PREFIX}. Prepare com bowtie2-build e informe o prefixo sem .1.bt2; veja docs/HOSPEDEIRO_BETA.md."
+  [[ -n "$HOST_NAME" && -n "$HOST_INDEX_PREFIX" ]] || log_fatal "Informe nome e prefixo do índice do hospedeiro. Veja docs/hospedeiro.md."
+  validate_bt2_index "$HOST_INDEX_PREFIX" >/dev/null || log_fatal "Índice do hospedeiro inválido em ${HOST_INDEX_PREFIX}. Prepare com bowtie2-build e informe o prefixo sem .1.bt2; veja docs/hospedeiro.md."
   export PIPELINE_ETAPA="QC_PREFLIGHT"
 fi
 
@@ -494,7 +494,8 @@ elif [[ "$INPUT_MODE" == "BUILDER" ]]; then
   source "$METADATA_FILE"
   ASSEMBLER_LABEL="${ASSEMBLER_USED:-builder}"
   SF_COLLECT_FASTA="$BUILDER_SHORT_FASTA"
-  BUILDER_UNMAPPED_INPUTS=(--fastq "${BUILDER_DIR}/nao_montadas_R1.fq.gz" --fastq "${BUILDER_DIR}/nao_montadas_R2.fq.gz")
+  BUILDER_UNMAPPED_INPUTS=(--unassembled-fastq "${BUILDER_DIR}/nao_montadas_R1.fq.gz" --unassembled-fastq "${BUILDER_DIR}/nao_montadas_R2.fq.gz"
+    --unassembled-max-reads "${UNASSEMBLED_MAX_READS:-250000}")
   log_info "Saída do Builder validada e preparada: contigs=${ASSEMBLY_CONTIGS}, curtos_50_199=${BUILDER_SHORT_FASTA} (status=${BUILDER_STATUS:-})"
 elif [[ "$INPUT_MODE" == "READS" && $SHORT_READ_COUNT -gt 0 && $MAXIMUM_READ_LENGTH -le 20 && $VELVET_K -gt $MAXIMUM_READ_LENGTH && -z "$ADVANCED_KMERS" && -z "${SPADES_PARAMS:-}" ]]; then
   # The default SPAdes k-mer setup starts above this length; Velvet's

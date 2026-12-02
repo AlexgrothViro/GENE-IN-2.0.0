@@ -121,7 +121,7 @@ Sem essa variável, o painel grava em `~/.gene-in/config/picornavirus.env`. `GEN
 
 ## Filtro do hospedeiro
 
-O filtro é opcional. Prepare o índice separadamente com a referência correta e veja o [guia de hospedeiro](HOSPEDEIRO_BETA.md). Para habilitá-lo na CLI, acrescente ao comando:
+O filtro é opcional. Prepare o índice separadamente com a referência correta e veja o [guia de hospedeiro](hospedeiro.md). Para habilitá-lo na CLI, acrescente ao comando:
 
 ```text
 --host-index /bancos/hospedeiro_bt2 --host-name NOME_DO_HOSPEDEIRO
@@ -173,7 +173,7 @@ Na execução individual pela CLI, o recibo fica em `<output-root>/execution.jso
 | `run_state.json` / `artifact_manifest.json` | Estado final e integridade dos artefatos Evidence |
 | `execution.json` | Recibo do lançador da CLI; `completed` indica término técnico |
 
-Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o melhor hit e os contadores por candidato. A validação do resumo também percorre a tabela em fluxo. A ordenação dos candidatos e a ordem da tabela completa permanecem as anteriores; o desempate do resumo usa maior bitscore, menor e-value, maior identidade, identificador da referência e tarefa. Um empate completo conserva a primeira linha correspondente. O catálogo procura descrições no FASTA informado e no banco BLAST quando disponível. Cabeçalhos sem descrição ou organismo não permitem inventar esses metadados. Esses campos auxiliam a leitura, sem transformar o resumo em identificação taxonômica definitiva. Veja a [integração de memória](integracao-memoria-22out.md).
+Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o melhor hit e os contadores por candidato. A validação do resumo também percorre a tabela em fluxo. A ordenação dos candidatos e a ordem da tabela completa permanecem as anteriores; o desempate do resumo usa maior bitscore, menor e-value, maior identidade, identificador da referência e tarefa. Um empate completo conserva a primeira linha correspondente. O catálogo procura descrições no FASTA informado e no banco BLAST quando disponível. Cabeçalhos sem descrição ou organismo não permitem inventar esses metadados. Esses campos auxiliam a leitura, sem transformar o resumo em identificação taxonômica definitiva. Veja a [integração de memória](memoria-e-disco.md).
 
 `SUCCESS.json` é um marcador de finalização. No caminho legado `results/runs/<id>/SUCCESS.json`, o contrato histórico permite `status=failed`: leia os campos e os logs, não deduza sucesso pelo nome do arquivo. Resultado incompleto ou falha técnica não é ausência biológica.
 

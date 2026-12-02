@@ -58,7 +58,6 @@ rsync -a \
   --include '/Makefile' \
   --include '/README.md' \
   --include '/README.pt-BR.md' \
-  --include '/LEIA_PRIMEIRO.md' \
   --include '/THIRD_PARTY_NOTICES.md' \
   --include '/RELEASE.json' \
   --include '/CHANGELOG.md' \
@@ -75,16 +74,12 @@ rsync -a \
   --include '/install_linux.sh' \
   --include '/run_linux.sh' \
   --include '/uninstall_linux.sh' \
-  --include '/config.env.example' \
-  --include '/install.log' \
   --include '/bundle/***' \
   --include '/config/***' \
   --include '/dashboard/***' \
   --include '/docs/***' \
   --include '/scripts/***' \
   --include '/ref/***' \
-  --include '/genein.ico' \
-  --include '/genein_dark.ico' \
   --exclude '*' \
   "$ROOT/" "$INSTALL_DIR/"
 
