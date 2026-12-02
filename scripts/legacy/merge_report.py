@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-import sys, csv
+import csv
 from common import WORK_DIR
 
 CONF = "run_T1/work/ptv_hits.confirm.tsv"   # outfmt 6 com qseq/sseq nas duas últimas colunas

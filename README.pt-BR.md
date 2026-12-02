@@ -157,7 +157,7 @@ Detalhes em [docs/validacao.md](docs/validacao.md).
 
 > Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Versão 2.0.2, 2026. https://github.com/AlexgrothViro/Gene-In
 
-Registre o commit exato usado (`bash bundle/run.sh genein --version`), os bancos e os parâmetros. Os metadados estruturados estão em [CITATION.cff](CITATION.cff), e há um texto de métodos sugerido em [docs/citacao.md](docs/citacao.md). Cite também as ferramentas de terceiros (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools).
+Registre o commit exato usado (`bash bundle/run.sh genein --version`), os bancos e os parâmetros. No ZIP, sem a pasta `.git`, o commit fica na primeira linha de `SOURCE_COMMIT`, gravada por `scripts/ops/build_release.py`. A versão do programa é 2.0.2 (`pyproject.toml`, `RELEASE.json`); o arquivo `VERSION` (`2.0.0-alpha.2`) identifica o contrato de resultados Evidence, não o programa. Os metadados estruturados estão em [CITATION.cff](CITATION.cff), e há um texto de métodos sugerido em [docs/citacao.md](docs/citacao.md). Cite também as ferramentas de terceiros (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools).
 
 ## Problemas
 

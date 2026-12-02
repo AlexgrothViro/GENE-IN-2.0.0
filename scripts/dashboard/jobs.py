@@ -393,17 +393,6 @@ def cleanup_old_jobs():
                 del jobs[jid]
 
 
-def read_tail(path, lines=30):
-    if not path.is_file():
-        return []
-    try:
-        with open(path, "r", encoding="utf-8", errors="replace") as f:
-            all_lines = f.readlines()
-            return [line.rstrip("\r\n") for line in all_lines[-lines:]]
-    except Exception:
-        return []
-
-
 def clamp_output(lines):
     if len(lines) <= MAX_OUTPUT_LINES:
         return lines

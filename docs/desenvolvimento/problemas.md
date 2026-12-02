@@ -18,7 +18,7 @@ Esta tabela substitui os estados históricos abaixo para os 23 itens solicitados
 | U-46-b2 | corrigido | `aa526c17dcfa` | Falha de comando e SIGTERM liberam TemporaryDirectory; testes de processo verificam ausência de resíduos. SIGKILL e desligamento abrupto não permitem limpeza pelo próprio processo. |
 | U-33-b2 | documentado — escopo solicitado atendido | `3397dbdaba2e` | Variabilidade observada do Velvet documentada. Nenhum parâmetro, thread ou semente alterado; não se declara determinismo do montador. |
 | U-34-b2 | corrigido | `14f6db8bf112` | run_linux.sh e bundle/run.sh recusam ausência de make com orientação em português antes de chamar o ambiente. Testados os dois caminhos. |
-| U-36-b2 | PARCIAL | `b43ab0e45fe2` | Aviso quando -m excede MemAvailable. O valor -m 64 e o comportamento do montador foram preservados por instrução do autor. Ajuste automático do limite permanece não implementado; não marcar como corrigido. |
+| U-36-b2 | CORRIGIDO NA 2.0.2 | `b43ab0e45fe2` | Na b3, só o aviso quando -m excedia MemAvailable. Na 2.0.2 (revisão de QA de 01/12/2026), `scripts/lib/memory.sh` passa a ajustar -m do SPAdes e do metaSPAdes à memória utilizável e recusa abaixo de 2 GiB. |
 | U-38-b2 | corrigido | `97645123df02` | O comando do painel usa o par .fastq existente, mantendo preferência histórica pelo par .fastq.gz quando ambos existem. Seleção e integridade dos bytes testadas. |
 | U-40-b2 | corrigido | `606746e42d58` | Versão 2.0.0b3 em metadados e guias atuais; changelog inclui b2/b3. A verificação da b1 foi identificada como registro histórico, sem reatribuir seus resultados à b3. |
 | U-41-b2 | corrigido | `9bd505230e8f` | Descoberta de engenharia exclui o arquivo de testes das trilhas de otimização. Imports de optimization e contract_selftest são tardios, exclusivos das trilhas correspondentes. Teste bloqueia qualquer import de optimization ao carregar all-safe. |
@@ -1023,4 +1023,4 @@ Do teste externo (resumo): instalação pelo lock idêntica ao ambiente travado;
 ### U-47-b2 — Preset "Sus scrofa" sem índice (Baixa · corrigido — 2666dbc0acf3)
 
 **Reteste b3:** Rótulo Sus scrofa explicita que exige índice preparado separadamente; ausência continua recusada com segurança. Commit `2666dbc0acf3e1e7a5c5ff6f39368b74f7c3e703`.
-- `host_filter_mode: sus_scrofa` → HTTP 400 "Índice Bowtie2 incompleto em …/ref/host/sus_scrofa_bt2 … veja docs/HOSPEDEIRO_BETA.md" (`logs/api.log`). Comportamento seguro; o rótulo da lista sugere algo pronto.
+- `host_filter_mode: sus_scrofa` → HTTP 400 "Índice Bowtie2 incompleto em …/ref/host/sus_scrofa_bt2 … veja docs/hospedeiro.md" (`logs/api.log`). Comportamento seguro; o rótulo da lista sugere algo pronto.

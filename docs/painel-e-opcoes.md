@@ -27,4 +27,5 @@ não há um gerador integrado nesse formulário.
 Para análise individual completa, use **Nova análise**. O disparador complementar
 antigo exigia entradas que o formulário não fornecia e foi retirado dessa tela.
 Filogenia e interpretação científica continuam condicionadas aos insumos e à
-validação próprios. Não há integração do Builder nesta entrega.
+validação próprios. O painel não aciona o Gene-In Builder; a saída dele entra pela
+linha de comando (`genein run --builder-dir`).

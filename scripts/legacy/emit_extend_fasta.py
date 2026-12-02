@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 import os
-import sys, csv
+import csv
 from common import REPO_ROOT, WORK_DIR
 
 PLAN   = "run_T1/work/extend_plan.tsv"

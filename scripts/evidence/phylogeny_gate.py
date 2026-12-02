@@ -12,22 +12,6 @@ except ImportError:
     from common import read_fasta, read_tsv, sequence_metrics, write_json_atomic
 
 
-def informative_sites(sequences: list[str]) -> int:
-    if not sequences:
-        return 0
-    width = max(map(len, sequences))
-    result = 0
-    for index in range(width):
-        counts: dict[str, int] = {}
-        for sequence in sequences:
-            state = sequence[index].upper() if index < len(sequence) else "-"
-            if state in "ACGT":
-                counts[state] = counts.get(state, 0) + 1
-        if sum(count >= 2 for count in counts.values()) >= 2:
-            result += 1
-    return result
-
-
 def candidate_scoped_information(query: str, references: list[str]) -> dict[str, int]:
     """Count information only where this candidate has an observed nucleotide.
 

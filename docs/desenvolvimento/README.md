@@ -1,5 +1,11 @@
 # Registros internos de desenvolvimento
 
-Estes arquivos são notas de reteste, auditoria e acompanhamento. Não fazem parte do pacote distribuído: `scripts/ops/build_release.py` omite `docs/desenvolvimento/`.
+Esta pasta não entra no pacote distribuído: `scripts/ops/build_release.py` omite `docs/desenvolvimento/`. O guia para instalar a fonte e rodar testes está em [`docs/guia-de-desenvolvimento.md`](../guia-de-desenvolvimento.md).
 
-O guia para instalar a fonte e rodar testes continua em `docs/guia-de-desenvolvimento.md`.
+| Arquivo | Conteúdo |
+|---|---|
+| [publicacao.md](publicacao.md) | Checklist de publicação: nome do repositório, Zenodo, tag e release |
+| [notas-release-v2.0.2.md](notas-release-v2.0.2.md) | Texto da release 2.0.2 |
+| [problemas.md](problemas.md) | Registro de problemas encontrados nos retestes b2/b3 e o estado de cada um |
+| [projeto-validacao-decoy-remap.md](projeto-validacao-decoy-remap.md) | Proposta de pré-registro da validação com decoys e remapeamento (não executada) |
+| [historico/](historico/) | Relatórios de verificação, reteste e instalação de outubro e novembro de 2026, cada um da versão e do ambiente que descreve |

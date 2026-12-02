@@ -552,7 +552,6 @@ def map_factual_edges(source: SourceArtifacts, nodes: list[dict[str, Any]]) -> l
         qid = hsp.get("_qseqid")
         sid = hsp.get("_sseqid")
         eligible = hsp.get("observation", {}).get("eligible") is True
-        reason = hsp.get("observation", {}).get("rejection_reason")
         # Arestas factuais de alinhamento só para HSP elegível (sem placeholders).
         if not eligible:
             continue

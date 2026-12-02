@@ -519,7 +519,7 @@ def validate_host_index(prefix):
             if checked.returncode == 0:
                 return {"valid": True, "path": str(components[0])}
             return {"valid": False, "reason": "Índice Bowtie2 completo, mas ilegível. Prepare novamente com bowtie2-build."}
-    return {"valid": False, "reason": f"Índice Bowtie2 incompleto em {prefix}. Prepare com bowtie2-build e informe o prefixo sem .1.bt2; veja docs/HOSPEDEIRO_BETA.md."}
+    return {"valid": False, "reason": f"Índice Bowtie2 incompleto em {prefix}. Prepare com bowtie2-build e informe o prefixo sem .1.bt2; veja docs/hospedeiro.md."}
 
 
 def host_env_from_params(params):
@@ -589,21 +589,3 @@ def get_environment_status():
         "checked_at": iso_now(),
     }
 
-
-def tool_versions():
-    versions = {}
-    runtime_env = runtime_environment()
-    for cmd, name in (
-        ("blastn -version", "blast"),
-        ("bowtie2 --version", "bowtie2"),
-        ("samtools --version", "samtools"),
-        ("fastp --version", "fastp"),
-        ("spades.py --version", "spades"),
-    ):
-        try:
-            res = run(cmd.split(), env=runtime_env, capture_output=True, text=True, check=False)
-            output = (res.stdout or res.stderr or "").strip().splitlines()
-            versions[name] = output[0] if output else "Desconhecido"
-        except Exception:
-            versions[name] = "Nao instalado"
-    return versions

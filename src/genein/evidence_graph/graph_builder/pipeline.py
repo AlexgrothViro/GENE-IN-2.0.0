@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from genein.evidence_graph.graph_builder.mapper import map_all
 from genein.evidence_graph.graph_builder.parse import MAPPER_VERSION, RULE_CATALOG_VERSION, sha256_file, utc_now_iso

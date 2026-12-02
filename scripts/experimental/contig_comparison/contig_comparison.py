@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import os
 import re
@@ -597,7 +596,7 @@ def execute(args: argparse.Namespace) -> Path:
         (final / "SUCCESS.json").unlink(missing_ok=True)
         os.replace(final, staging)
         raise
-    print(f"[CONTIG_COMPARE][STATE] done", flush=True)
+    print("[CONTIG_COMPARE][STATE] done", flush=True)
     print(final, flush=True)
     return final
 

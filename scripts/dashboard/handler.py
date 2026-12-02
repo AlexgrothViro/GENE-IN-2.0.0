@@ -96,12 +96,6 @@ def validate_fastq_name(name):
     return any(str(name).lower().endswith(ext) for ext in (".fastq", ".fastq.gz", ".fq", ".fq.gz"))
 
 
-def sanitize_token(text):
-    if text is None:
-        return None
-    return str(text).replace("\r", "").replace("\n", "").strip()
-
-
 def sanitize_for_log(value):
     if value is None:
         return ""
@@ -120,12 +114,6 @@ def params_for_log(params):
         else:
             redacted[key] = sanitize_for_log(value)
     return redacted
-
-
-def command_for_log(cmd):
-    if isinstance(cmd, (list, tuple)):
-        return " ".join(sanitize_for_log(arg) for arg in cmd)
-    return sanitize_for_log(cmd)
 
 
 def json_response(handler, status, payload):
@@ -395,7 +383,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
         if parsed.path == "/help":
-            documents = {"guia": "docs/uso-e-bancos.md", "bancos": "docs/uso-e-bancos.md", "hospedeiro": "docs/HOSPEDEIRO_BETA.md", "licenca": "LICENSE", "terceiros": "THIRD_PARTY_NOTICES.md"}
+            documents = {"guia": "docs/uso-e-bancos.md", "bancos": "docs/uso-e-bancos.md", "hospedeiro": "docs/hospedeiro.md", "licenca": "LICENSE", "terceiros": "THIRD_PARTY_NOTICES.md"}
             key = query_one(query, "doc") or "guia"
             if key not in documents:
                 return self.send_error(HTTPStatus.NOT_FOUND, "Documento não disponível")

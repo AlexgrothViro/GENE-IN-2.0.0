@@ -72,7 +72,6 @@ def _recovery_pct(target_rows: list[dict[str, Any]]) -> float:
 
 def summarize_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
     targets = _target_rows(rows)
-    recovered = [row for row in targets if row.get("recovered")]
     host_margins = [
         value
         for row in rows

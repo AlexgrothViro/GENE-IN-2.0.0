@@ -9,7 +9,7 @@ from pathlib import Path
 
 # Adiciona o diretório lib ao path para importar logging_utils
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from logging_utils import log_fatal, log_info, log_warning, set_context
+from logging_utils import log_fatal, set_context
 
 
 

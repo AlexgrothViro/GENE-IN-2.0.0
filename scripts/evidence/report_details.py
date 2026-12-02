@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import json
 from collections import Counter
 from pathlib import Path
 
@@ -89,7 +88,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         f"| Accessions de referência | {len(accessions)} | sseqid distintos; não somar como genomas recuperados |",
         f"| Montador(es) registrado(s) | {', '.join(assembler_methods) if assembler_methods else 'NOT_RECORDED'} | campo `assembly_method` das queries alinhadas |",
         f"| Candidatos retidos para avaliação posterior | {len(candidates)} | seleção final: NÃO EXECUTADA neste classificador |",
-        f"| Excluídos por gates de promoção | 0 | nenhum gate de promoção foi executado |",
+        "| Excluídos por gates de promoção | 0 | nenhum gate de promoção foi executado |",
         "",
         "| Classe de candidato | Contagem |",
         "|---|---:|",

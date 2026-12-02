@@ -13,11 +13,11 @@ Base: main `1a9ea5d`. Branch `codex/fechamento-engenharia-20261102`, PR #10, sem
 | (e) instalação | `bundle/install_wsl.sh; scripts/tests/run_test_suite.sh` | instalador do pacote, HTTP e `make e2e` | Passou: ferramentas externas provisionadas, painel HTTP200 e E2E após instalação; guard de Python gerenciado permanece coberto. |
 | cobertura restaurada | `scripts/tests/run_test_suite.sh` | `make test` | RealBlastRouterTests e teste real de resumo voltaram à coleta; sem --deselect; skips condicionais mostram motivo. |
 | comentário solto | `scripts/pipeline/sample_steps.sh` | regressões de configuração/paridade | Removido; testes usam o marcador estável seguinte. |
-| plano científico | `docs/validacao/PROJETO_VALIDACAO_DECOY_REMAP.md` | revisão documental | Proposta criada, sem execução, N ou margem inventados; decisões pendentes explicitadas. |
+| plano científico | `docs/validacao/projeto-validacao-decoy-remap.md` | revisão documental | Proposta criada, sem execução, N ou margem inventados; decisões pendentes explicitadas. |
 
 Os extras continuam cobertos: referência alterada com builders extras recusa o recibo de cache; gerações antigas geram aviso e permanecem preservadas. A suíte de engenharia não executa `test_validation_tracks.py`, que pertence à otimização/validação e está fora desta revisão.
 
-Resultados e saídas atuais: [relatório E2E](RELATORIO_E2E_20261102.md), [instalação](../instalacao-do-zero.md), [saídas resumidas](fechamento-saidas.txt), [manifesto E2E](e2e-manifest-20261102.json), [CI](e2e-ci-20261102.json) e [recibo de instalação](instalacao-independente-e2e.json). Grupos focados e repetições se sobrepõem; não somar seus contadores ao total da suíte.
+Resultados e saídas atuais: [relatório E2E](relatorio-e2e-20261102.md), [instalação](../instalacao-do-zero.md), [saídas resumidas](fechamento-saidas.txt), [manifesto E2E](e2e-manifest-20261102.json), [CI](e2e-ci-20261102.json) e [recibo de instalação](instalacao-independente-e2e.json). Grupos focados e repetições se sobrepõem; não somar seus contadores ao total da suíte.
 
 Os registros iniciais de (c)/(e) eram parciais. A revisão atual acrescenta o percurso completo de software e a instalação com ferramentas externas provisionadas. Isso não altera resultados científicos históricos, nem constitui evidência de desempenho em dados biológicos.
 

@@ -185,7 +185,7 @@ class PipelineWiringTests(unittest.TestCase):
         self.assertEqual(assignments, [])
 
     def test_shipped_configuration_keeps_every_optional_profile_off(self):
-        example = (ROOT / "config.env.example").read_text(encoding="utf-8")
+        example = (ROOT / "config" / "config.env.example").read_text(encoding="utf-8")
         self.assertIn("SEARCH_PROFILES=\n", example)
         self.assertIn("SHORT_FRAGMENT_MODE=false", example)
         self.assertIn("SHORT_FRAGMENT_BLAST=false", example)

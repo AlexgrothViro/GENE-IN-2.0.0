@@ -157,7 +157,7 @@ Details: [docs/validacao.md](docs/validacao.md) (PT).
 
 > Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.0.2, 2026. https://github.com/AlexgrothViro/Gene-In
 
-Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
+Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. In a ZIP without the `.git` folder, the commit is the first line of `SOURCE_COMMIT`, written by `scripts/ops/build_release.py`. The program version is 2.0.2 (`pyproject.toml`, `RELEASE.json`); the `VERSION` file (`2.0.0-alpha.2`) names the Evidence results contract, not the program. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
 
 ## Issues
 

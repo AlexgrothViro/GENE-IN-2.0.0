@@ -1,5 +1,11 @@
 # Histórico de entregas
 
+## 2026-12-02 — entrada do Builder, parâmetros experimentais e organização da fonte
+
+- `genein run --builder-dir` importa a pasta de saída do Gene-In Builder 1.0.0 ou 1.0.1: confere os produtos e os hashes declarados e leva contigs, fragmentos e leituras não montadas à coleta; os fragmentos restritos (< 50 pb) são contados, não buscados (PR #19).
+- Modo experimental e de validação: limiares podem ser sobrescritos explicitamente (`--allow-modified-params` ou `GENEIN_ALLOW_TEST_PARAMS=1`), e a execução recebe o rótulo `EXPERIMENTAL_UNFROZEN_TEST`. O padrão público não muda (PR #20).
+- Organização: removidos arquivos e funções sem uso (`descarte/`, `LEIA_PRIMEIRO.md`, cujo conteúdo foi para os READMEs, scripts antigos de alinhamento e árvore PTV, `build_viral_db.sh`, `validate_host_index.sh`, `freeze_validation_snapshot.py`, `route_queries.py`, dois roteiros de teste avulsos, ícones e imports mortos). Lançadores Windows com nomes sem espaço (`ATUALIZAR_GENEIN.bat`, `REMOVER_GENEIN.bat`); `config.env.example` em `config/`; configuração do pytest no `pyproject.toml`; documentos renomeados (`hospedeiro.md`, `memoria-e-disco.md`) e registros antigos em `docs/desenvolvimento/historico/`. O guia de instalação dizia que o `-m` do metaSPAdes não era ajustado; agora descreve o ajuste da 2.0.2.
+
 ## 2026-12-01 — correções da revisão de QA antes da release
 
 - Segurança do painel: importar um FASTQ com `$(...)` ou crases no nome não executa mais comandos (o painel chama o script de staging sem `make`, e o Makefile trata os caminhos como texto literal). O painel exige uma chave de sessão por início, confere `Host`, `Origin` e `Sec-Fetch-Site`, aceita só JSON nos POST e envia CSP, `nosniff` e `X-Frame-Options`. Do Desktop vieram as conferências do prefixo `-db` do BLAST e dos caminhos do painel competitivo.
@@ -43,7 +49,7 @@
 - Preserva byte a byte os quatro módulos de disco da b3: `aggregate_hsps.py`, `build_loci.py`, `build_hsp_evidence.py` e `competitive_hits.py`.
 - Retira atribuições de configuração sem uso e documenta os globais consumidos pelos helpers, sem mudar a resolução da configuração.
 - Mantém autoria/licença, VERSION/contrato Evidence `2.0.0-alpha.2`, parâmetros, perfis, locks e resultados históricos. Builder continua separado.
-- A identificação 2.0.2 distingue o pacote da 2.0.1; não anuncia teto universal de RAM, solução geral de disco ou nova avaliação biológica. A integração de memória está na main (PR #2). Verificações e limites em [integração de memória](docs/integracao-memoria-22out.md).
+- A identificação 2.0.2 distingue o pacote da 2.0.1; não anuncia teto universal de RAM, solução geral de disco ou nova avaliação biológica. A integração de memória está na main (PR #2). Verificações e limites em [integração de memória](docs/memoria-e-disco.md).
 
 ## 2026-10-20 — 2.0.1, correção de distribuição
 

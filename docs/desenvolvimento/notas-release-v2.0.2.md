@@ -9,6 +9,8 @@ Gene-In recovers **candidate viral sequences** from sequencing reads and organiz
 - Security: the local dashboard now requires a per-start session key and refuses requests from other web sites; importing a FASTQ whose name contains shell or make syntax can no longer run commands.
 - Resources: SPAdes and metaSPAdes always get a memory limit that fits the machine; temporary files stay with the run; remapping no longer writes a SAM of every read; free space is checked before large downloads.
 - Robustness: bad inputs are refused before anything is written; closing the terminal stops a run; an interrupted database build leaves the previous database intact.
+- New input: `genein run --builder-dir` takes an output folder of [Gene-In Builder](https://github.com/AlexgrothViro/genein-builder) 1.0.0 or 1.0.1 (contigs, fragments and unassembled reads). Its restricted fragments (< 50 bp) are counted but not searched.
+- Experimental and validation runs only: thresholds can be overridden explicitly (`--allow-modified-params` or `GENEIN_ALLOW_TEST_PARAMS=1`); such runs are labelled `EXPERIMENTAL_UNFROZEN_TEST`. The public default is unchanged.
 
 ## Versions
 
