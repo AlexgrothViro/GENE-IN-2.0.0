@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 try:
@@ -86,21 +87,31 @@ def _resolve_activation_policy(
     activation_path: str | Path,
     *,
     profiles_path: str | Path | None = None,
+    allow_unverified_test_profile: bool = False,
+    context_label: str = "GENERAL",
 ) -> dict:
     activation = _load_activation_record(activation_path)
     target = activation["target_profile"]
     profile = load_profile(target["profile_id"], profiles_path or default_profiles_path())
+    hash_override = False
     if profile["profile_version"] != target["profile_version"]:
-        raise ValueError("activation profile_version does not match the selected profile")
+        if not allow_unverified_test_profile:
+            raise ValueError("activation profile_version does not match the selected profile")
+        hash_override = True
     if profile["profile_sha256"] != target["expected_profile_sha256"]:
-        raise ValueError("activation expected_profile_sha256 does not match the selected profile")
-    return {
+        if not allow_unverified_test_profile:
+            raise ValueError("activation expected_profile_sha256 does not match the selected profile")
+        hash_override = True
+    result = {
         **profile,
         "activation_record_id": activation["activation_record_id"],
         "activation_record_sha256": activation["activation_record_sha256"],
-        "activation_context": "GENERAL",
+        "activation_context": "EXPERIMENTAL_UNFROZEN_TEST" if hash_override else context_label,
         "activation_source": activation["source"],
     }
+    if hash_override:
+        result["profile_hash_override"] = True
+    return result
 
 
 def load_public_activation_policy(
@@ -120,8 +131,14 @@ def load_experimental_activation_policy(
     path: str | Path,
     *,
     profiles_path: str | Path | None = None,
+    allow_unverified_test_profile: bool = False,
 ) -> dict:
-    return _resolve_activation_policy(path, profiles_path=profiles_path)
+    allow_env = os.environ.get("GENEIN_ALLOW_TEST_PARAMS", "").strip().lower() in {"1", "true", "yes"}
+    return _resolve_activation_policy(
+        path,
+        profiles_path=profiles_path,
+        allow_unverified_test_profile=allow_unverified_test_profile or allow_env,
+    )
 
 
 def policy_identity(policy: dict) -> dict:
@@ -180,6 +197,7 @@ def main() -> None:
     experimental = subparsers.add_parser("experimental", help="validate an alternate activation")
     experimental.add_argument("--activation", "--policy", dest="activation", type=Path, required=True)
     experimental.add_argument("--profiles", type=Path, required=True)
+    experimental.add_argument("--allow-modified-params", action="store_true")
     experimental.add_argument("--field")
     args = parser.parse_args()
     if args.context == "public":
@@ -188,6 +206,7 @@ def main() -> None:
         value = load_experimental_activation_policy(
             args.activation,
             profiles_path=args.profiles,
+            allow_unverified_test_profile=args.allow_modified_params,
         )
     if args.field:
         field = _field_value(value, args.field)

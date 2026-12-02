@@ -28,24 +28,36 @@ def baseline_thresholds(repo_root: Path | None = None) -> dict[str, Any]:
 
 
 def apply_parameters(thresholds: dict[str, Any], parameters: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of thresholds with overrides across all valid THRESHOLD_KEYS."""
     updated = copy.deepcopy(thresholds)
-    mapping = {
-        "blast.short_max_bp": ("blast", "short_max_bp"),
-        "blast.dual_mode_min_bp": ("blast", "dual_mode_min_bp"),
-        "blast.dual_mode_max_bp": ("blast", "dual_mode_max_bp"),
-        "locus.minimum_candidate_bp": ("locus", "minimum_candidate_bp"),
-        "locus.gap_bp": ("locus", "gap_bp"),
-        "specificity.minimum_delta_bitscore": ("specificity", "minimum_delta_bitscore"),
-        "specificity.maximum_qcov_difference_pp": ("specificity", "maximum_qcov_difference_pp"),
-        "support.minimum_unique_templates": ("support", "minimum_unique_templates"),
-        "support.minimum_mapq": ("support", "minimum_mapq"),
+    valid_keys = {
+        f"{section}.{field}": (section, field)
+        for section, fields in updated.items()
+        if isinstance(fields, dict)
+        for field in fields
     }
     for key, value in parameters.items():
-        if key not in mapping:
-            continue
-        section, field = mapping[key]
+        if key not in valid_keys:
+            raise ValueError(f"unknown threshold parameter: {key}")
+        section, field = valid_keys[key]
         updated[section][field] = value
     return updated
+
+
+def _parse_override_value(raw: str) -> Any:
+    low = raw.strip().lower()
+    if low == "true":
+        return True
+    if low == "false":
+        return False
+    try:
+        return int(raw)
+    except ValueError:
+        pass
+    try:
+        return float(raw)
+    except ValueError:
+        return raw
 
 
 def build_experimental_catalog(thresholds: dict[str, Any], *, parameter_set_id: str) -> dict[str, Any]:
@@ -108,7 +120,11 @@ def materialize_experimental_policy(
     return {"profiles": profiles_path, "activation": activation_path, "thresholds": thresholds}
 
 
-def load_experimental_policy(paths: dict[str, Path]) -> dict[str, Any]:
+def load_experimental_policy(
+    paths: dict[str, Path],
+    *,
+    allow_unverified_test_profile: bool = False,
+) -> dict[str, Any]:
     import sys
 
     root = _repo_root()
@@ -120,4 +136,35 @@ def load_experimental_policy(paths: dict[str, Path]) -> dict[str, Any]:
     return load_experimental_activation_policy(
         paths["activation"],
         profiles_path=paths["profiles"],
+        allow_unverified_test_profile=allow_unverified_test_profile,
     )
+
+
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Materialize an experimental Evidence policy with parameter overrides")
+    parser.add_argument("--parameter-set-id", required=True)
+    parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--param", action="append", default=[], help="Override in section.key=value format")
+    args = parser.parse_args()
+    params: dict[str, Any] = {}
+    for item in args.param:
+        if "=" not in item:
+            raise ValueError(f"invalid --param specification (expected section.key=value): {item}")
+        key, raw_val = item.split("=", 1)
+        params[key.strip()] = _parse_override_value(raw_val)
+    res = materialize_experimental_policy(
+        parameters=params,
+        parameter_set_id=args.parameter_set_id,
+        out_dir=args.out_dir,
+    )
+    print(json.dumps({
+        "profiles": str(res["profiles"]),
+        "activation": str(res["activation"]),
+        "thresholds": res["thresholds"],
+    }, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

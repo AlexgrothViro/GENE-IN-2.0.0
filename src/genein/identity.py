@@ -30,7 +30,7 @@ def source_commit(root: Path | None = None) -> str:
     if (root / ".git").exists():
         try:
             completed = subprocess.run(
-                ["git", "-C", str(root), "rev-parse", "HEAD"],
+                ["git", "-c", f"safe.directory={root}", "-C", str(root), "rev-parse", "HEAD"],
                 check=True, capture_output=True, text=True,
             )
         except (OSError, subprocess.CalledProcessError):
