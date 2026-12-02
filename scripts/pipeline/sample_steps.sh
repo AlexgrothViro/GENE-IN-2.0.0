@@ -531,6 +531,13 @@ else
     # shellcheck disable=SC1090
     source "$METADATA_FILE"
   fi
+  # The router may fall back to another assembler; files and messages name the
+  # one that actually produced the contigs.
+  if [[ "${ASSEMBLY_FALLBACK:-0}" == "1" && "$ASSEMBLER" != "consensus" \
+        && "${ASSEMBLER_USED:-}" =~ ^(velvet|spades|metaspades)$ && "$ASSEMBLER_USED" != "$ASSEMBLER" ]]; then
+    log_warning "Montador efetivo: ${ASSEMBLER_USED} (fallback de ${ASSEMBLER}, que falhou; ver logs/assembly)."
+    ASSEMBLER_LABEL="${ASSEMBLER_USED} (fallback de ${ASSEMBLER})"
+  fi
 
   if [[ ! -s "${ASSEMBLY_CONTIGS}" ]]; then
     log_warning "Montagem falhou ou nao produziu contigs viaveis."
@@ -729,7 +736,11 @@ export PIPELINE_ETAPA="BLAST"
 if [[ "$INPUT_MODE" == "BUILDER" ]]; then
   OUT="${OUTDIR}/${SAMPLE_NAME}_builder_vs_db.tsv"
 else
-  case "$ASSEMBLER" in
+  EFFECTIVE_ASSEMBLER="$ASSEMBLER"
+  if [[ "$ASSEMBLER" != "consensus" && "${ASSEMBLER_USED:-}" =~ ^(velvet|spades|metaspades)$ ]]; then
+    EFFECTIVE_ASSEMBLER="$ASSEMBLER_USED"
+  fi
+  case "$EFFECTIVE_ASSEMBLER" in
     velvet)     OUT="${OUTDIR}/${SAMPLE_NAME}_k${VELVET_K}_vs_db.tsv" ;;
     metaspades) OUT="${OUTDIR}/${SAMPLE_NAME}_metaspades_vs_db.tsv" ;;
     consensus)  OUT="${OUTDIR}/${SAMPLE_NAME}_assembly_consensus_vs_db.tsv" ;;

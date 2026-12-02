@@ -217,7 +217,7 @@ def import_uploaded_files(sample, r1_name, r1_data, r2_name, r2_data, replace=Fa
     if not r1_data or not r2_data:
         raise ValueError("R1 e R2 nao podem ser vazios")
     if len(r1_data) > MAX_UPLOAD_BYTES or len(r2_data) > MAX_UPLOAD_BYTES:
-        raise ValueError("FASTQ excede o limite de upload")
+        raise ValueError("FASTQ acima de 500 MB: use Importar por caminho, que lê o arquivo direto do disco")
 
     raw_dir = REPO_ROOT / "data" / "raw"
     incoming_dir = REPO_ROOT / "data" / "incoming"
@@ -618,7 +618,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return text_response(self, HTTPStatus.BAD_REQUEST, str(exc))
         if content_length > MAX_UPLOAD_BYTES:
             logger.warning("Upload recusado por tamanho em POST: %s bytes (limite %s bytes)", content_length, MAX_UPLOAD_BYTES)
-            return text_response(self, HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Upload muito grande. Limite atual: 500 MB. Use arquivos menores ou importe os FASTQs manualmente para data/raw/.")
+            return text_response(self, HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Upload acima de 500 MB. Para arquivos grandes use Importar por caminho (logo abaixo, em Importar amostra): o painel lê o FASTQ direto do disco, sem enviar pelo navegador.")
         if content_length <= 0:
             return text_response(self, HTTPStatus.BAD_REQUEST, "Body vazio")
         raw_body = self.rfile.read(content_length)
@@ -801,7 +801,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return text_response(self, HTTPStatus.BAD_REQUEST, str(exc))
         if content_length > MAX_UPLOAD_BYTES:
             logger.warning("Upload recusado por tamanho em handle_upload_import: %s bytes (limite %s bytes)", content_length, MAX_UPLOAD_BYTES)
-            return text_response(self, HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Upload muito grande. Limite atual: 500 MB. Use arquivos menores ou importe os FASTQs manualmente para data/raw/.")
+            return text_response(self, HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Upload acima de 500 MB. Para arquivos grandes use Importar por caminho (logo abaixo, em Importar amostra): o painel lê o FASTQ direto do disco, sem enviar pelo navegador.")
         if content_length <= 0:
             return text_response(self, HTTPStatus.BAD_REQUEST, "Body vazio")
         raw_body = self.rfile.read(content_length)

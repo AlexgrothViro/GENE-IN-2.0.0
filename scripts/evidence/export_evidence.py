@@ -75,7 +75,14 @@ def render(
             f"\n\n{len(exploratory)} locus(i) exploratório(s) em `exploratory_candidates` (alinhamento abaixo de "
             "20 pb ou melhor hit fora do alvo); não entram no veredito nem na cobertura principal."
         )
-    mode_notice = "**ANÁLISE:** resultados calculados com os parâmetros configurados."
+    mode_notice = (
+        "**ANÁLISE:** resultados calculados com os parâmetros configurados. Uso para pesquisa e triagem "
+        "bioinformática, não para diagnóstico; confirme candidatos por método molecular independente."
+    )
+    alert_lines = "".join(
+        f"\n>\n> **Atenção — {item.get('code', '')}:** {item.get('message', '')}"
+        for item in data.get("alerts") or []
+    )
     details = ""
     detailed_artifacts = False
     if run_dir is not None:
@@ -99,7 +106,7 @@ def render(
     )
     return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
 
-> {mode_notice}
+> {mode_notice}{alert_lines}
 
 ## Estado público
 

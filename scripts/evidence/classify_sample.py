@@ -450,6 +450,15 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         caveats.append("A atribuição taxonômica é condicionada ao painel e aos hits reportados; preferência no painel não confirma espécie.")
         if any(r["status"] != "AVAILABLE" for r in aligned_references):
             caveats.append("Intervalos de referência ausentes: a união de bases alinhadas está incompleta ou não foi medida.")
+    alerts = []
+    if candidates and all(item["specificity_status"] == "NOT_EVALUATED" for item in candidates):
+        alerts.append({
+            "code": "COMPETITION_NOT_TESTED",
+            "message": (
+                "A especificidade competitiva não foi testada: não houve painel competitivo, ou o banco não tem "
+                "hospedeiro, contaminante, vírus próximo nem vetor rotulados. Um hit no alvo não exclui essas origens."
+            ),
+        })
     if exploratory:
         caveats.append(
             f"{len(exploratory)} locus(i) exploratório(s) (alinhamento abaixo de {MINIMUM_REVIEW_BP} pb ou melhor "
@@ -508,6 +517,7 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         ),
         "candidates": candidates,
         "exploratory_candidates": exploratory,
+        "alerts": alerts,
         "caveats": list(dict.fromkeys(caveats)),
         "promotion_gates": gates,
         "specificity": {"status": specificity_status},

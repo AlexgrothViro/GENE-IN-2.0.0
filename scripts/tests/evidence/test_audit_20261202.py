@@ -166,6 +166,26 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(value["exploratory_candidates"][0]["exploratory_reason"], "SHORT_ALIGNMENT")
 
 
+class AlertTests(unittest.TestCase):
+    def test_untested_competition_is_flagged_at_the_top_of_the_report(self):
+        from export_evidence import render
+        locus = VerdictTests.long_locus(VerdictTests())
+        untested = classify("s", [locus], [], [], [], "UNCONTROLLED", "shotgun")
+        self.assertEqual([item["code"] for item in untested["alerts"]], ["COMPETITION_NOT_TESTED"])
+        report = render(untested)
+        self.assertIn("não para diagnóstico", report.split("## Estado público")[0])
+        self.assertIn("COMPETITION_NOT_TESTED", report.split("## Estado público")[0])
+        tested = classify("s", [locus], VerdictTests.specific(VerdictTests()), [], [], "UNCONTROLLED", "shotgun")
+        self.assertEqual(tested["alerts"], [])
+
+    def test_oversized_upload_points_to_the_local_path_import(self):
+        handler = (ROOT / "scripts/dashboard/handler.py").read_text(encoding="utf-8")
+        self.assertEqual(handler.count("FASTQ acima de 500 MB: use Importar por caminho"), 1)
+        self.assertEqual(handler.count("Para arquivos grandes use Importar por caminho"), 2)
+        page = (ROOT / "dashboard/js/operational.js").read_text(encoding="utf-8")
+        self.assertIn("500 * 1024 * 1024", page)
+
+
 class BatchReclassificationTests(unittest.TestCase):
     def test_batch_reclassification_reads_the_fragment_table(self):
         source = (ROOT / "scripts/evidence/apply_control_status.py").read_text(encoding="utf-8")

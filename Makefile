@@ -311,6 +311,7 @@ test: test-engineering
 e2e:
 	python3 scripts/tests/run_optional_e2e.py
 	python3 scripts/tests/run_dirty_sample_regression.py
+	python3 scripts/tests/run_assembler_fallback_regression.py
 
 test-engineering:
 	bash scripts/tests/run_test_suite.sh engineering
