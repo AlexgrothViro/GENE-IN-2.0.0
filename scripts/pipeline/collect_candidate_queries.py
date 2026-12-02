@@ -5,6 +5,11 @@
 Contig IDs are preserved for assembly concordance. Additional exact sequences
 reuse an existing query; no reverse complement conversion changes coordinates.
 Read occurrence counts are provenance, never independent-template support.
+
+Sample reads (``--fastq``) enter only at 20-100 bp. Reads that an assembler
+declared unassembled (``--unassembled-fastq``) enter whole from 20 bp, like the
+read rescue; above ``--unassembled-max-reads`` none of them is collected and the
+manifest says so.
 """
 from __future__ import annotations
 
@@ -22,11 +27,14 @@ from common import sha256_file, write_json_atomic, write_text_atomic
 
 SHORT_READ_MIN_LEN = 20
 SHORT_READ_MAX_LEN = 100
+DEFAULT_UNASSEMBLED_MAX_READS = 250_000
 
 
 def collect(contigs: Path, short_fasta: Path | None = None,
             fastqs: list[Path] | None = None, rescue_fasta: Path | None = None,
-            rescue_candidates: Path | None = None):
+            rescue_candidates: Path | None = None,
+            unassembled_fastqs: list[Path] | None = None,
+            unassembled_max_reads: int = DEFAULT_UNASSEMBLED_MAX_READS):
     sequences = {}
     sequence_to_id = {}
     metadata = {}
@@ -94,6 +102,9 @@ def collect(contigs: Path, short_fasta: Path | None = None,
             "below_min_length": file_below,
             "above_max_length": file_above,
         })
+    unassembled = _collect_unassembled(unassembled_fastqs or [], unassembled_max_reads, inputs)
+    for name, sequence in unassembled.pop("accepted"):
+        add(name, sequence, "unassembled_read")
     if rescue_fasta is not None:
         if rescue_candidates is None:
             raise ValueError("rescue FASTA requires its candidate selection table")
@@ -126,7 +137,50 @@ def collect(contigs: Path, short_fasta: Path | None = None,
             "above_max_length": above_max_all,
             "per_file": per_file_length_stats,
         },
+        "unassembled_reads": unassembled,
+        "warnings": unassembled["warnings"],
         "queries": metadata,
+    }
+
+
+def _collect_unassembled(paths: list[Path], max_reads: int, inputs: list) -> dict:
+    """Read unassembled FASTQs: whole reads from 20 bp, none above ``max_reads`` reads."""
+    accepted, per_file = [], []
+    total = below = 0
+    for path in paths:
+        digest = hashlib.sha256()
+        file_total = file_below = 0
+        for name, sequence in iter_fastq(path, digest=digest):
+            file_total += 1
+            if len(sequence) < SHORT_READ_MIN_LEN:
+                file_below += 1
+            elif total + file_total <= max_reads:
+                accepted.append((name, sequence))
+        inputs.append({"path": str(path.resolve()), "kind": "unassembled_read", "sha256": digest.hexdigest()})
+        per_file.append({"path": str(path.resolve()), "total_reads": file_total,
+                         "accepted_reads": file_total - file_below, "below_min_length": file_below})
+        total += file_total
+        below += file_below
+    above_limit = total > max_reads
+    warnings = []
+    if above_limit:
+        accepted = []
+        warnings.append(
+            f"UNASSEMBLED_READS_ABOVE_LIMIT: {total} leituras não montadas, acima do limite de {max_reads}; "
+            "nenhuma foi coletada. Ligue o filtro de hospedeiro ou ajuste UNASSEMBLED_MAX_READS.")
+        for item in per_file:
+            item["accepted_reads"] = 0
+    return {
+        "min_length_bp": SHORT_READ_MIN_LEN,
+        "max_length_bp": None,
+        "max_reads": max_reads,
+        "total_reads": total,
+        "accepted_reads": 0 if above_limit else total - below,
+        "below_min_length": below,
+        "above_read_limit": above_limit,
+        "per_file": per_file,
+        "warnings": warnings,
+        "accepted": accepted,
     }
 
 
@@ -135,6 +189,9 @@ def main():
     parser.add_argument("--contigs", type=Path, required=True)
     parser.add_argument("--short-fasta", type=Path)
     parser.add_argument("--fastq", type=Path, action="append", default=[])
+    parser.add_argument("--unassembled-fastq", type=Path, action="append", default=[],
+                        help="Reads the assembler declared unassembled; they enter whole from 20 bp")
+    parser.add_argument("--unassembled-max-reads", type=int, default=DEFAULT_UNASSEMBLED_MAX_READS)
     parser.add_argument("--rescue-fasta", type=Path)
     parser.add_argument("--rescue-candidates", type=Path)
     parser.add_argument("--out", type=Path, required=True)
@@ -144,9 +201,14 @@ def main():
     parser.add_argument("--builder-receipt", type=Path)
     parser.add_argument("--evidence-v2", action="store_true")
     args = parser.parse_args()
+    if args.unassembled_max_reads < 0:
+        parser.error("--unassembled-max-reads deve ser zero ou positivo")
     try:
         sequences, manifest = collect(args.contigs, args.short_fasta, args.fastq,
-                                      args.rescue_fasta, args.rescue_candidates)
+                                      args.rescue_fasta, args.rescue_candidates,
+                                      args.unassembled_fastq, args.unassembled_max_reads)
+        for warning in manifest["warnings"]:
+            print(f"[AVISO] {warning}", file=sys.stderr)
         if args.builder_receipt:
             from import_builder_output import builder_receipt_after_collection
             receipt = builder_receipt_after_collection(

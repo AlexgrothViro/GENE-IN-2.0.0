@@ -231,14 +231,17 @@ tot_reads = unmapped.get("leituras_totais", 0)
 entered = unmapped.get("leituras_entradas_como_consulta")
 discarded = unmapped.get("leituras_descartadas_por_comprimento")
 min_bp = limits.get("min", 20)
-max_bp = limits.get("max", 100)
+max_bp = limits.get("max")
+window = f"{min_bp}–{max_bp} pb" if max_bp else f"inteiras, a partir de {min_bp} pb"
 print(f"- **Pares não montados existentes:** {pares} ({tot_reads} leituras R1+R2)")
 print(
-    f"- **Leituras não montadas preparadas como candidatas ({min_bp}–{max_bp} pb):** "
+    f"- **Leituras não montadas preparadas como candidatas ({window}):** "
     f"{entered if entered is not None else 'não avaliado'} "
     f"(descartadas por comprimento: {discarded if discarded is not None else 'não avaliado'})"
 )
-if entered == 0:
+if unmapped.get("acima_do_limite_de_leituras"):
+    print(f"- **Aviso UNASSEMBLED_READS_ABOVE_LIMIT:** {unmapped.get('nota', '')}")
+elif entered == 0:
     print(f"- **Aviso sobre não montadas:** Nenhuma leitura não montada foi preparada como candidata ({unmapped.get('nota', '')}).")
 verificados = receipt.get("hashes_conferidos") or []
 nao_verificados = receipt.get("hashes_nao_conferidos") or []

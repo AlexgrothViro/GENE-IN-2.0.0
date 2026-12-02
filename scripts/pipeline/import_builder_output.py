@@ -3,7 +3,8 @@
 """Validate and stage Gene-In Builder outputs into the Gene-In pipeline.
 
 This module is an input importer only: it never registers Builder as an
-assembler and never modifies scientific thresholds. Restricted fragments (<50 bp)
+assembler and never modifies scientific thresholds. Unassembled reads enter the
+collector whole from 20 bp, as in the Gene-In Desktop. Restricted fragments (<50 bp)
 are counted and their manifest label is preserved verbatim, without ingestion
 in v1. Integrity hashes are verified against manifest/summary metadata when
 declared; files without declared hashes are explicitly recorded as
@@ -31,7 +32,6 @@ VALID_BUILDER_STATUSES = ("ok", "so_fragmentos", "sem_registros")
 CONTIG_MIN_LEN = 200
 SHORT_MIN_LEN = 50
 COLLECTOR_READ_MIN_LEN = 20
-COLLECTOR_READ_MAX_LEN = 100
 
 EXPECTED_PRODUCTS = (
     "contigs.fasta",
@@ -408,8 +408,8 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
         unmapped_note = "Nenhuma leitura não montada presente nos arquivos de saída do Builder."
     else:
         unmapped_note = (
-            "Leituras não montadas aguardam processamento pelo coletor (janela fixa de "
-            f"{COLLECTOR_READ_MIN_LEN}–{COLLECTOR_READ_MAX_LEN} pb)."
+            "Leituras não montadas aguardam o coletor: entram inteiras a partir de "
+            f"{COLLECTOR_READ_MIN_LEN} pb."
         )
 
     receipt = {
@@ -456,7 +456,7 @@ def inspect_builder_dir(builder_dir: Path, sample_name: str = "") -> InspectedBu
             "leituras_descartadas_por_comprimento": 0 if total_reads == 0 else None,
             "limites_coletor_bp": {
                 "min": COLLECTOR_READ_MIN_LEN,
-                "max": COLLECTOR_READ_MAX_LEN,
+                "max": None,
             },
             "coletor_executado": False,
             "manifesto_coletor": "",
@@ -537,10 +537,10 @@ def builder_receipt_after_collection(
     """Verify the collector inputs before preparing the final receipt."""
     receipt = _read_json_dict(receipt_path, "recibo de importação do Builder")
 
-    discarded_block = manifest.get("discarded_reads_by_length")
+    discarded_block = manifest.get("unassembled_reads")
     if not isinstance(discarded_block, dict):
         raise BuilderImportError(
-            f"Manifesto do coletor sem bloco discarded_reads_by_length: {collector_manifest_path}"
+            f"Manifesto do coletor sem bloco unassembled_reads: {collector_manifest_path}"
         )
 
     queries = manifest.get("queries") if isinstance(manifest.get("queries"), dict) else {}
@@ -549,7 +549,7 @@ def builder_receipt_after_collection(
         for meta in queries.values()
         if isinstance(meta, dict)
         and isinstance(meta.get("source_counts"), dict)
-        and meta["source_counts"].get("short_read", 0) > 0
+        and meta["source_counts"].get("unassembled_read", 0) > 0
     )
 
     unmapped = receipt.get("nao_montadas")
@@ -559,8 +559,12 @@ def builder_receipt_after_collection(
 
     total_reads = int(unmapped.get("leituras_totais", 0) or 0)
     entered_reads = int(discarded_block.get("accepted_reads", 0) or 0)
-    discarded_reads = int(discarded_block.get("discarded_reads", 0) or 0)
-    if total_reads != entered_reads + discarded_reads:
+    discarded_reads = int(discarded_block.get("below_min_length", 0) or 0)
+    above_limit = bool(discarded_block.get("above_read_limit"))
+    max_reads = discarded_block.get("max_reads")
+    if int(discarded_block.get("total_reads", -1)) != total_reads or (
+        not above_limit and total_reads != entered_reads + discarded_reads
+    ):
         raise BuilderImportError("Os totais do coletor divergem dos FASTQs conferidos na importação.")
     inputs = manifest.get("inputs")
     if not isinstance(inputs, list) or any(
@@ -571,7 +575,7 @@ def builder_receipt_after_collection(
     expected_staged = receipt.get("staged_inputs")
     if not isinstance(expected_staged, dict) or expected_staged.keys() != {"contig", "assembled_short"}:
         raise BuilderImportError("Recibo do Builder sem inventário de FASTAs preparados. Importe a pasta novamente.")
-    fastq_inputs = {item["path"]: item["sha256"] for item in inputs if item["kind"] == "short_read"}
+    fastq_inputs = {item["path"]: item["sha256"] for item in inputs if item["kind"] == "unassembled_read"}
     try:
         builder_dir = Path(receipt["builder_dir"])
         expected_fastqs = {rel: receipt["produtos"][rel]["sha256_calculado"] for rel in EXPECTED_PRODUCTS[2:]}
@@ -585,19 +589,24 @@ def builder_receipt_after_collection(
     if staged != expected_staged:
         raise BuilderImportError("FASTA preparado pelo importador mudou entre importação e coleta.")
     min_len = int(discarded_block.get("min_length_bp", COLLECTOR_READ_MIN_LEN))
-    max_len = int(discarded_block.get("max_length_bp", COLLECTOR_READ_MAX_LEN))
 
     if total_reads == 0:
         note = "Nenhuma leitura não montada existia nos arquivos R1/R2 do Builder (0 pares)."
+    elif above_limit:
+        note = (
+            f"Nenhuma das {total_reads} leituras não montadas foi coletada: o total passa do limite de "
+            f"{max_reads} (UNASSEMBLED_READS_ABOVE_LIMIT). Ligue o filtro de hospedeiro no Builder ou ajuste "
+            "UNASSEMBLED_MAX_READS."
+        )
     elif entered_reads == 0:
         note = (
             f"Nenhuma das {total_reads} leituras não montadas foi preparada como candidata: "
-            f"todas as {discarded_reads} foram descartadas fora da janela {min_len}–{max_len} pb."
+            f"todas têm menos de {min_len} pb."
         )
     else:
         note = (
-            f"{entered_reads} de {total_reads} leituras não montadas foram preparadas como candidatas na janela "
-            f"{min_len}–{max_len} pb ({discarded_reads} descartadas por comprimento)."
+            f"{entered_reads} de {total_reads} leituras não montadas foram preparadas como candidatas, inteiras, "
+            f"a partir de {min_len} pb ({discarded_reads} com menos de {min_len} pb)."
         )
 
     unmapped.update(
@@ -605,9 +614,11 @@ def builder_receipt_after_collection(
             "leituras_entradas_como_consulta": entered_reads,
             "consultas_unicas_origem_short_read": unique_short_read_queries,
             "leituras_descartadas_por_comprimento": discarded_reads,
-            "abaixo_minimo_pb": int(discarded_block.get("below_min_length", 0) or 0),
-            "acima_maximo_pb": int(discarded_block.get("above_max_length", 0) or 0),
-            "limites_coletor_bp": {"min": min_len, "max": max_len},
+            "abaixo_minimo_pb": discarded_reads,
+            "acima_maximo_pb": 0,
+            "limites_coletor_bp": {"min": min_len, "max": None},
+            "limite_leituras": max_reads,
+            "acima_do_limite_de_leituras": above_limit,
             "coletor_executado": True,
             "manifesto_coletor": str(collector_manifest_path),
             "por_arquivo": discarded_block.get("per_file", []),

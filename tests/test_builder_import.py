@@ -373,7 +373,7 @@ def test_collector_and_receipt_count_length_discarded_reads_per_file(tmp_path):
     assert by_path[str(fq_b.resolve())]["discarded_reads"] == 1
     assert by_path[str(fq_b.resolve())]["accepted_reads"] == 0
 
-    # Zero unmapped reads entering in Builder mode produces explicit warning/count in receipt.
+    # Unassembled 150 bp reads enter whole in Builder mode; identical mates share one query.
     bdir = _make_builder_dir(
         tmp_path / "builder_150",
         contigs=[("c1", "A" * 240)],
@@ -392,21 +392,25 @@ def test_collector_and_receipt_count_length_discarded_reads_per_file(tmp_path):
     _, um_manifest = collector.collect(
         tmp_path / "s_contigs.fa",
         short_fasta=tmp_path / "s_short.fa",
-        fastqs=[bdir / "nao_montadas_R1.fq.gz", bdir / "nao_montadas_R2.fq.gz"],
+        unassembled_fastqs=[bdir / "nao_montadas_R1.fq.gz", bdir / "nao_montadas_R2.fq.gz"],
     )
     um_manifest_path = tmp_path / "collector.json"
     um_manifest_path.write_text(json.dumps(um_manifest), encoding="utf-8")
     updated = importer.update_receipt_with_collector(receipt_path, um_manifest_path)
     assert updated["nao_montadas"]["pares_nao_montados"] == 2
-    assert updated["nao_montadas"]["leituras_entradas_como_consulta"] == 0
-    assert updated["nao_montadas"]["leituras_descartadas_por_comprimento"] == 4
-    assert "Nenhuma" in updated["nao_montadas"]["nota"]
+    assert updated["nao_montadas"]["leituras_entradas_como_consulta"] == 4
+    assert updated["nao_montadas"]["leituras_descartadas_por_comprimento"] == 0
+    assert updated["nao_montadas"]["limites_coletor_bp"] == {"min": 20, "max": None}
+    assert updated["nao_montadas"]["consultas_unicas_origem_short_read"] == 4
+    assert "inteiras" in updated["nao_montadas"]["nota"]
+    long_reads = [m for m in um_manifest["queries"].values() if "unassembled_read" in m["source_counts"]]
+    assert {m["length_bp"] for m in long_reads} == {150}
     assert updated["search_scope"] == "contigs_only"
 
     _write_fastq_gz(bdir / "nao_montadas_R2.fq.gz", [("u1/2", "C" * 150), ("u2/2", "T" * 150)])
     _, changed = collector.collect(
         tmp_path / "s_contigs.fa",
-        fastqs=[bdir / "nao_montadas_R1.fq.gz", bdir / "nao_montadas_R2.fq.gz"],
+        unassembled_fastqs=[bdir / "nao_montadas_R1.fq.gz", bdir / "nao_montadas_R2.fq.gz"],
     )
     um_manifest_path.write_text(json.dumps(changed), encoding="utf-8")
     with pytest.raises(importer.BuilderImportError, match="mudou entre importação e coleta"):
@@ -418,7 +422,8 @@ def test_collector_and_receipt_count_length_discarded_reads_per_file(tmp_path):
     cmd = [
         sys.executable, str(COLLECTOR_PATH), "--contigs", str(tmp_path / "s_contigs.fa"),
         "--short-fasta", str(tmp_path / "s_short.fa"), "--builder-receipt", str(receipt_path),
-        "--fastq", str(bdir / "nao_montadas_R1.fq.gz"), "--fastq", str(bdir / "nao_montadas_R2.fq.gz"),
+        "--unassembled-fastq", str(bdir / "nao_montadas_R1.fq.gz"),
+        "--unassembled-fastq", str(bdir / "nao_montadas_R2.fq.gz"),
         "--out", str(candidate), "--manifest", str(candidate_manifest), "--supplement-out", str(supplement),
     ]
     before = receipt_path.read_bytes()
@@ -585,16 +590,17 @@ def test_end_to_end_builder_ok_and_sem_registros(tmp_path):
     assert import_receipt["fragmentos_restritos"]["registros_fasta"] == 1
     assert import_receipt["fragmentos_restritos"]["ingeridos"] == 0
     assert import_receipt["nao_montadas"]["pares_nao_montados"] == 1
-    assert import_receipt["nao_montadas"]["leituras_entradas_como_consulta"] == 0
-    assert import_receipt["nao_montadas"]["leituras_descartadas_por_comprimento"] == 2
+    assert import_receipt["nao_montadas"]["leituras_entradas_como_consulta"] == 2
+    assert import_receipt["nao_montadas"]["leituras_descartadas_por_comprimento"] == 0
     assert "contigs.fasta" in import_receipt["hashes_nao_conferidos"]
 
     cq_manifest = json.loads((out_ok / "results/short_fragments/S_OK_candidate_queries.json").read_text(encoding="utf-8"))
     for meta in cq_manifest["queries"].values():
         assert not ({"contig", "assembled_short"} <= set(meta["source_counts"]))
-    assert cq_manifest["discarded_reads_by_length"]["min_length_bp"] == 20
-    assert cq_manifest["discarded_reads_by_length"]["max_length_bp"] == 100
-    assert cq_manifest["discarded_reads_by_length"]["discarded_reads"] == 2
+    assert cq_manifest["unassembled_reads"]["min_length_bp"] == 20
+    assert cq_manifest["unassembled_reads"]["max_length_bp"] is None
+    assert cq_manifest["unassembled_reads"]["accepted_reads"] == 2
+    assert cq_manifest["discarded_reads_by_length"]["total_reads"] == 0
     cq_fa = (out_ok / "results/short_fragments/S_OK_candidate_queries.fa").read_text(encoding="utf-8")
     assert restr_seq not in cq_fa
 
@@ -603,7 +609,8 @@ def test_end_to_end_builder_ok_and_sem_registros(tmp_path):
     assert "Escopo da busca:** somente contigs" in summary_ok
     assert "Filtro de hospedeiro desligado" not in summary_ok
     assert "ESPECIFICIDADE_NAO_VALIDADA" in summary_ok
-    assert "Nenhuma leitura não montada foi preparada como candidata" in summary_ok
+    assert "Leituras não montadas preparadas como candidatas (inteiras, a partir de 20 pb):** 2" in summary_ok
+    assert "Nenhuma leitura não montada foi preparada como candidata" not in summary_ok
 
     # Case B: status == "sem_registros" finishes with technical state, never claiming viral absence
     bdir_empty = _make_builder_dir(
@@ -780,7 +787,7 @@ def test_builder_old_receipt_and_missing_collector_inputs_fail_cleanly(tmp_path)
     receipt_path = tmp_path / "old_receipt.json"
     receipt_path.write_text(json.dumps({"nao_montadas": {"leituras_totais": 0}}), encoding="utf-8")
     manifest_path = tmp_path / "collector.json"
-    manifest = {"discarded_reads_by_length": {"accepted_reads": 0, "discarded_reads": 0}}
+    manifest = {"unassembled_reads": {"total_reads": 0, "accepted_reads": 0, "below_min_length": 0}}
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(importer.BuilderImportError, match="sem entradas válidas"):
         importer.update_receipt_with_collector(receipt_path, manifest_path)
@@ -829,3 +836,33 @@ def test_builder_1_0_1_accepted_and_restricted_excluded(tmp_path):
     assert inspected.receipt_payload["fragmentos_restritos"]["registros_fasta"] == 1
     assert len(inspected.contigs) == 1
     assert len(inspected.short_fragments) == 1
+
+
+def test_unassembled_reads_above_the_limit_are_not_collected(tmp_path):
+    bdir = _make_builder_dir(
+        tmp_path / "builder_many",
+        contigs=[("c1", "A" * 240)],
+        fragments=[("c1", "A" * 240)],
+        unmapped_r1=[("u1/1", "AC" * 75), ("u2/1", "CA" * 75)],
+        unmapped_r2=[("u1/2", "GT" * 75), ("u2/2", "TG" * 75)],
+    )
+    receipt_path = tmp_path / "builder_import.json"
+    importer.stage_builder_output(
+        builder_dir=bdir, sample_name="S_MANY", contigs_out=tmp_path / "c.fa",
+        short_out=tmp_path / "s.fa", receipt_out=receipt_path,
+    )
+    sequences, manifest = collector.collect(
+        tmp_path / "c.fa", short_fasta=tmp_path / "s.fa",
+        unassembled_fastqs=[bdir / "nao_montadas_R1.fq.gz", bdir / "nao_montadas_R2.fq.gz"],
+        unassembled_max_reads=3,
+    )
+    assert set(sequences) == {"c1"}
+    assert manifest["unassembled_reads"]["above_read_limit"] is True
+    assert manifest["unassembled_reads"]["accepted_reads"] == 0
+    assert any(w.startswith("UNASSEMBLED_READS_ABOVE_LIMIT") for w in manifest["warnings"])
+    manifest_path = tmp_path / "collector.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    updated = importer.update_receipt_with_collector(receipt_path, manifest_path)
+    assert updated["nao_montadas"]["acima_do_limite_de_leituras"] is True
+    assert updated["nao_montadas"]["leituras_entradas_como_consulta"] == 0
+    assert "UNASSEMBLED_READS_ABOVE_LIMIT" in updated["nao_montadas"]["nota"]

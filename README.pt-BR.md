@@ -151,7 +151,7 @@ Detalhes em [docs/validacao.md](docs/validacao.md).
 ## Programas relacionados
 
 - **Gene-In Desktop** (instalador para Windows, em preparação): roda este pipeline numa distribuição WSL2 administrada pelo aplicativo. O motor dele é um build próprio (`2.0.2+desktop`), com funções extras (evidência graduada, montador Builder); ao usá-lo, cite a versão e o commit do Desktop.
-- **Gene-In Builder** (MIT): filtro de hospedeiro e de contaminantes e montagem com MEGAHIT, cuja saída pode ser passada ao Gene-In. No Desktop é um montador opcional integrado; com este repositório, o uso é manual.
+- **Gene-In Builder** (MIT): filtro de hospedeiro e de contaminantes e montagem com MEGAHIT, cuja saída pode ser passada ao Gene-In. No Desktop é um montador opcional integrado; com este repositório, passe a pasta de saída com `genein run --builder-dir`. Contigs, fragmentos e leituras não montadas (inteiras, a partir de 20 pb) são buscados; os fragmentos restritos (< 50 pb) são só contados.
 
 ## Citação
 

@@ -494,7 +494,8 @@ elif [[ "$INPUT_MODE" == "BUILDER" ]]; then
   source "$METADATA_FILE"
   ASSEMBLER_LABEL="${ASSEMBLER_USED:-builder}"
   SF_COLLECT_FASTA="$BUILDER_SHORT_FASTA"
-  BUILDER_UNMAPPED_INPUTS=(--fastq "${BUILDER_DIR}/nao_montadas_R1.fq.gz" --fastq "${BUILDER_DIR}/nao_montadas_R2.fq.gz")
+  BUILDER_UNMAPPED_INPUTS=(--unassembled-fastq "${BUILDER_DIR}/nao_montadas_R1.fq.gz" --unassembled-fastq "${BUILDER_DIR}/nao_montadas_R2.fq.gz"
+    --unassembled-max-reads "${UNASSEMBLED_MAX_READS:-250000}")
   log_info "Saída do Builder validada e preparada: contigs=${ASSEMBLY_CONTIGS}, curtos_50_199=${BUILDER_SHORT_FASTA} (status=${BUILDER_STATUS:-})"
 elif [[ "$INPUT_MODE" == "READS" && $SHORT_READ_COUNT -gt 0 && $MAXIMUM_READ_LENGTH -le 20 && $VELVET_K -gt $MAXIMUM_READ_LENGTH && -z "$ADVANCED_KMERS" && -z "${SPADES_PARAMS:-}" ]]; then
   # The default SPAdes k-mer setup starts above this length; Velvet's

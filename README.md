@@ -151,7 +151,7 @@ Details: [docs/validacao.md](docs/validacao.md) (PT).
 ## Related software
 
 - **Gene-In Desktop** (Windows installer, in preparation): runs this pipeline in a WSL2 distribution that the app manages. Its engine is a separate build (`2.0.2+desktop`) with extra features (graded evidence, the Builder assembler); cite the Desktop version and commit when you use it.
-- **Gene-In Builder** (MIT): host and contaminant filtering plus MEGAHIT assembly, whose output can be passed to Gene-In. Integrated in the Desktop as an optional assembler; with this repository it is used by hand.
+- **Gene-In Builder** (MIT): host and contaminant filtering plus MEGAHIT assembly, whose output can be passed to Gene-In. Integrated in the Desktop as an optional assembler; with this repository, pass its output folder with `genein run --builder-dir`. Contigs, fragments and unassembled reads (whole, from 20 bp) are searched; the restricted fragments (< 50 bp) are only counted.
 
 ## Citation
 
