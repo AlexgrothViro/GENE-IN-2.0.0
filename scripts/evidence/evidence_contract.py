@@ -117,6 +117,15 @@ def _nonnegative_metric(value: object, context: str) -> float:
     return number
 
 
+def _accept_unmeasured(metric: object, message: str, *, legacy_zero: bool) -> None:
+    """Unmeasured coverage is null; documents before 2.1.0 wrote 0 and stay readable."""
+    if metric is None:
+        return
+    if legacy_zero and not isinstance(metric, bool) and metric == 0:
+        return
+    raise ValueError(message)
+
+
 def _validate_public_state(execution_status: object, analysis_outcome: object,
                            evidence_level: object, *, context: str = "") -> None:
     prefix = f"{context} " if context else ""
@@ -291,6 +300,8 @@ def validate_document(
                 "primary metrics missing fields: " + ", ".join(sorted(missing_metrics))
             )
         for name in required_metrics:
+            if name == "total_nonredundant_reference_bp" and metrics[name] is None:
+                continue  # unmeasured coverage (missing coordinates), checked below
             _nonnegative_metric(metrics[name], f"metrics.{name}")
         if metrics["candidate_count"] != len(value["candidates"]):
             raise ValueError("metrics.candidate_count does not match candidates")
@@ -298,6 +309,8 @@ def validate_document(
         revision = value["scientific_revision"]
         if revision not in {SCIENCE_REVISION_V1, SCIENCE_REVISION}:
             raise ValueError("unsupported scientific revision")
+        # Before 2.1.0, unmeasured reference coverage was written as 0.
+        legacy_zero = revision != SCIENCE_REVISION
         if revision == SCIENCE_REVISION_V1 and value["analysis_outcome"] == "CANDIDATES_FOR_REVIEW":
             raise ValueError("CANDIDATES_FOR_REVIEW requires the 2.1.0 scientific revision")
         if value.get("evidence_label") != evidence_label(value):
@@ -349,11 +362,27 @@ def validate_document(
                 if any(start < 1 or end < start or (row.get("reference_length") and end > row["reference_length"]) for start, end in positions):
                     raise ValueError("invalid reference coverage coordinates")
                 actual[key] = interval_size(positions)
-                if row["aligned_reference_bp"] != actual[key]:
+                if row.get("status") == "NOT_EVALUATED":
+                    _accept_unmeasured(
+                        row["aligned_reference_bp"],
+                        "unmeasured reference coverage must be null",
+                        legacy_zero=legacy_zero,
+                    )
+                    if actual[key] != 0:
+                        raise ValueError("NOT_EVALUATED reference coverage must not contain intervals")
+                elif row["aligned_reference_bp"] != actual[key]:
                     raise ValueError("reference coverage count does not match intervals")
                 if interval_size([*positions, *expected_intervals.get(key, [])]) != actual[key]:
                     raise ValueError("reference coverage union does not match candidates")
-            if actual != expected_bases or sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
+            if actual != expected_bases:
+                raise ValueError("nonredundant reference bases do not match candidate union")
+            if metrics.get("reference_coverage_status") == "NOT_EVALUATED":
+                _accept_unmeasured(
+                    metrics["total_nonredundant_reference_bp"],
+                    "unmeasured nonredundant reference bases must be null",
+                    legacy_zero=legacy_zero,
+                )
+            elif sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
                 raise ValueError("nonredundant reference bases do not match candidate union")
     return value
 

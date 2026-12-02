@@ -237,7 +237,7 @@ def reference_coverage(candidates):
             "reference_id": reference, "segment": segment,
             "reference_length": entry["length"] or None,
             "reference_intervals": format_intervals(entry["intervals"]),
-            "aligned_reference_bp": interval_size(entry["intervals"]),
+            "aligned_reference_bp": interval_size(entry["intervals"]) if measured else None,
             "status": "PARTIAL" if measured and entry["missing"] else "AVAILABLE" if measured else "NOT_EVALUATED",
         })
     return output
@@ -488,6 +488,16 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         )
     gates: list[dict] = []
 
+    reference_coverage_status = (
+        "NO_ELIGIBLE_REFERENCE" if not aligned_references
+        else "NOT_EVALUATED" if all(r["status"] == "NOT_EVALUATED" for r in aligned_references)
+        else "AVAILABLE" if all(r["status"] == "AVAILABLE" for r in aligned_references)
+        else "PARTIAL"
+    )
+    # Missing coordinates are not measured: null, never an invented zero.
+    total_nonredundant_reference_bp = None if reference_coverage_status == "NOT_EVALUATED" else sum(
+        item["aligned_reference_bp"] for item in aligned_references if item["status"] != "NOT_EVALUATED"
+    )
     metrics = {
         "candidate_count": len(candidates),
         "available_candidate_count": len(candidates),
@@ -496,13 +506,8 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         "qualification_status": "QUALIFIED" if qualified else "NOT_QUALIFIED",
         "qualification_rule": qualification_rule,
         "exploratory_candidate_count": len(exploratory),
-        "total_nonredundant_reference_bp": sum(item["aligned_reference_bp"] for item in aligned_references),
-        "reference_coverage_status": (
-            "NO_ELIGIBLE_REFERENCE" if not aligned_references
-            else "NOT_EVALUATED" if all(r["status"] == "NOT_EVALUATED" for r in aligned_references)
-            else "AVAILABLE" if all(r["status"] == "AVAILABLE" for r in aligned_references)
-            else "PARTIAL"
-        ),
+        "total_nonredundant_reference_bp": total_nonredundant_reference_bp,
+        "reference_coverage_status": reference_coverage_status,
         "unique_templates": max((item["unique_templates"] for item in matched_support), default=0),
         "distinct_starts": max((item["distinct_starts"] for item in matched_support), default=0),
         "proper_pair_templates": max((item["proper_pair_templates"] for item in matched_support), default=0),

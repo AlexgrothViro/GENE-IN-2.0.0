@@ -99,9 +99,29 @@ class ScientificCorrectionsTests(unittest.TestCase):
 
     def test_missing_coordinates_are_not_invented_from_covered_count(self):
         value = run([locus(intervals="")], [])
-        self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 0)
+        self.assertIsNone(value["metrics"]["total_nonredundant_reference_bp"])  # coordenadas ausentes = não medido (null)
+        self.assertIsNone(value["reference_coverage"]["by_reference"][0]["aligned_reference_bp"])
         self.assertEqual(value["metrics"]["reference_coverage_status"], "NOT_EVALUATED")
         self.assertEqual(value["reference_coverage"]["by_reference"][0]["status"], "NOT_EVALUATED")
+        validate_document(value)
+        from report_details import render_details
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIn("| não avaliado | NOT_EVALUATED |", render_details(directory, value))
+
+    def test_unmeasured_coverage_written_as_zero_is_rejected_only_in_new_documents(self):
+        value = run([locus(intervals="")], [])
+        zero = copy.deepcopy(value)
+        zero["metrics"]["total_nonredundant_reference_bp"] = 0
+        with self.assertRaisesRegex(ValueError, "must be null"):
+            validate_document(zero)
+        zero["reference_coverage"]["by_reference"][0]["aligned_reference_bp"] = 0
+        with self.assertRaisesRegex(ValueError, "must be null"):
+            validate_document(zero)
+        # A 2.0.x document (scientific_revision v1) wrote 0 there and stays readable.
+        from evidence_contract import _accept_unmeasured
+        _accept_unmeasured(0, "x", legacy_zero=True)
+        with self.assertRaises(ValueError):
+            _accept_unmeasured(0, "x", legacy_zero=False)
 
     def test_invalid_coordinates_or_inconsistent_reference_lengths_fail(self):
         for interval in ("0-20", "20-10", "90-110"):

@@ -20,6 +20,7 @@ Motivo: a revisão pré-lançamento de 02/12/2026 (amostra sintética suja com h
 | Leitura isolada | Uma leitura não montada ou resgatada podia levar a `DETECTED` | Só com ≥ `minimum_unique_templates` e ≥ `minimum_distinct_starts_shotgun` no remapeamento; senão `REVIEW` (trava de `8698c92`, agora ligada também no lote) |
 | `support.minimum_unique_templates` | 3, sem uso | 2, usado na trava acima (o mesmo número do Desktop) |
 | Cobertura principal sem referência elegível | 0 pb, `reference_coverage_status` `NOT_EVALUATED` | 0 pb, `NO_ELIGIBLE_REFERENCE` (igual no Desktop) |
+| Cobertura com coordenadas ausentes | 0 pb, um zero que não foi medido | `null` (não medido) em `total_nonredundant_reference_bp` e em `aligned_reference_bp`, como no Desktop; o relatório mostra "não avaliado". Documentos 2.0.x com 0 continuam legíveis |
 
 - Também: a mensagem de categoria inválida em `subject_labels` lista as categorias aceitas; o relatório mostra a qualificação da amostra e quantos loci ficaram exploratórios; o painel e as métricas de validação conhecem `REVIEW`.
 - Os IDs das rodadas de validação 2–4 (`config/experimental/validation/pipeline_round*_parameter_sets.json`) mudam, porque o perfil de base agora tem 2 templates; o mapeamento é um para um.
