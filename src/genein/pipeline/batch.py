@@ -162,7 +162,7 @@ class Batch:
                           f"(run {child_id} ausente); desfecho no recibo externo da amostra.")
 
         for stage_id in ("quality_control", "assembly", "initial_blast", "hsp_aggregation",
-                         "locus_building", "competitive_search", "read_remapping", "coverage"):
+                         "competitive_search", "locus_building", "read_remapping", "coverage"):
             self.stage(stage_id, "done", "Concluído nos runs-filhos transacionais.")
         metrics = self.staging / "work/metrics.tsv"
         measured = metrics_root(

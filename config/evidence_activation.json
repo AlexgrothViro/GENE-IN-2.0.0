@@ -4,7 +4,7 @@
   "status": "ACTIVE",
   "target_profile": {
     "profile_id": "open-analysis",
-    "profile_version": "3.0",
-    "expected_profile_sha256": "2f69e4c2463ab779355fd709718786001fbe31866560240ad1c9d7334d41ec00"
+    "profile_version": "3.1",
+    "expected_profile_sha256": "cce27a4ee719d5bae9f479a21ba95d2c5618c59937088d2fa98ab790b841ad6d"
   }
 }

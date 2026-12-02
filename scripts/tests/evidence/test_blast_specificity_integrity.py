@@ -164,14 +164,15 @@ class BlastSpecificityIntegrityTests(unittest.TestCase):
             "query_ids": "q",
             "orientation": "+",
             "task": "blastn",
-            "covered_reference_bp": "20",
-            "max_query_length": "100",
-            "max_query_covered_bp": "20",
-            "reference_intervals": "1-20",
+            "covered_reference_bp": "200",
+            "max_query_length": "200",
+            "max_query_covered_bp": "200",
+            "reference_intervals": "1-200",
         }
         competitive = {
             "qseqid": "q",
             "task": "blastn",
+            "target_sseqid": "virus",
             "specificity_status": "TARGET_SPECIFIC",
         }
         result = classify(

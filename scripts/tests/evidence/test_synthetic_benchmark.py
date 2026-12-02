@@ -62,8 +62,11 @@ class SyntheticBenchmarkTests(unittest.TestCase):
                     False,
                 )
                 candidate = result["candidates"][0]
-                self.assertEqual(result["evidence_level"], "DETECTED")
-                self.assertEqual(result["reported_conclusion"], "EVIDENCE_RECOVERED")
+                # 2.1.0: one fragment of 20-100 bp is a candidate for review; the
+                # sample does not qualify for DETECTED with a single short locus.
+                self.assertEqual(result["evidence_level"], "REVIEW")
+                self.assertEqual(result["reported_conclusion"], "CANDIDATES_FOR_REVIEW")
+                self.assertEqual(candidate["qualification_status"], "NOT_QUALIFIED")
                 self.assertEqual(
                     candidate["candidate_class"],
                     "EXPLORATORY_FRAGMENT" if length < 50 else "LOCUS_CANDIDATE",

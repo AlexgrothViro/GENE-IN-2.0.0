@@ -139,7 +139,12 @@ def validate_tsv(
                 # The review adds per-reference competition to Alpha.2. Old
                 # committed tables remain readable; their best-reference-only
                 # evidence never qualifies other references or species.
-                optional_extension = {"target_evidence_json"} if path.name == "competitive_hits.tsv" else set()
+                # 2.1.0 adds locus_class; loci from earlier runs have no class
+                # and are classified the same way when read.
+                optional_extension = {
+                    "competitive_hits.tsv": {"target_evidence_json"},
+                    "locus_evidence.tsv": {"locus_class"},
+                }.get(path.name, set())
                 missing = sorted(required_set - optional_extension - set(header))
                 if missing:
                     raise ValueError(f"missing required TSV columns: {', '.join(missing)}")

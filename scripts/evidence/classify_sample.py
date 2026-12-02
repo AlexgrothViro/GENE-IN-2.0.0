@@ -14,7 +14,9 @@ try:
         load_public_activation_policy,
         policy_identity,
     )
-    from .evidence_contract import PIPELINE_VERSION, SCHEMA_VERSION, validate_document
+    from .evidence_contract import (
+        CONTROL_PASS, PIPELINE_VERSION, SCHEMA_VERSION, SCIENCE_REVISION, labels_for_control, validate_document,
+    )
 except ImportError:
     from common import as_float, as_int, format_intervals, interval_size, parse_intervals, read_tsv, write_json_atomic
     from activation_policy import (
@@ -23,7 +25,9 @@ except ImportError:
         load_public_activation_policy,
         policy_identity,
     )
-    from evidence_contract import PIPELINE_VERSION, SCHEMA_VERSION, validate_document
+    from evidence_contract import (
+        CONTROL_PASS, PIPELINE_VERSION, SCHEMA_VERSION, SCIENCE_REVISION, labels_for_control, validate_document,
+    )
 
 
 def _required_section(thresholds: dict, name: str) -> dict:
@@ -63,9 +67,6 @@ def _candidate_key(locus: dict) -> tuple[str, str, str]:
     )
 
 
-SCIENCE_REVISION = "scientific_review_20261005_v1"
-
-
 def _combined_status(statuses):
     if statuses and all(status == "TARGET_SPECIFIC" for status in statuses):
         return "TARGET_SPECIFIC"
@@ -74,6 +75,92 @@ def _combined_status(statuses):
     if any(status in {"AMBIGUOUS", "NON_TARGET_BEST"} for status in statuses):
         return "AMBIGUOUS"
     return "NOT_EVALUATED"
+
+
+# Smallest aligned span that is put up for human review (the collector's lower
+# bound for short fragments). Shorter hits, and hits whose best match is a
+# non-target, are only listed as exploratory (2.1.0).
+MINIMUM_REVIEW_BP = 20
+
+
+def _dominant_status(locus: dict, query_ids: list[str], statuses: list[str]) -> str:
+    """Status of the query that covers most of the query side in a class-split locus.
+
+    Loci built by 2.1.0 never mix classes, so one long target hit is no longer
+    pulled down by short hits of other queries on the same stretch.
+    """
+    covered: dict[str, int] = {}
+    for item in filter(None, str(locus.get("query_intervals") or "").split("|")):
+        query_id, _, intervals = item.rpartition(":")
+        covered[query_id] = interval_size(parse_intervals(intervals))
+    ranked = sorted(zip(query_ids, statuses), key=lambda pair: (-covered.get(pair[0], 0), pair[0]))
+    return ranked[0][1] if ranked else "NOT_EVALUATED"
+
+
+def only_unsupported_read_level_evidence(
+    candidates: list[dict],
+    fragments: list[dict] | None,
+    minimum_templates: int,
+    minimum_distinct_starts: int,
+) -> bool:
+    """True when every candidate query is read_level and no candidate has remapping support.
+
+    Support means at least ``minimum_templates`` independent templates and
+    ``minimum_distinct_starts`` distinct starts (support thresholds of the
+    profile). A single unassembled or rescued read can come from index hopping
+    or carry-over, so it never makes a sample DETECTED on its own.
+    """
+    if not candidates or not fragments:
+        return False
+    read_level_only: dict[str, bool] = {}
+    for row in fragments:
+        query = str(row.get("qseqid") or "")
+        if not query:
+            continue
+        tokens = {part.strip() for part in str(row.get("assembly_method") or "").lower().split(",") if part.strip()}
+        is_read_level = tokens == {"read_level"}
+        read_level_only[query] = is_read_level and read_level_only.get(query, True)
+    queries = [query for candidate in candidates for query in (candidate.get("query_ids") or [])]
+    if not queries or any(not read_level_only.get(query, False) for query in queries):
+        return False
+    for candidate in candidates:
+        support = candidate.get("support") or {}
+        if (
+            support.get("status") == "SUPPORT_AVAILABLE"
+            and as_int(support.get("unique_templates")) >= minimum_templates
+            and as_int(support.get("distinct_starts")) >= minimum_distinct_starts
+        ):
+            return False
+    return True
+
+
+def qualification(eligible: list[dict], evidence_cfg: dict) -> tuple[bool, str]:
+    """Sample-level rule of 2.1.0 over eligible loci (>= minimum_candidate_bp, best hit on a target).
+
+    (a) on one reference, at least ``multi_locus_minimum`` loci whose union
+    covers at least ``multi_locus_total_bp``; or (b) one TARGET_SPECIFIC locus
+    covering at least ``multi_locus_total_bp`` of the reference, or with
+    ``breadth_1x`` at least ``genome_breadth_1x``. Loci are counted per
+    reference so that one query hitting two related references is not two loci.
+    """
+    minimum_loci = as_int(evidence_cfg["multi_locus_minimum"])
+    minimum_bp = as_int(evidence_cfg["multi_locus_total_bp"])
+    minimum_breadth = as_float(evidence_cfg["genome_breadth_1x"])
+    by_reference: dict[tuple[str, str], list[dict]] = {}
+    for candidate in eligible:
+        by_reference.setdefault((candidate["reference_id"], candidate["segment"]), []).append(candidate)
+    for loci in by_reference.values():
+        union = interval_size([interval for item in loci for interval in parse_intervals(item["reference_intervals"])])
+        if len(loci) >= minimum_loci and union >= minimum_bp:
+            return True, "MULTI_LOCUS"
+    for candidate in eligible:
+        if candidate["specificity_status"] == "TARGET_SPECIFIC" and (
+            candidate["covered_reference_bp"] >= minimum_bp
+            or (candidate["coverage"]["status"] == "AVAILABLE"
+                and candidate["coverage"]["breadth_1x"] >= minimum_breadth)
+        ):
+            return True, "SINGLE_SPECIFIC_LOCUS"
+    return False, "NOT_QUALIFIED"
 
 
 def _reference_competition(rows):
@@ -149,7 +236,8 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
              provenance: dict | None = None, run_id: str | None = None,
              policy: dict | None = None,
              assembly_concordance: dict | None = None,
-             historical_compatibility: str | None = None) -> dict:
+             historical_compatibility: str | None = None,
+             fragments: list[dict] | None = None) -> dict:
     if not isinstance(shadow, bool):
         raise ValueError("shadow_mode must be boolean")
     if historical_compatibility is not None:
@@ -171,6 +259,7 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
     thresholds = active_policy["thresholds"]
     locus_cfg = _required_section(thresholds, "locus")
     evidence_cfg = _required_section(thresholds, "sample_evidence")
+    support_cfg = _required_section(thresholds, "support")
     parameters = provenance.get("parameters", {}) if isinstance(provenance, dict) else {}
     resolved_run_id = str(run_id or parameters.get("run_id") or provenance.get("run_id") or f"untracked-{sample}")
     comp_by_query = _reference_competition(competitive)
@@ -189,7 +278,10 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
                        for query_id in query_ids]
         query_statuses = [item.get("specificity_status", "NOT_EVALUATED") for item in competition]
         all_specificity.extend(query_statuses)
-        specificity_status = _combined_status(query_statuses)
+        locus_class = str(locus.get("locus_class") or "")
+        specificity_status = (
+            _dominant_status(locus, query_ids, query_statuses) if locus_class else _combined_status(query_statuses)
+        )
         taxonomic_statuses = [item.get("taxonomic_status", "NOT_EVALUATED") for item in competition]
         taxonomic_status = (
             "PANEL_TAXON_PREFERRED" if taxonomic_statuses and all(s == "PANEL_TAXON_PREFERRED" for s in taxonomic_statuses)
@@ -248,6 +340,7 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
                 "max_window_depth_fraction": as_float(covered.get("max_window_depth_fraction")) if covered else 0.0,
             },
             "assembly_support": assembly_support,
+            "locus_class": locus_class,
         })
 
     specificity_status = _combined_status(all_specificity)
@@ -262,9 +355,47 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         candidate["promotion_status"] = "AVAILABLE"
         candidate["blocking_reasons"] = []
         candidate["availability_status"] = "AVAILABLE_FOR_REVIEW"
-        candidate["qualification_status"] = "NOT_EVALUATED"
+        candidate["qualification_status"] = "NOT_QUALIFIED"
+        if not candidate["locus_class"]:
+            # Loci from before 2.1.0 carry no class; derive it the same way.
+            candidate["locus_class"] = (
+                "EXPLORATORY" if candidate["candidate_class"] == "EXPLORATORY_FRAGMENT"
+                else "NON_TARGET_BEST" if candidate["specificity_status"] == "NON_TARGET_BEST"
+                else "ELIGIBLE"
+            )
 
-    candidates = evaluated_candidates
+    # 2.1.0: hits shorter than MINIMUM_REVIEW_BP and hits whose best match is
+    # a non-target never count toward the verdict or the main reference
+    # coverage; they stay listed as exploratory. Every other locus is a
+    # candidate for review. The sample qualifies (and can reach DETECTED with a
+    # validated control) only through its loci of at least minimum_candidate_bp.
+    candidates = [
+        item for item in evaluated_candidates
+        if item["candidate_bp"] >= MINIMUM_REVIEW_BP
+        and item["locus_class"] != "NON_TARGET_BEST" and item["specificity_status"] != "NON_TARGET_BEST"
+    ]
+    qualifying_pool = [
+        item for item in candidates
+        if item["candidate_class"] == "LOCUS_CANDIDATE" and item["locus_class"] in {"ELIGIBLE", ""}
+    ]
+    qualified, qualification_rule = qualification(qualifying_pool, evidence_cfg)
+    qualifying_ids = {item["candidate_id"] for item in qualifying_pool} if qualified else set()
+    for item in candidates:
+        item["qualification_status"] = "QUALIFIED" if item["candidate_id"] in qualifying_ids else "NOT_QUALIFIED"
+    candidate_ids = {item["candidate_id"] for item in candidates}
+    exploratory = [
+        {**item, "qualification_status": "NOT_QUALIFIED",
+         "exploratory_reason": "SHORT_ALIGNMENT" if item["candidate_bp"] < MINIMUM_REVIEW_BP else "NON_TARGET_BEST"}
+        for item in evaluated_candidates if item["candidate_id"] not in candidate_ids
+    ]
+    unsupported_read_only = only_unsupported_read_level_evidence(
+        candidates, fragments,
+        as_int(support_cfg.get("minimum_unique_templates"), 2),
+        as_int(support_cfg.get("minimum_distinct_starts_shotgun"), 2),
+    )
+    if candidates:
+        # The sample-level status describes the loci that decide the verdict.
+        specificity_status = _combined_status([item["specificity_status"] for item in candidates])
     aligned_references = reference_coverage(candidates)
     matched_support = [item["support"] for item in candidates]
     matched_coverage = [
@@ -282,10 +413,30 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         coverage_status = "COVERAGE_AVAILABLE" if coverage_passes else "INSUFFICIENT_COVERAGE"
     else:
         coverage_status = "COVERAGE_UNAVAILABLE"
-    analysis_outcome = "EVIDENCE_RECOVERED" if candidates else "NO_EVIDENCE_RECOVERED"
+    analysis_outcome, evidence_level = labels_for_control(
+        control_status, has_candidates=bool(candidates), qualified=qualified,
+        only_unsupported_read_level=unsupported_read_only,
+    )
     caveats = [*support_caveats, *coverage_caveats]
     if candidates:
-        caveats.append("Candidatos recuperados para triagem humana; DETECTED é o código de recuperação, não confirmação de origem viral ou espécie.")
+        caveats.append(
+            "Candidatos para triagem humana. DETECTED exige loci qualificados e controle validado; "
+            "nenhum nível confirma origem viral, espécie ou diagnóstico."
+        )
+        if not qualified:
+            caveats.append(
+                "Nenhum conjunto de loci atinge a regra da amostra (um locus específico do alvo com pelo menos "
+                f"{as_int(evidence_cfg['multi_locus_total_bp'])} pb, ou {as_int(evidence_cfg['multi_locus_minimum'])} "
+                f"loci na mesma referência somando {as_int(evidence_cfg['multi_locus_total_bp'])} pb); "
+                "os candidatos ficam para revisão e o rótulo da execução permanece REVIEW."
+            )
+        elif evidence_level == "REVIEW" and unsupported_read_only:
+            caveats.append(
+                "A única evidência vem de leituras não montadas ou resgatadas sem múltiplos templates "
+                "independentes confirmados por remapeamento; o rótulo da execução permanece REVIEW."
+            )
+        elif evidence_level == "REVIEW":
+            caveats.append("Sem controle validado, o rótulo da execução permanece REVIEW.")
         if specificity_status == "NON_TARGET_BEST":
             caveats.append("O melhor alinhamento competitivo é de um não alvo; os candidatos permanecem disponíveis como sinais não confirmados.")
         elif specificity_status != "TARGET_SPECIFIC":
@@ -294,11 +445,16 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
             caveats.append("Suporte por reads não foi medido para todos os candidatos; zero em métricas indisponíveis não representa uma medição.")
         if any(c["support"]["status"] == "SUPPORT_AVAILABLE" and c["support"]["unique_templates"] == 0 for c in candidates):
             caveats.append("Há candidato com suporte medido e zero templates independentes registrados.")
-        if control_status not in {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED", "CONTROL_NOT_APPLICABLE"}:
+        if control_status not in CONTROL_PASS:
             caveats.append("Controles ausentes ou com ressalvas; a recuperação não constitui confirmação biológica.")
         caveats.append("A atribuição taxonômica é condicionada ao painel e aos hits reportados; preferência no painel não confirma espécie.")
         if any(r["status"] != "AVAILABLE" for r in aligned_references):
             caveats.append("Intervalos de referência ausentes: a união de bases alinhadas está incompleta ou não foi medida.")
+    if exploratory:
+        caveats.append(
+            f"{len(exploratory)} locus(i) exploratório(s) (alinhamento abaixo de {MINIMUM_REVIEW_BP} pb ou melhor "
+            "hit fora do alvo) ficam listados à parte e não entram no veredito nem na cobertura principal."
+        )
     if analysis_outcome == "NO_EVIDENCE_RECOVERED":
         # A negative computational result is not a biological claim: it
         # reports what this analysis did not recover, not that the target is
@@ -314,8 +470,10 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         "candidate_count": len(candidates),
         "available_candidate_count": len(candidates),
         "promotion_eligible_candidate_count": 0,
-        "qualifying_loci": 0,
-        "qualification_status": "NOT_EVALUATED",
+        "qualifying_loci": len(qualifying_ids),
+        "qualification_status": "QUALIFIED" if qualified else "NOT_QUALIFIED",
+        "qualification_rule": qualification_rule,
+        "exploratory_candidate_count": len(exploratory),
         "total_nonredundant_reference_bp": sum(item["aligned_reference_bp"] for item in aligned_references),
         "reference_coverage_status": (
             "NOT_EVALUATED" if not aligned_references or all(r["status"] == "NOT_EVALUATED" for r in aligned_references)
@@ -341,7 +499,7 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         "run_id": resolved_run_id,
         "execution_status": "done",
         "analysis_outcome": analysis_outcome,
-        "evidence_level": "DETECTED" if candidates else "NO_SIGNAL",
+        "evidence_level": evidence_level,
         "shadow_mode": shadow,
         "reported_conclusion": (
             analysis_outcome
@@ -349,6 +507,7 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
             else conclusion_for(active_policy, analysis_outcome)
         ),
         "candidates": candidates,
+        "exploratory_candidates": exploratory,
         "caveats": list(dict.fromkeys(caveats)),
         "promotion_gates": gates,
         "specificity": {"status": specificity_status},
@@ -362,11 +521,20 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
         "controls": {"status": control_status, "metrics": {}},
         "provenance": provenance,
         "scientific_revision": SCIENCE_REVISION,
-        "evidence_label": "Candidatos recuperados" if candidates else "Nenhum candidato recuperado",
+        "evidence_label": (
+            "Candidatos recuperados" if analysis_outcome == "EVIDENCE_RECOVERED"
+            else "Candidatos para revisão" if analysis_outcome == "CANDIDATES_FOR_REVIEW"
+            else "Nenhum candidato recuperado"
+        ),
         "reference_coverage": {
             "unit": "UNION_REFERENCE_POSITIONS_PER_REFERENCE_SEGMENT",
             "biological_origin_confirmed": False,
             "by_reference": aligned_references,
+        },
+        "exploratory_reference_coverage": {
+            "unit": "UNION_REFERENCE_POSITIONS_PER_REFERENCE_SEGMENT",
+            "counted_in_verdict": False,
+            "by_reference": reference_coverage(exploratory),
         },
         "library_mode": library_mode,
         "metrics": metrics,
@@ -411,6 +579,7 @@ def main() -> None:
     policy_group.add_argument("--experimental-activation-policy")
     parser.add_argument("--profiles")
     parser.add_argument("--assembly-concordance")
+    parser.add_argument("--fragments", help="fragment_evidence.tsv: lets a sample backed only by unsupported reads stay at REVIEW")
     args = parser.parse_args()
     read_support = read_tsv(args.read_support) if args.read_support and Path(args.read_support).stat().st_size else []
     coverage = read_tsv(args.coverage) if args.coverage and Path(args.coverage).stat().st_size else []
@@ -433,6 +602,7 @@ def main() -> None:
         args.sample, read_tsv(args.loci), read_tsv(args.competitive), read_support, coverage,
         args.control_status, args.library_mode, policy["shadow_mode"],
         provenance, args.run_id, policy, assembly_concordance,
+        fragments=read_tsv(args.fragments) if args.fragments else None,
     )
     write_json_atomic(args.out, result)
 

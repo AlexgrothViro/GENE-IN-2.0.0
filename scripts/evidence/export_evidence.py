@@ -55,6 +55,11 @@ def render(
     coverage = data["coverage"].get("status", "NOT_EVALUATED")
     controls = data["controls"].get("status", "NOT_EVALUATED")
     candidates = data.get("candidates", [])
+    exploratory = data.get("exploratory_candidates") or []
+    metrics = data.get("metrics") or {}
+    qualification = metrics.get("qualification_status", "NOT_EVALUATED")
+    if metrics.get("qualification_rule") and qualification == "QUALIFIED":
+        qualification = f"{qualification} ({metrics['qualification_rule']})"
     caveats = list(data["caveats"])
     if candidates:
         caveats.insert(0, "As sequências estão disponíveis para triagem humana; recuperação não confirma origem viral nem espécie.")
@@ -65,6 +70,11 @@ def render(
         f"classe `{item.get('candidate_class', 'NOT_EVALUATED')}`"
         for item in candidates
     ) or "- Nenhum candidato recuperado nas condições avaliadas."
+    if exploratory:
+        candidate_lines += (
+            f"\n\n{len(exploratory)} locus(i) exploratório(s) em `exploratory_candidates` (alinhamento abaixo de "
+            "20 pb ou melhor hit fora do alvo); não entram no veredito nem na cobertura principal."
+        )
     mode_notice = "**ANÁLISE:** resultados calculados com os parâmetros configurados."
     details = ""
     detailed_artifacts = False
@@ -84,6 +94,8 @@ def render(
         f"## Candidatos medidos\n\n{candidate_lines}"
         if not detailed_artifacts
         else "## Candidatos\n\nOs candidatos recuperados e suas métricas aparecem na tabela por locus abaixo."
+        + (f"\n\n{len(exploratory)} locus(i) exploratório(s) ficam em `exploratory_candidates` e fora do veredito."
+           if exploratory else "")
     )
     return f"""# Gene-In 2.0 — relatório de evidência — {data['sample_id']}
 
@@ -98,6 +110,7 @@ def render(
 | Resultado da análise | `{public_review_label(data['analysis_outcome'])}` |
 | Recuperação | {evidence_label(data)} |
 | Rótulo para revisão | `{public_review_label(data['evidence_level'])}` (não representa confirmação viral) |
+| Qualificação da amostra | `{qualification}` |
 | Especificidade no painel | `{specificity}` |
 | Cobertura | `{coverage}` |
 | Controles | `{controls}` |

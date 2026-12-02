@@ -84,8 +84,10 @@ def validate_thresholds(data: object) -> dict:
         ("phylogeny", "maximum_gap_fraction", 0, 1),
     ):
         number(section, key, low, high)
-    if not isinstance(data["controls"]["uncontrolled_maximum"], str) or not data["controls"]["uncontrolled_maximum"].strip():
-        raise ValueError("thresholds.controls.uncontrolled_maximum must be a non-empty string")
+    if data["controls"]["uncontrolled_maximum"] != "REVIEW":
+        # 2.1.0: a sample without a validated control is reported at REVIEW at most
+        # (evidence_contract.labels_for_control); no other ceiling is implemented.
+        raise ValueError("thresholds.controls.uncontrolled_maximum must be REVIEW")
     return data
 
 

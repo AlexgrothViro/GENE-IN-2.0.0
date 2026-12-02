@@ -1,5 +1,28 @@
 # Histórico de entregas
 
+## 2026-12-02 — 2.1.0: regras de decisão corrigidas depois da revisão pré-lançamento
+
+Motivo: a revisão pré-lançamento de 02/12/2026 (amostra sintética suja com hospedeiro, bactéria e vírus divergente em 5%, e controle negativo sujo) mostrou o controle negativo como `DETECTED`, com bases "cobertas" por hits acidentais de 12–20 pb, e contigs virais limpos como `NON_TARGET_BEST`/`AMBIGUOUS`. Revisão científica `scientific_review_20261202_v1`; perfil `open-analysis` 3.0 → 3.1. Execuções anteriores mantêm a revisão e o perfil com que foram feitas.
+
+| Regra | Antes (2.0.2) | Agora (2.1.0) |
+|---|---|---|
+| Cobertura na competição | Recusa se `|qcov alvo − qcov competidor|` > 5 pp, inclusive quando o alvo cobre mais | Recusa só se o competidor cobre mais de 5 pp além do alvo (`qcov_difference_abs_pp` fica como informação) |
+| Alvo sem competidor | Sempre `NOT_EVALUATED` | `TARGET_SPECIFIC` com a flag informativa `NO_COMPETITOR_HIT_WITH_BACKGROUND` se o banco tem `HOST`, `KNOWN_CONTAMINANT`, `NEAR_NON_TARGET_VIRUS` ou `VECTOR_ADAPTER` e a busca foi completa; senão `NOT_EVALUATED` |
+| Ordem do Evidence | Loci antes da competição | Competição antes dos loci (`competitive_hits.py` só lê `fragment_evidence.tsv`) |
+| Loci | Agrupados só por referência, segmento, fita e tarefa | Também por classe da query naquela referência: elegível, melhor hit não-alvo, ou alinhamento < `minimum_candidate_bp` (50 pb). Nova coluna `locus_class`; loci antigos sem ela continuam válidos |
+| Status do locus | Um `NON_TARGET_BEST` em qualquer query rebaixava o locus inteiro | Segue a query que cobre mais do locus |
+| Candidatos e cobertura principal | Todos os loci de alvo, inclusive hits de 12 pb e de melhor hit não-alvo | Loci a partir de 20 pb cujo melhor hit é um alvo; os demais vão para `exploratory_candidates` e `exploratory_reference_coverage` |
+| Veredito | `DETECTED` sempre que havia candidato, com qualquer controle | `NO_SIGNAL` sem candidatos; `REVIEW` (`CANDIDATES_FOR_REVIEW`) quando a amostra não qualifica, sem controle validado ou só com leituras sem suporte; `DETECTED` só com amostra qualificada e controle validado |
+| Qualificação da amostra | Não avaliada (`multi_locus_*` validados mas sem uso) | Um locus `TARGET_SPECIFIC` com ≥ `multi_locus_total_bp` (150 pb) ou `breadth_1x` ≥ 0,2; ou ≥ `multi_locus_minimum` (2) loci na mesma referência somando ≥ 150 pb |
+| Controle validado | `CONTROL_BELOW_SAMPLE`, `CONTROL_NOT_DETECTED` e `CONTROL_NOT_APPLICABLE` | Sem `CONTROL_NOT_APPLICABLE`; `controls.uncontrolled_maximum` passa a `REVIEW` e é conferido |
+| Leitura isolada | Uma leitura não montada ou resgatada podia levar a `DETECTED` | Só com ≥ `minimum_unique_templates` e ≥ `minimum_distinct_starts_shotgun` no remapeamento; senão `REVIEW` (trava de `8698c92`, agora ligada também no lote) |
+| `support.minimum_unique_templates` | 3, sem uso | 2, usado na trava acima (o mesmo número do Desktop) |
+
+- Também: a mensagem de categoria inválida em `subject_labels` lista as categorias aceitas; o relatório mostra a qualificação da amostra e quantos loci ficaram exploratórios; o painel e as métricas de validação conhecem `REVIEW`.
+- Os IDs das rodadas de validação 2–4 (`config/experimental/validation/pipeline_round*_parameter_sets.json`) mudam, porque o perfil de base agora tem 2 templates; o mapeamento é um para um.
+- Novo teste com ferramentas reais, `scripts/tests/run_dirty_sample_regression.py` (em `make e2e`): na 2.0.2 a negativa saía `DETECTED` (86 pb); na 2.1.0 sai `NO_SIGNAL` (0 pb) e a positiva sai `REVIEW` com o contig viral `TARGET_SPECIFIC`. É teste de software com sequências sintéticas; não mede sensibilidade nem especificidade.
+- A 2.0.2 não terá DOI; a primeira release arquivada é a 2.1.0.
+
 ## 2026-12-02 — entrada do Builder, parâmetros experimentais e organização da fonte
 
 - `genein run --builder-dir` importa a pasta de saída do Gene-In Builder 1.0.0 ou 1.0.1: confere os produtos e os hashes declarados e leva contigs, fragmentos e leituras não montadas à coleta; os fragmentos restritos (< 50 pb) são contados, não buscados (PR #19). As leituras não montadas entram inteiras a partir de 20 pb, como no Gene-In Desktop (antes, só as de 20–100 pb, e as de 150 pb ficavam de fora); acima de 250.000 nenhuma é coletada e o relatório mostra `UNASSEMBLED_READS_ABOVE_LIMIT` (ajuste com `UNASSEMBLED_MAX_READS`). Elas entram no mesmo nível (`read_level`) das leituras do resgate. As leituras da amostra (`--fastq`) continuam limitadas a 20–100 pb.

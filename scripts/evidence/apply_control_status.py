@@ -51,6 +51,8 @@ def main() -> None:
             previous.get("provenance", {}),
             previous.get("run_id"),
             policy,
+            fragments=read_tsv(directory / "fragment_evidence.tsv")
+            if (directory / "fragment_evidence.tsv").is_file() else None,
         )
         result["controls"]["metrics"] = dict(status)
         result["control_metrics"] = dict(status)

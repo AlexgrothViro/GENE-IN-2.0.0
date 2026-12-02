@@ -161,9 +161,9 @@ def _run_from_cached_blast(
     from config_value import main as config_value_main  # noqa: F401
 
     stages = [
+        "competitive_search",
         "locus_building",
         "hsp_aggregation",
-        "competitive_search",
         "evidence_classification",
     ]
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -175,11 +175,31 @@ def _run_from_cached_blast(
     subprocess.run(
         [
             sys.executable,
+            str(EVIDENCE_DIR / "competitive_hits.py"),
+            "--fragments",
+            str(run_dir / "fragment_evidence.tsv"),
+            "--minimum-delta-bitscore",
+            min_delta,
+            "--maximum-qcov-difference-pp",
+            max_qcov,
+            "--search-complete",
+            "--out",
+            str(run_dir / "competitive_hits.tsv"),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            sys.executable,
             str(EVIDENCE_DIR / "build_loci.py"),
             "--fragments",
             str(run_dir / "fragment_evidence.tsv"),
             "--gap-bp",
             gap_bp,
+            "--competitive",
+            str(run_dir / "competitive_hits.tsv"),
+            "--minimum-candidate-bp",
+            str(parameters.get("locus.minimum_candidate_bp") or baseline_thresholds(repo_root)["locus"]["minimum_candidate_bp"]),
             "--out",
             str(run_dir / "locus_evidence.tsv"),
         ],
@@ -197,22 +217,6 @@ def _run_from_cached_blast(
             str(run_dir / "locus_evidence.tsv"),
             "--out",
             str(run_dir / "hsp_evidence.tsv"),
-        ],
-        check=True,
-    )
-    subprocess.run(
-        [
-            sys.executable,
-            str(EVIDENCE_DIR / "competitive_hits.py"),
-            "--fragments",
-            str(run_dir / "fragment_evidence.tsv"),
-            "--minimum-delta-bitscore",
-            min_delta,
-            "--maximum-qcov-difference-pp",
-            max_qcov,
-            "--search-complete",
-            "--out",
-            str(run_dir / "competitive_hits.tsv"),
         ],
         check=True,
     )
@@ -252,6 +256,8 @@ def _run_from_cached_blast(
             str(policy_paths["profiles"]),
             "--run-id",
             run_id,
+            "--fragments",
+            str(run_dir / "fragment_evidence.tsv"),
             "--out",
             str(run_dir / "sample_evidence.json"),
         ],
@@ -324,7 +330,7 @@ def _extract_metrics(run_path: Path, entry: dict[str, Any]) -> dict[str, Any]:
                 metrics["target_vs_neighbor_margin"] = neighbor_rows[0].get("delta_bitscore")
     category = str(entry.get("category"))
     length = int(entry.get("length_bp"))
-    analysis_recovered = metrics.get("analysis_outcome") == "EVIDENCE_RECOVERED"
+    analysis_recovered = metrics.get("analysis_outcome") in {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"}
     # classify_sample only emits TARGET_VIRUS/UNLABELED candidates, so
     # EVIDENCE_RECOVERED on a negative_control is a target-locus false positive.
     recovered = bool(analysis_recovered and category == "TARGET_VIRUS")
@@ -406,7 +412,7 @@ def execute_pipeline_sample(
     stages_reused: list[str] = []
     artifacts_reused: list[dict[str, str]] = []
     cached_run = cached_blast_run(out_dir, sample_id, parameters)
-    rerun_from = "locus_building" if cached_run is not None else "initial_blast"
+    rerun_from = "competitive_search" if cached_run is not None else "initial_blast"
     try:
         if cached_run is not None:
             stages_reused.append("initial_blast")

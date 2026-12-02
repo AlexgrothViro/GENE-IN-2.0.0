@@ -29,10 +29,18 @@ except ImportError:
 
 SCHEMA_VERSION = "2.0"
 PIPELINE_VERSION = "2.0.0-alpha.2"
-EVIDENCE_LEVELS = {"DETECTED", "NO_SIGNAL", "NOT_EVALUABLE"}
-ANALYSIS_OUTCOMES = {"EVIDENCE_RECOVERED", "NO_EVIDENCE_RECOVERED", "NOT_EVALUABLE"}
+EVIDENCE_LEVELS = {"DETECTED", "REVIEW", "NO_SIGNAL", "NOT_EVALUABLE"}
+ANALYSIS_OUTCOMES = {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW", "NO_EVIDENCE_RECOVERED", "NOT_EVALUABLE"}
+# Outcomes that carry candidates. CANDIDATES_FOR_REVIEW (2.1.0) keeps the
+# execution label at REVIEW: candidates that do not qualify the sample, no
+# validated control, or only unassembled/rescued reads without
+# independent-template support.
+RECOVERED_OUTCOMES = {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"}
+SCIENCE_REVISION_V1 = "scientific_review_20261005_v1"
+SCIENCE_REVISION = "scientific_review_20261202_v1"
 EXECUTION_STATUSES = {"queued", "running", "done", "warning", "blocked", "failed", "cancelled"}
-CONTROL_PASS = {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED", "CONTROL_NOT_APPLICABLE"}
+# CONTROL_NOT_APPLICABLE is not a validated control (2.1.0).
+CONTROL_PASS = {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED"}
 TERMINAL_EXECUTION_STATUSES = {"done", "warning", "blocked", "failed", "cancelled"}
 FAILED_EXECUTION_STATUSES = {"blocked", "failed", "cancelled"}
 
@@ -41,6 +49,7 @@ def evidence_label(value: dict) -> str:
     """Public wording for the existing recovery codes, including old runs."""
     return {
         "EVIDENCE_RECOVERED": "Candidatos recuperados",
+        "CANDIDATES_FOR_REVIEW": "Candidatos para revisão",
         "NO_EVIDENCE_RECOVERED": "Nenhum candidato recuperado",
         "NOT_EVALUABLE": "Não avaliável",
     }.get(value.get("analysis_outcome"), "Não avaliável")
@@ -51,6 +60,8 @@ def evidence_label(value: dict) -> str:
 PUBLIC_REVIEW_LABELS = {
     "EVIDENCE_RECOVERED": "CANDIDATOS_PARA_REVISAO",
     "DETECTED": "CANDIDATOS_PARA_REVISAO",
+    "CANDIDATES_FOR_REVIEW": "CANDIDATOS_PARA_REVISAO",
+    "REVIEW": "CANDIDATOS_PARA_REVISAO",
     "NO_EVIDENCE_RECOVERED": "SEM_CANDIDATOS_PARA_REVISAO",
     "NO_SIGNAL": "SEM_CANDIDATOS_PARA_REVISAO",
 }
@@ -59,6 +70,30 @@ PUBLIC_REVIEW_LABELS = {
 def public_review_label(code: object) -> str:
     """Map a contract code to the neutral label shown in reports and the panel."""
     return PUBLIC_REVIEW_LABELS.get(str(code), str(code))
+
+
+def labels_for_control(
+    control_status: str,
+    *,
+    has_candidates: bool,
+    qualified: bool = True,
+    only_unsupported_read_level: bool = False,
+) -> tuple[str, str]:
+    """Return ``(analysis_outcome, evidence_level)`` for one execution.
+
+    Candidates that do not qualify the sample (see classify_sample.qualification)
+    stay at ``REVIEW``. Without a validated control the label also stays at
+    ``REVIEW``;
+    ``CONTROL_NOT_APPLICABLE`` and ``UNCONTROLLED`` are not validated controls.
+    A sample whose only evidence is unassembled or rescued reads without
+    multi-template remapping support also stays at ``REVIEW``, inside a batch
+    too.
+    """
+    if not has_candidates:
+        return "NO_EVIDENCE_RECOVERED", "NO_SIGNAL"
+    if not qualified or only_unsupported_read_level or control_status not in CONTROL_PASS:
+        return "CANDIDATES_FOR_REVIEW", "REVIEW"
+    return "EVIDENCE_RECOVERED", "DETECTED"
 
 
 def _nonnegative_metric(value: object, context: str) -> float:
@@ -91,6 +126,8 @@ def _validate_public_state(execution_status: object, analysis_outcome: object,
         raise ValueError("NOT_EVALUABLE evidence level requires NOT_EVALUABLE outcome")
     if analysis_outcome == "EVIDENCE_RECOVERED" and evidence_level != "DETECTED":
         raise ValueError("EVIDENCE_RECOVERED requires DETECTED evidence level")
+    if (analysis_outcome == "CANDIDATES_FOR_REVIEW") != (evidence_level == "REVIEW"):
+        raise ValueError("CANDIDATES_FOR_REVIEW and the REVIEW evidence level go together")
     if analysis_outcome == "NO_EVIDENCE_RECOVERED" and evidence_level != "NO_SIGNAL":
         raise ValueError("NO_EVIDENCE_RECOVERED requires NO_SIGNAL evidence level")
 
@@ -216,8 +253,8 @@ def validate_document(
                     )
     if value["analysis_outcome"] == "NO_EVIDENCE_RECOVERED" and value["candidates"]:
         raise ValueError("NO_EVIDENCE_RECOVERED requires an empty candidate list")
-    if value["analysis_outcome"] == "EVIDENCE_RECOVERED" and not value["candidates"]:
-        raise ValueError("EVIDENCE_RECOVERED requires at least one candidate")
+    if value["analysis_outcome"] in RECOVERED_OUTCOMES and not value["candidates"]:
+        raise ValueError(f"{value['analysis_outcome']} requires at least one candidate")
     if value["analysis_outcome"] != "NOT_EVALUABLE":
         metrics = value.get("metrics")
         if not isinstance(metrics, dict):
@@ -238,20 +275,34 @@ def validate_document(
         if metrics["candidate_count"] != len(value["candidates"]):
             raise ValueError("metrics.candidate_count does not match candidates")
     if "scientific_revision" in value:
-        if value["scientific_revision"] != "scientific_review_20261005_v1":
+        revision = value["scientific_revision"]
+        if revision not in {SCIENCE_REVISION_V1, SCIENCE_REVISION}:
             raise ValueError("unsupported scientific revision")
+        if revision == SCIENCE_REVISION_V1 and value["analysis_outcome"] == "CANDIDATES_FOR_REVIEW":
+            raise ValueError("CANDIDATES_FOR_REVIEW requires the 2.1.0 scientific revision")
         if value.get("evidence_label") != evidence_label(value):
             raise ValueError("evidence_label does not match recovery outcome")
         if value["analysis_outcome"] != "NOT_EVALUABLE":
+            if revision == SCIENCE_REVISION_V1:
+                # 2.0.x: availability only, no qualification.
+                expected_status, allowed_candidate_status = "NOT_EVALUATED", {"NOT_EVALUATED"}
+                expected_qualifying = 0
+            else:
+                # 2.1.0: every candidate is for review; the qualifying ones decide DETECTED.
+                expected_qualifying = sum(1 for c in value["candidates"] if c.get("qualification_status") == "QUALIFIED")
+                expected_status = "QUALIFIED" if expected_qualifying else "NOT_QUALIFIED"
+                allowed_candidate_status = {"QUALIFIED", "NOT_QUALIFIED"}
+                if value["analysis_outcome"] == "EVIDENCE_RECOVERED" and not expected_qualifying:
+                    raise ValueError("EVIDENCE_RECOVERED requires qualifying loci")
             if (
                 metrics.get("available_candidate_count") != len(value["candidates"])
                 or metrics["promotion_eligible_candidate_count"] != 0
-                or metrics["qualifying_loci"] != 0
-                or metrics.get("qualification_status") != "NOT_EVALUATED"
+                or metrics["qualifying_loci"] != expected_qualifying
+                or metrics.get("qualification_status") != expected_status
             ):
                 raise ValueError("availability must not be reported as scientific qualification")
             for candidate in value["candidates"]:
-                if candidate.get("availability_status") != "AVAILABLE_FOR_REVIEW" or candidate.get("qualification_status") != "NOT_EVALUATED":
+                if candidate.get("availability_status") != "AVAILABLE_FOR_REVIEW" or candidate.get("qualification_status") not in allowed_candidate_status:
                     raise ValueError("invalid candidate availability/qualification")
                 if candidate.get("taxonomic_status") not in {"PANEL_TAXON_PREFERRED", "AMBIGUOUS", "NON_TARGET_BEST", "NOT_EVALUATED"}:
                     raise ValueError("invalid candidate taxonomic_status")

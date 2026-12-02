@@ -182,10 +182,13 @@ Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o mel
 | Comprimento do read | Sequência lida no FASTQ; QC pode retirar adaptadores e bases |
 | Comprimento do candidato/contig | Sequência inteira emitida e exportada |
 | Comprimento do HSP | Trecho alinhado a uma referência; pode ser menor que o candidato |
-| `CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando há sequências candidatas. No JSON, os códigos contratuais equivalentes continuam `EVIDENCE_RECOVERED` e `DETECTED` |
-| `SEM_CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando a execução terminou sem candidato. No JSON, os códigos equivalentes continuam `NO_EVIDENCE_RECOVERED` e `NO_SIGNAL` |
-| `DETECTED` / `EVIDENCE_RECOVERED` | Códigos contratuais antigos, ainda gravados nos JSON. A leitura pública correspondente é `CANDIDATOS_PARA_REVISAO` |
-| `NOT_EVALUATED` | Qualificação científica não realizada; disponibilidade não preenche contagens de qualificação |
+| `CANDIDATOS_PARA_REVISAO` | Rótulo exibido para `REVIEW` e para `DETECTED` |
+| `SEM_CANDIDATOS_PARA_REVISAO` | Rótulo exibido para `NO_SIGNAL` |
+| `NO_SIGNAL` / `NO_EVIDENCE_RECOVERED` | Nenhum locus de pelo menos 20 pb cujo melhor alinhamento seja de um alvo. Hits mais curtos e hits cujo melhor alinhamento é de hospedeiro, contaminante ou vírus próximo ficam em `exploratory_candidates`, fora do veredito e da cobertura principal (desde a 2.1.0) |
+| `REVIEW` / `CANDIDATES_FOR_REVIEW` | Há candidatos, mas a amostra não qualifica, não tem controle validado ou só tem leituras não montadas/resgatadas sem 2 templates e 2 inícios distintos no remapeamento. Uma amostra rodada sozinha fica aqui |
+| `DETECTED` / `EVIDENCE_RECOVERED` | Amostra qualificada com controle negativo validado no lote (`CONTROL_BELOW_SAMPLE` ou `CONTROL_NOT_DETECTED`; `CONTROL_NOT_APPLICABLE` não conta). Qualifica: um locus `TARGET_SPECIFIC` com pelo menos 150 pb (ou `breadth_1x` ≥ 0,2), ou 2 loci na mesma referência somando 150 pb |
+| `QUALIFIED` / `NOT_QUALIFIED` | `metrics.qualification_status` e `qualification_rule` (`SINGLE_SPECIFIC_LOCUS` ou `MULTI_LOCUS`). Execuções anteriores à 2.1.0 mostram `NOT_EVALUATED` |
+| `TARGET_SPECIFIC` | O alvo vence os não-alvos por pelo menos 10 de bitscore, e nenhum não-alvo cobre mais de 5 pontos percentuais da query além do alvo. Sem hit de não-alvo, só vale quando o banco tem hospedeiro, contaminante, vírus próximo ou vetor (flag `NO_COMPETITOR_HIT_WITH_BACKGROUND`); com banco só de alvos fica `NOT_EVALUATED` |
 | `PANEL_TAXON_PREFERRED` | Preferência entre hits rotulados reportados no painel |
 | `AMBIGUOUS` | Empate ou separação insuficiente |
 

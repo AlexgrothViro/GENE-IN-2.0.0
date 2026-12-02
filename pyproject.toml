@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "genein"
-version = "2.0.2"
+version = "2.1.0"
 description = "Recovery and human review of candidate viral sequences from sequencing reads"
 readme = "README.md"
 requires-python = ">=3.11"

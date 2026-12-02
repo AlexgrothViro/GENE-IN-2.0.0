@@ -128,7 +128,7 @@ def evaluate_contract_sample(
         policy["shadow_mode"],
         policy=policy,
     )
-    recovered = classification["analysis_outcome"] == "EVIDENCE_RECOVERED" and bool(loci)
+    recovered = classification["analysis_outcome"] in {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"} and bool(loci)
     observed = classification["candidates"][0]["candidate_class"] if classification["candidates"] else "NO_CANDIDATE"
     minimum_candidate_bp = int(thresholds["locus"]["minimum_candidate_bp"])
     expected = "NO_TARGET"

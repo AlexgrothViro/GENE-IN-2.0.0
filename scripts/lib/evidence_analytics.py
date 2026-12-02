@@ -186,8 +186,11 @@ class EvidenceAnalyticsService:
                 "status": promotion_status if valid else None,
             },
             "availability_summary": {"total": len(candidates), "available": available,
-                                     "qualification_status": "NOT_EVALUATED"},
+                                     "qualification_status": (evidence.get("metrics") or {}).get(
+                                         "qualification_status", "NOT_EVALUATED")},
             "reference_coverage": evidence.get("reference_coverage") if valid else None,
+            "exploratory_candidates": evidence.get("exploratory_candidates") or [] if valid else [],
+            "exploratory_reference_coverage": evidence.get("exploratory_reference_coverage") if valid else None,
             "gates": evidence.get("promotion_gates") if valid else [],
             "stages": state.get("stages") or [],
             "datasets": datasets,

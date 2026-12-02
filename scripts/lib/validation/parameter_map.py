@@ -6,11 +6,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+# 2.1.0: the competitive comparison runs before the loci, which are split by
+# its result; HSP evidence is attached to the loci afterwards.
 STAGE_ORDER = (
     "initial_blast",
+    "competitive_search",
     "locus_building",
     "hsp_aggregation",
-    "competitive_search",
     "evidence_classification",
 )
 
@@ -68,9 +70,9 @@ PARAMETER_REGISTRY: dict[str, ParameterSpec] = {
     ),
     "locus.minimum_candidate_bp": ParameterSpec(
         parameter="locus.minimum_candidate_bp",
-        stage="evidence_classification",
-        consumer="scripts/evidence/classify_sample.py:classify",
-        rerun_from="evidence_classification",
+        stage="locus_building",
+        consumer="scripts/evidence/build_loci.py:row_class and scripts/evidence/classify_sample.py:classify",
+        rerun_from="locus_building",
         connected_in_pipeline=True,
         contract_effect="classification_gates",
     ),
@@ -93,7 +95,7 @@ PARAMETER_REGISTRY: dict[str, ParameterSpec] = {
     "support.minimum_unique_templates": ParameterSpec(
         parameter="support.minimum_unique_templates",
         stage="read_remapping",
-        consumer="scripts/evidence/classify_sample.py:support_passes",
+        consumer="scripts/evidence/classify_sample.py:only_unsupported_read_level_evidence",
         rerun_from="read_remapping",
         connected_in_pipeline=False,
         contract_effect="none_without_reads",

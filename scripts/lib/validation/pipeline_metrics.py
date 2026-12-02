@@ -58,7 +58,7 @@ def _short_target_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _analysis_recovered(row: dict[str, Any]) -> bool:
     outcome = _extra(row).get("analysis_outcome")
     if outcome:
-        return str(outcome) == "EVIDENCE_RECOVERED"
+        return str(outcome) in {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"}
     if row.get("sample_role") == "negative_control":
         return bool(row.get("false_positive"))
     return bool(row.get("recovered"))

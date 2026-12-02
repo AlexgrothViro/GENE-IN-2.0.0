@@ -23,11 +23,16 @@ def hit(subject, taxon, score, category="TARGET_VIRUS", task="blastn"):
                 query_coverage="1.0", low_complexity_status="ACCEPTABLE", category=category, task=task)
 
 
-def locus(subject="A", intervals="1-20", orientation="+", task="blastn", number=1):
+def locus(subject="A", intervals="1-20", orientation="+", task="blastn", number=1, bp=20, length=100):
     return dict(locus_id=f"L{number}", sseqid=subject, taxon=f"taxon-{subject}",
                 query_ids="q", category="TARGET_VIRUS", reference_intervals=intervals,
-                reference_length="100", covered_reference_bp="20", max_query_length="20",
-                max_query_covered_bp="20", orientation=orientation, task=task)
+                reference_length=str(length), covered_reference_bp=str(bp), max_query_length=str(bp),
+                max_query_covered_bp=str(bp), orientation=orientation, task=task)
+
+
+def long_locus(subject="A", intervals="1-200", number=1, **kwargs):
+    """A locus long enough to count toward the 2.1.0 verdict (>= 150 bp)."""
+    return locus(subject, intervals, number=number, bp=200, length=1000, **kwargs)
 
 
 def run(loci, competitive):
@@ -35,39 +40,59 @@ def run(loci, competitive):
 
 
 class ScientificCorrectionsTests(unittest.TestCase):
-    def test_host_candidates_remain_available_without_scientific_qualification(self):
+    def test_host_best_hits_stay_exploratory_and_out_of_the_verdict(self):
+        # 2.1.0: a hit whose best match is the host never makes a sample
+        # "recovered" (audit: a dirty negative control was DETECTED before).
         competitive = evaluate([hit("A", "taxon-A", 20), hit("host", "host", 40, "HOST")])
-        value = run([locus()], competitive)
-        self.assertEqual(value["evidence_label"], "Candidatos recuperados")
-        self.assertEqual(value["specificity_status"], "NON_TARGET_BEST")
-        self.assertEqual(value["metrics"]["available_candidate_count"], 1)
-        self.assertEqual(value["metrics"]["promotion_eligible_candidate_count"], 0)
-        self.assertEqual(value["metrics"]["qualifying_loci"], 0)
-        self.assertEqual(value["candidates"][0]["availability_status"], "AVAILABLE_FOR_REVIEW")
+        value = run([long_locus()], competitive)
+        self.assertEqual(value["analysis_outcome"], "NO_EVIDENCE_RECOVERED")
+        self.assertEqual(value["evidence_level"], "NO_SIGNAL")
+        self.assertEqual(value["evidence_label"], "Nenhum candidato recuperado")
+        self.assertEqual(value["candidates"], [])
+        self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 0)
+        self.assertEqual(value["metrics"]["qualification_status"], "NOT_QUALIFIED")
+        [kept] = value["exploratory_candidates"]
+        self.assertEqual(kept["exploratory_reason"], "NON_TARGET_BEST")
+        self.assertEqual(kept["specificity_status"], "NON_TARGET_BEST")
+        self.assertEqual(value["exploratory_reference_coverage"]["by_reference"][0]["aligned_reference_bp"], 200)
+        self.assertFalse(value["exploratory_reference_coverage"]["counted_in_verdict"])
         report = render(value)
-        self.assertEqual(value["analysis_outcome"], "EVIDENCE_RECOVERED")
-        self.assertEqual(value["evidence_level"], "DETECTED")
-        self.assertIn("Candidatos recuperados", report)
+        self.assertIn("SEM_CANDIDATOS_PARA_REVISAO", report)
+
+    def test_qualified_sample_without_validated_control_stays_at_review(self):
+        competitive = evaluate([hit("A", "taxon-A", 100), hit("host", "host", 40, "HOST")])
+        value = run([long_locus()], competitive)
+        self.assertEqual(value["analysis_outcome"], "CANDIDATES_FOR_REVIEW")
+        self.assertEqual(value["evidence_level"], "REVIEW")
+        self.assertEqual(value["metrics"]["qualification_rule"], "SINGLE_SPECIFIC_LOCUS")
+        self.assertEqual(value["candidates"][0]["qualification_status"], "QUALIFIED")
+        controlled = classify("sample", [long_locus()], competitive, [], [], "CONTROL_BELOW_SAMPLE", "shotgun")
+        self.assertEqual(controlled["evidence_level"], "DETECTED")
+        not_applicable = classify("sample", [long_locus()], competitive, [], [], "CONTROL_NOT_APPLICABLE", "shotgun")
+        self.assertEqual(not_applicable["evidence_level"], "REVIEW")
+        report = render(value)
         self.assertIn("CANDIDATOS_PARA_REVISAO", report)
-        self.assertNotIn("| Resultado da análise | `EVIDENCE_RECOVERED`", report)
-        self.assertNotIn("| Rótulo para revisão | `DETECTED`", report)
         self.assertIn("não representa confirmação viral", report)
-        self.assertIn("melhor alinhamento competitivo é de um não alvo", report)
         self.assertIn("Suporte por reads não foi medido", report)
 
     def test_reference_union_ignores_strand_task_and_overlapping_loci(self):
-        loci = [locus(intervals="1-20"), locus(intervals="1-20", orientation="-", number=2),
-                locus(intervals="10-30", task="blastn-short", number=3),
-                locus(intervals="40-50", number=4)]
+        # Four loci on one reference qualify by the multi-locus rule.
+        loci = [long_locus(intervals="1-200"), long_locus(intervals="1-200", orientation="-", number=2),
+                long_locus(intervals="100-300", task="blastn-short", number=3),
+                long_locus(intervals="400-500", number=4)]
         value = run(loci, [])
-        self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 41)
-        self.assertEqual(value["reference_coverage"]["by_reference"][0]["reference_intervals"], "1-30;40-50")
+        self.assertEqual(value["metrics"]["qualification_rule"], "MULTI_LOCUS")
+        self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 401)
+        self.assertEqual(value["reference_coverage"]["by_reference"][0]["reference_intervals"], "1-300;400-500")
         self.assertEqual(len(value["candidates"]), 4)
 
     def test_union_separates_references_and_segments(self):
         second = locus(subject="B", intervals="1-10", number=2)
         segment = dict(locus(intervals="1-10", number=3), segment="segment2")
         value = run([locus(), second, segment], [])
+        # Loci from 20 bp are candidates for review even when the sample does not qualify.
+        self.assertEqual(value["evidence_level"], "REVIEW")
+        self.assertEqual(value["metrics"]["qualification_status"], "NOT_QUALIFIED")
         self.assertEqual(value["metrics"]["total_nonredundant_reference_bp"], 40)
         self.assertEqual(len(value["reference_coverage"]["by_reference"]), 3)
 
@@ -86,8 +111,9 @@ class ScientificCorrectionsTests(unittest.TestCase):
 
     def test_weaker_reference_does_not_borrow_best_reference_specificity(self):
         comp = evaluate([hit("A", "taxon-A", 100), hit("B", "taxon-B", 50), hit("host", "host", 80, "HOST")])
-        value = run([locus("A"), locus("B", number=2)], comp)
-        a, b = value["candidates"]
+        value = run([long_locus("A"), long_locus("B", number=2)], comp)
+        [a] = value["candidates"]
+        [b] = value["exploratory_candidates"]
         self.assertEqual(a["specificity_status"], "TARGET_SPECIFIC")
         self.assertEqual(a["taxonomic_status"], "PANEL_TAXON_PREFERRED")
         self.assertEqual(b["specificity_status"], "NON_TARGET_BEST")
@@ -95,7 +121,8 @@ class ScientificCorrectionsTests(unittest.TestCase):
 
     def test_tied_target_species_remain_taxonomically_ambiguous(self):
         comp = evaluate([hit("A", "taxon-A", 100), hit("B", "taxon-B", 100), hit("host", "host", 80, "HOST")])
-        value = run([locus("A"), locus("B", number=2)], comp)
+        value = run([long_locus("A"), long_locus("B", number=2)], comp)
+        self.assertEqual(len(value["candidates"]), 2)
         self.assertTrue(all(c["specificity_status"] == "TARGET_SPECIFIC" for c in value["candidates"]))
         self.assertTrue(all(c["taxonomic_status"] == "AMBIGUOUS" for c in value["candidates"]))
 
@@ -103,12 +130,13 @@ class ScientificCorrectionsTests(unittest.TestCase):
         for hits in ([hit("A", "taxon-A", 100), hit("host", "host", 80, "HOST")],
                      [hit("A", "taxon-A", 100), hit("host", "host", 80, "HOST"), hit("unknown", "", 10, "UNLABELED")]):
             with self.subTest(hits=hits):
-                result = run([locus()], evaluate(hits))["candidates"][0]
+                value = run([long_locus()], evaluate(hits))
+                result = (value["candidates"] or value["exploratory_candidates"])[0]
                 self.assertNotEqual(result["taxonomic_status"], "PANEL_TAXON_PREFERRED")
 
     def test_reference_binding_and_task_binding_for_existing_competitive_tables(self):
         comp = [dict(qseqid="q", task="blastn", target_sseqid="A", specificity_status="TARGET_SPECIFIC")]
-        value = run([locus("A"), locus("B", number=2), locus("A", task="blastn-short", number=3)], comp)
+        value = run([long_locus("A"), long_locus("B", number=2), long_locus("A", task="blastn-short", number=3)], comp)
         self.assertEqual([c["specificity_status"] for c in value["candidates"]], ["TARGET_SPECIFIC", "NOT_EVALUATED", "NOT_EVALUATED"])
         self.assertTrue(all(c["taxonomic_status"] == "NOT_EVALUATED" for c in value["candidates"]))
 
@@ -134,19 +162,19 @@ class ScientificCorrectionsTests(unittest.TestCase):
             run([locus()], comp)
 
     def test_analytics_api_keeps_availability_separate_and_exposes_reference_evidence(self):
-        value = run([locus()], evaluate([hit("A", "taxon-A", 20), hit("host", "host", 40, "HOST")]))
+        value = run([long_locus()], evaluate([hit("A", "taxon-A", 100), hit("host", "host", 40, "HOST")]))
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             (directory/'sample_evidence.json').write_text(json.dumps(value), encoding='utf-8')
             service = EvidenceAnalyticsService(None)
             with patch.object(service, '_run', return_value=('id', directory, {}, {'valid_alpha2': True}, {})):
                 response = service.summary('id')
-            self.assertEqual(response['metadata']['evidence_label'], 'Candidatos recuperados')
+            self.assertEqual(response['metadata']['evidence_label'], 'Candidatos para revisão')
             self.assertEqual(response['promotion_summary']['eligible'], 0)
             self.assertEqual(response['availability_summary']['available'], 1)
-            self.assertEqual(response['availability_summary']['qualification_status'], 'NOT_EVALUATED')
-            self.assertEqual(response['candidates'][0]['specificity_status'], 'NON_TARGET_BEST')
-            self.assertEqual(response['candidates'][0]['taxonomic_status'], 'NON_TARGET_BEST')
+            self.assertEqual(response['availability_summary']['qualification_status'], 'QUALIFIED')
+            self.assertEqual(response['candidates'][0]['specificity_status'], 'TARGET_SPECIFIC')
+            self.assertEqual(response['candidates'][0]['taxonomic_status'], 'NOT_EVALUATED')
 
 
 if __name__ == "__main__":
