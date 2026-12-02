@@ -55,7 +55,12 @@ from dashboard.experimental import (
 from dashboard.eulerian import (
     list_eulerian_evaluations, load_eulerian_result, resolve_eulerian_artifact,
 )
-from dashboard.evidence_options import optional_evidence_inputs, optional_evidence_defaults
+from dashboard.panels import (
+    PanelGateError, get_panels_root, panels_overview,
+    preflight_panel_build, resolve_database_remapping_source,
+)
+from competitive_panel_manager import export_panel_archive, import_panel_archive, validate_panel_id
+from dashboard.evidence_options import local_path as _panel_local_path, optional_evidence_inputs, optional_evidence_defaults
 from dashboard import session
 from contig_comparison import (
     comparison_artifact, finalize_contig_comparison_cancellation,
@@ -563,6 +568,25 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 else "text/markdown; charset=utf-8"
             )
             return serve_file(self, target, ctype, download=True)
+        if parsed.path == "/api/panels":
+            return json_response(self, HTTPStatus.OK, panels_overview(REPO_ROOT))
+        if parsed.path == "/api/panels/remapping-source":
+            try:
+                db_name = query_one(query, "db")
+                return json_response(self, HTTPStatus.OK, resolve_database_remapping_source(db_name, REPO_ROOT))
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        if parsed.path == "/api/panels/export":
+            try:
+                panel_id = validate_panel_id(query_one(query, "id"))
+                panels_root = get_panels_root(repo_root=REPO_ROOT)
+                export_dir = panels_root / ".exports"
+                archive = export_panel_archive(panel_id, panels_root, export_dir / f"{panel_id}.tar.gz")
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            except FileNotFoundError:
+                return self.send_error(HTTPStatus.NOT_FOUND, "Painel competitivo não encontrado")
+            return serve_file(self, archive, "application/gzip", download=True)
         if parsed.path == "/api/evidence/options":
             try:
                 return json_response(self, HTTPStatus.OK, optional_evidence_defaults(root=REPO_ROOT))
@@ -695,6 +719,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except ValueError as error:
                 return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error), "valid": False})
             return json_response(self, HTTPStatus.OK, {"valid": True, "options": details})
+        if parsed.path == "/api/panels/preflight":
+            try:
+                gate = preflight_panel_build(payload, REPO_ROOT)
+                return json_response(self, HTTPStatus.OK, gate)
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(error)})
+        if parsed.path == "/api/panels/import":
+            archive_path = _panel_local_path(payload.get("archive_path"), REPO_ROOT, "o pacote do painel (.tar.gz)")
+            imported = import_panel_archive(archive_path, get_panels_root(repo_root=REPO_ROOT))
+            return json_response(self, HTTPStatus.OK, {"imported": imported})
 
         if parsed.path == "/api/config/env":
             prevalidated_updates = payload.get("config", {})
@@ -948,7 +982,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def start_job(self, action, params):
         cleanup_old_jobs()
-        if action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch", "eulerian_decoy"}:
+        if action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch", "eulerian_decoy", "build_competitive_panel"}:
             logger.warning("Tentativa de ação inválida: '%s'", action)
             return text_response(self, HTTPStatus.BAD_REQUEST, "Ação inválida")
         params = params or {}
@@ -982,6 +1016,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
             params["eval_id"] = job_id
             try:
                 build_command(action, params)
+            except ValueError as exc:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        if action == "build_competitive_panel":
+            try:
+                build_command(action, params)
+            except PanelGateError as exc:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(exc), **exc.gate})
             except ValueError as exc:
                 return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(exc)})
         if action in {"evidence_pipeline", "evidence_batch"}:

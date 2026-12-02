@@ -1,0 +1,79 @@
+{
+  "schema": "genein.panel_recipes.v1",
+  "recipes": [
+    {
+      "recipe_id": "technical_controls_v1",
+      "version": "1.0.0",
+      "title": "Controles técnicos e adaptadores comuns (PhiX174 + TruSeq/Nextera)",
+      "description": "Referências técnicas mínimas para identificar carryover de PhiX174 e resquícios de adaptadores de biblioteca sem depender de genomas inteiros.",
+      "categories": {
+        "KNOWN_CONTAMINANT": [
+          {
+            "accession": "NC_001422.1",
+            "database": "nuccore",
+            "label": "Escherichia phage phiX174",
+            "source_url": "https://www.ncbi.nlm.nih.gov/nuccore/NC_001422.1"
+          }
+        ],
+        "VECTOR_ADAPTER": [
+          {
+            "id": "TruSeq_Universal_Adapter",
+            "inline_sequence": "AATGATACGGCGACCACCGAGATCTACACTCTTTCCCTACACGACGCTCTTCCGATCT",
+            "sha256": "81dcafe14e7b3e4715bf7e635643faefbabb34bfbc48a6764f4b349af9ad8b2d"
+          },
+          {
+            "id": "TruSeq_Index_Adapter",
+            "inline_sequence": "GATCGGAAGAGCACACGTCTGAACTCCAGTCACATCACGATCTCGTATGCCGTCTTCTGCTTG",
+            "sha256": "ac0c73a9d6d42ca5ba8913906fba8009ac3652d5661005390f3d562140a721b0"
+          },
+          {
+            "id": "Nextera_Transposase_Adapter_1",
+            "inline_sequence": "TCGTCGGCAGCGTCAGATGTGTATAAGAGACAG",
+            "sha256": "ed6e616b043560a84a55878e07e6e74e306c9c49677cbaa47a4abd1a5621dbe1"
+          },
+          {
+            "id": "Nextera_Transposase_Adapter_2",
+            "inline_sequence": "GTCTCGTGGGCTCGGAGATGTGTATAAGAGACAG",
+            "sha256": "88116d7be32780f6eac72a5c4c1a835200333e45962d56ba73d287f44443ec1a"
+          }
+        ]
+      },
+      "notes": "Combine com o FASTA viral alvo em TARGET_VIRUS antes de criar o painel."
+    },
+    {
+      "recipe_id": "picornavirus_swine_competitors_v1",
+      "version": "1.0.0",
+      "title": "Competidores próximos — Picornavírus suínos de referência",
+      "description": "Acessos RefSeq versionados de vírus suínos co-circulantes para avaliar atribuição cruzada entre táxons próximos. Escolha qual acesso entra como TARGET_VIRUS e quais entram como NEAR_NON_TARGET_VIRUS conforme a pergunta do estudo.",
+      "categories": {
+        "CANDIDATE_TAXA": [
+          {
+            "accession": "NC_003985.2",
+            "database": "nuccore",
+            "label": "Teschovirus A (PTV)",
+            "source_url": "https://www.ncbi.nlm.nih.gov/nuccore/NC_003985.2"
+          },
+          {
+            "accession": "NC_003987.1",
+            "database": "nuccore",
+            "label": "Sapelovirus A (PSV)",
+            "source_url": "https://www.ncbi.nlm.nih.gov/nuccore/NC_003987.1"
+          },
+          {
+            "accession": "NC_004441.1",
+            "database": "nuccore",
+            "label": "Enterovirus G (EV-G)",
+            "source_url": "https://www.ncbi.nlm.nih.gov/nuccore/NC_004441.1"
+          },
+          {
+            "accession": "NC_011349.1",
+            "database": "nuccore",
+            "label": "Senecavirus A (SVA)",
+            "source_url": "https://www.ncbi.nlm.nih.gov/nuccore/NC_011349.1"
+          }
+        ]
+      },
+      "notes": "Receita declarativa versionada; não executa downloads automáticos em segundo plano."
+    }
+  ]
+}

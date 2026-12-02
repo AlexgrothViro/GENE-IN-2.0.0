@@ -23,7 +23,16 @@ O módulo `scripts/evidence/eulerian_decoy.py` implementa o embaralhamento euler
 - **Interpretação e alertas:** para cada consulta e faixa de comprimento, o relatório compara o bitscore original contra o **maior escore observado no decoy** e registra quantas réplicas atingiram ou superaram o escore original (*"Em X de N réplicas, o decoy igualou ou superou o escore original."*), além do filtro visual **"Mostrar apenas candidatos com alerta"** na interface.
 - **Onde acionar no painel:** em **Nova análise → Configuração** (checkbox opcional), diretamente na tela de **Resultados** de uma execução concluída (botão **Gerar controle e comparar**), ou de forma avulsa em **Ferramentas → Decoy euleriano** (`#/eulerian`).
 
-Na comparação competitiva e no remapeamento abaixo, as opções são independentes e começam em **Usar configuração**. Cada escolha
+Na comparação competitiva e no remapeamento abaixo, as opções podem ser selecionadas pelo nome no assistente (**Ferramentas → Painéis competitivos** / `#/panels`) ou preenchidas em **1 clique** na etapa **Configuração**, sem editar tabelas TSV manualmente.
+
+## Assistente de Painel Competitivo, pacotes offline e remapeamento em 1 clique (2.3.0)
+
+- **Um painel, um nome (`#/panels`):** selecione os arquivos FASTA (`.fa` ou `.fa.gz`) por categoria (`TARGET_VIRUS`, `NEAR_NON_TARGET_VIRUS`, `HOST`, `VECTOR_ADAPTER`, `KNOWN_CONTAMINANT`, `SYNTHETIC_SEQUENCE`) e clique em **Criar painel**. O Gene-In gera `panel.fa`, `labels.tsv`, `blast/panel`, `blast/panel.db-manifest.json`, `bowtie2/panel` e `panel_manifest.json` atomicamente. O painel só fica **Pronto** com ambos os índices concluídos.
+- **Portão real de bases e disco antes de indexar:** o assistente soma as bases descomprimidas de todos os arquivos `HOST` (mesmo que divididos) e confere o espaço livre para o painel inteiro. Se `HOST` ultrapassar o limite configurado (`GENEIN_PANEL_HOST_MAX_BASES`, padrão provisório de 50 Mb), oferece **Revisar sequências HOST** ou **Abrir Builder para depleção** (use o **Builder** para genoma completo do hospedeiro e mantenha apenas regiões curadas no painel).
+- **Pacotes offline (`.tar.gz`) e receitas versionadas (`config/panel_recipes.json`):** exporte um painel pronto como `.tar.gz` (com manifesto, versões dos indexadores e SHA-256) e importe em outra máquina sem internet, com verificação completa contra alteração ou escape de caminho.
+- **Remapeamento em 3 modos claros na Nova Análise:** (1) **Usar o banco viral desta análise (1 clique)**; (2) **Usar um painel competitivo pronto (1 clique)**; (3) **Avançado: caminhos manuais** (recolhido).
+
+Para compatibilidade com arquivos avulsos, as opções continuam independentes e começam em **Usar configuração**. Cada escolha
 explícita vale para a execução atual. O programa não seleciona automaticamente referências,
 contaminantes, tipo de biblioteca ou identificadores moleculares.
 

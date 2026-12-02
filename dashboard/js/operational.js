@@ -24,9 +24,13 @@ function databaseReady(wizard) {
 
 export function optionalEvidenceControls(store) {
   const result = h("div", { role: "status", "aria-live": "polite" });
-  const root = panel("Verificações adicionais (opcionais)", [h("p", { text: "Selecione arquivos locais previamente preparados. Cada escolha vale para esta execução e será registrada com o resultado." })]);
+  const root = panel("Verificações adicionais (opcionais)", [
+    h("p", { text: "Escolha um painel competitivo pronto, remapeie em 1 clique com o banco desta análise ou informe caminhos manuais em Avançado." }),
+    h("p", {}, [linkButton("Gerenciar ou criar painéis competitivos", "#/panels", "secondary")]),
+  ]);
+  const readyPanels = store.get().wizard?.readyPanels || [];
   for (const [key, label, fields] of [
-    ["competitionEnabled", "Usar comparação competitiva (decoy)", [["competitionDb", "Prefixo do banco competitivo"], ["competitionLabels", "Tabela de rótulos (TSV)"]]],
+    ["competitionEnabled", "Usar comparação competitiva (decoy biológico)", [["competitionDb", "Prefixo do banco competitivo"], ["competitionLabels", "Tabela de rótulos (TSV)"]]],
     ["remappingEnabled", "Remapear reads para conferir suporte", [["remappingReference", "Referência do remapeamento (FASTA)"], ["remappingIndex", "Prefixo do índice de remapeamento"]]],
   ]) {
     const wizard = store.get().wizard;
@@ -43,17 +47,85 @@ export function optionalEvidenceControls(store) {
     const refresh = () => {
       const current = store.get().wizard, effective = effectiveOptionalEvidence(current);
       inputs.disabled = current[key] !== true;
+      selector.value = current[key] == null ? "" : String(current[key]);
       effectiveLabel.textContent = `Valor efetivo: ${effective[key] ? "ligado" : "desligado"}. Origem: ${current[key] == null ? "configuração" : "escolha desta execução"}.`;
       for (const [name, control] of controls) control.value = effective[name] || "";
     };
     selector.addEventListener("change", () => { store.set({ wizard: { [key]: selector.value === "" ? null : selector.value === "true" } }); refresh(); result.replaceChildren(); });
-    root.append(field(label, selector, "Sem alteração, vale a configuração. Para editar os caminhos, escolha Ligado nesta execução."), effectiveLabel);
+    root.append(field(label, selector, "Sem alteração, vale a configuração. Para editar, escolha Ligado nesta execução ou use um atalho de 1 clique abaixo."), effectiveLabel);
+
+    if (key === "competitionEnabled" && readyPanels.length) {
+      const quickCompPanel = h("select", { id: "wizard-competition-panel-select" }, [
+        h("option", { value: "", text: "Selecionar painel competitivo pronto (1 clique)" }),
+        ...readyPanels.map((item) => h("option", { value: item.panel_id, text: `${item.panel_id} (${item.sequence_count || 0} seqs)` })),
+      ]);
+      quickCompPanel.addEventListener("change", () => {
+        const chosen = readyPanels.find((item) => item.panel_id === quickCompPanel.value);
+        if (!chosen) return;
+        store.set({ wizard: { competitionEnabled: true, competitionDb: chosen.competition_db, competitionLabels: chosen.competition_labels } });
+        refresh();
+        result.replaceChildren(statusPanel("info", "Painel selecionado", `Painel '${chosen.panel_id}' preenchido automaticamente. Clique em Conferir arquivos opcionais para validar.`));
+      });
+      root.append(field("Atalho: painel competitivo pronto", quickCompPanel));
+    }
+
+    if (key === "remappingEnabled") {
+      const modeStatus = h("div");
+      const modeSelect = h("select", { id: "wizard-remappingMode" }, [
+        h("option", { value: "", text: "Escolha um modo de preenchimento (ou use Avançado abaixo)" }),
+        h("option", { value: "viral_db", text: "Usar o banco viral desta análise (1 clique)" }),
+        ...(readyPanels.length ? [h("option", { value: "panel", text: "Usar um painel competitivo pronto (1 clique)" })] : []),
+        h("option", { value: "manual", text: "Avançado: caminhos manuais" }),
+      ]);
+      const panelRemapSelect = h("select", { id: "wizard-remapping-panel-select" }, [
+        h("option", { value: "", text: "Selecione um painel pronto" }),
+        ...readyPanels.map((item) => h("option", { value: item.panel_id, text: `${item.panel_id} (${item.sequence_count || 0} seqs)` })),
+      ]);
+      const panelWrap = h("div", { hidden: "hidden" }, [field("Painel para remapeamento", panelRemapSelect)]);
+      panelRemapSelect.addEventListener("change", () => {
+        const chosen = readyPanels.find((item) => item.panel_id === panelRemapSelect.value);
+        if (!chosen) return;
+        store.set({ wizard: { remappingEnabled: true, remappingReference: chosen.remapping_reference, remappingIndex: chosen.remapping_index } });
+        refresh();
+        modeStatus.replaceChildren(statusPanel("info", "Painel aplicado ao remapeamento", `FASTA e índice Bowtie2 de '${chosen.panel_id}' preenchidos.`));
+      });
+      modeSelect.addEventListener("change", async () => {
+        if (modeSelect.value === "panel") {
+          panelWrap.removeAttribute("hidden");
+          return;
+        }
+        panelWrap.setAttribute("hidden", "hidden");
+        if (modeSelect.value === "viral_db") {
+          const db = store.get().wizard?.database || "";
+          try {
+            const info = await getJSON(`/api/panels/remapping-source?db=${encodeURIComponent(db)}`);
+            if (!info.ready) {
+              modeStatus.replaceChildren(statusPanel("warning", "Banco viral não preparado para remapeamento", info.reason || "Prepare o banco primeiro."));
+              return;
+            }
+            store.set({ wizard: { remappingEnabled: true, remappingReference: info.reference, remappingIndex: info.index } });
+            refresh();
+            modeStatus.replaceChildren(statusPanel("success", "Banco viral preenchido em 1 clique", `${info.db}: referência e índice Bowtie2 selecionados.`));
+          } catch (error) {
+            modeStatus.replaceChildren(statusPanel("error", "Erro ao resolver banco viral", error.message));
+          }
+        } else if (modeSelect.value === "manual") {
+          store.set({ wizard: { remappingEnabled: true } });
+          refresh();
+          modeStatus.replaceChildren();
+        }
+      });
+      root.append(field("Modo rápido de remapeamento", modeSelect), panelWrap, modeStatus);
+    }
+
+    const manualDetails = h("details", {}, [h("summary", { text: "Avançado: caminhos manuais" })]);
     for (const [name, text] of fields) {
       const input = h("input", { id: `wizard-${name}`, type: "text" });
       input.addEventListener("input", () => { store.set({ wizard: { [name]: input.value.trim() } }); result.replaceChildren(); });
       controls.push([name, input]);
-      inputs.append(field(text, input));
+      manualDetails.append(field(text, input));
     }
+    inputs.append(manualDetails);
     if (key === "remappingEnabled") {
       const mode = h("select", { id: "wizard-library-mode" }, [["unknown", "Não informado"], ["shotgun", "Shotgun"], ["amplicon", "Amplicon"], ["targeted", "Enriquecimento direcionado"]].map(([value, text]) => h("option", { value, text })));
       controls.push(["libraryMode", mode]);
@@ -264,12 +336,13 @@ export async function renderNewAnalysis(store, rerender) {
   if (!wizard.loaded) {
     card.append(statusPanel("loading", "Verificando pré-requisitos", "Carregando ambiente, bancos e amostras locais."));
     try {
-      const [environment, databases, samples, targets, config, optional] = await Promise.all([
+      const [environment, databases, samples, targets, config, optional, panelsData] = await Promise.all([
         getJSON("/api/preflight"), getJSON("/api/dbs"), getJSON("/api/samples"), getJSON("/api/targets"),
         getJSON("/api/config/env"), getJSON("/api/evidence/options"),
+        getJSON("/api/panels").catch(() => ({ panels: [] })),
       ]);
       const dbs = databases.dbs?.length ? databases.dbs : (targets.targets || targets || []);
-      store.set({ wizard: { loaded: true, environment, databases: dbs, samples: samples.samples || [], savedConfig: config.config || {}, optionalDefaults: optional.effective || {} }, context: { environment: environment.ok ? "Pronto" : "Com pendências" } });
+      store.set({ wizard: { loaded: true, environment, databases: dbs, samples: samples.samples || [], savedConfig: config.config || {}, optionalDefaults: optional.effective || {}, readyPanels: panelsData.panels || [] }, context: { environment: environment.ok ? "Pronto" : "Com pendências" } });
       return renderNewAnalysis(store, rerender);
     } catch (error) {
       store.set({ wizard: { loaded: true, loadError: error.message }, context: { environment: "Indisponível" } });

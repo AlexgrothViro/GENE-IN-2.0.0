@@ -8,6 +8,7 @@ import { renderHome, renderHistory, renderNewAnalysis, renderResults, renderTrac
 import { renderAdvanced, renderContigs, renderResearch, renderSettings } from "./advanced.js";
 import { renderAnalytics, renderComparison } from "./analytics.js";
 import { renderEulerianTool } from "./eulerian.js";
+import { renderPanelsTool } from "./panels.js";
 
 export const appStore = createStore({
   route: "home",
@@ -49,7 +50,7 @@ function updateContext(state) {
 }
 
 function updateNavigation(route) {
-  const tools = new Set(["advanced", "analytics", "compare", "research", "contigs", "eulerian", "settings"]);
+  const tools = new Set(["advanced", "analytics", "compare", "research", "contigs", "eulerian", "panels", "settings"]);
   const activeRoute = tools.has(route) ? "advanced" : route;
   document.querySelectorAll("[data-route]").forEach((link) => {
     if (link.dataset.route === activeRoute) link.setAttribute("aria-current", "page");
@@ -73,6 +74,7 @@ async function viewFor(route, params, readOptions) {
   if (route === "research") return renderResearch();
   if (route === "contigs") return renderContigs(appStore);
   if (route === "eulerian") return renderEulerianTool(appStore);
+  if (route === "panels") return renderPanelsTool(appStore);
   if (route === "settings") return renderSettings(appStore);
   return statusPanel("unavailable", "Página não encontrada", "Use a navegação principal.");
 }

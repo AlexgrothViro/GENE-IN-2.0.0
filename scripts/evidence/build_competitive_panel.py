@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import os
 import re
@@ -10,9 +11,9 @@ import tempfile
 from pathlib import Path
 
 try:
-    from .common import read_fasta, write_tsv_atomic
+    from .common import write_tsv_atomic
 except ImportError:
-    from common import read_fasta, write_tsv_atomic
+    from common import write_tsv_atomic
 
 
 CATEGORIES = {
@@ -23,6 +24,35 @@ CATEGORIES = {
 
 def safe_token(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "_", value)[:80]
+
+
+def read_fasta_auto(path: str | Path) -> dict[str, str]:
+    """Read plain or gzip-compressed FASTA with the same alphabet rules as common.read_fasta."""
+    source = Path(path)
+    with source.open("rb") as probe:
+        magic = probe.read(2)
+    opener = gzip.open if (magic == b"\x1f\x8b" or source.suffix == ".gz") else open
+    sequences: dict[str, str] = {}
+    current: str | None = None
+    with opener(source, "rt", encoding="utf-8", errors="strict") as handle:
+        for raw in handle:
+            line = raw.strip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                fields = line[1:].split(maxsplit=1)
+                current = fields[0] if fields else ""
+                if not current or not current.isprintable() or current in sequences:
+                    raise ValueError(f"invalid or duplicate FASTA identifier: {current!r}")
+                sequences[current] = ""
+            elif current is None:
+                raise ValueError("FASTA sequence found before first header")
+            else:
+                sequence = line.upper()
+                if set(sequence) - set("ACGTURYSWKMBDHVN-"):
+                    raise ValueError(f"invalid FASTA alphabet for {current!r}")
+                sequences[current] += sequence
+    return sequences
 
 
 def main() -> None:
@@ -44,7 +74,7 @@ def main() -> None:
                 category, path = spec.split("=", 1)
                 if category not in CATEGORIES:
                     parser.error(f"invalid competitive category: {category}")
-                for original_id, sequence in read_fasta(path).items():
+                for original_id, sequence in read_fasta_auto(path).items():
                     digest = hashlib.sha256(f"{category}|{original_id}|{sequence}".encode()).hexdigest()[:12]
                     identifier = f"GI2_{category}_{digest}_{safe_token(original_id)}"
                     if identifier in seen:

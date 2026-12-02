@@ -48,6 +48,7 @@ from .eulerian import (
     validate_seed as validate_eulerian_seed,
     write_eulerian_metadata,
 )
+from .panels import validate_build_panel_params
 from contig_comparison import (
     finalize_contig_comparison_cancellation, list_comparisons, resolve_source,
     safe_id, safe_name,
@@ -1015,6 +1016,23 @@ def build_command(action, params, *, custom_database_prefix=None):
             "--threads", str(threads),
         ]
 
+    elif action == "build_competitive_panel":
+        validated = validate_build_panel_params(params, get_repo_root())
+        threads = int(params.get("threads") or 2)
+        if threads < 1:
+            raise ValueError("Número de threads inválido.")
+        cmd = [
+            sys.executable,
+            "scripts/evidence/competitive_panel_manager.py",
+            "build",
+            "--panel-id", validated["panel_id"],
+            "--out-root", str(validated["panels_root"]),
+            "--threads", str(threads),
+        ]
+        for category, paths in validated["sources"].items():
+            for item in paths:
+                cmd.extend(["--source", f"{category}={item}"])
+
     else:
         raise ValueError(f"Acao desconhecida: {action}")
 
@@ -1265,6 +1283,11 @@ def _run_job(job_id, action, params, leases):
                         "eval_id": params["eval_id"],
                         "source_run_id": str(params.get("source_run_id") or ""),
                         "action": "eulerian_decoy",
+                    }
+                elif action == "build_competitive_panel":
+                    jobs[job_id]["run"] = {
+                        "panel_id": str(params.get("panel_id") or ""),
+                        "action": "build_competitive_panel",
                     }
             else:
                 failure_type = classify_evidence_failure(output_buf, rc)

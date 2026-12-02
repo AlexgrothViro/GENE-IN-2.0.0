@@ -1,8 +1,15 @@
 # Histórico de entregas
 
-## Em desenvolvimento (2.2.0 — Marco 2: Decoy Euleriano)
+## Em desenvolvimento (2.2.0 / 2.3.0 — Marcos 2 e 3: Decoy Euleriano, Painéis Competitivos e Remapeamento 1-clique)
 
-- Novo módulo `scripts/evidence/eulerian_decoy.py`: gera controle nulo local a partir de qualquer FASTA de referência por embaralhamento euleriano preservando dinucleotídeos (**Altschul–Erickson, 1985**), mantendo blocos `N`/IUPAC em suas posições originais, com padrão de `1` réplica (configurável até `20`) e semente determinística.
+- **Marco 3 — Painéis Competitivos sem TSV e Remapeamento 1-clique:**
+  - Novo gerenciador `scripts/evidence/competitive_panel_manager.py`, catálogo declarativo `config/panel_recipes.json` e suporte a `.fa.gz` em `build_competitive_panel.py` + `--allow-category-subset` e `blast/panel.db-manifest.json` em `finalize_panel.py`.
+  - Assistente no painel (**Ferramentas → Painéis competitivos**, `#/panels`): "um painel, um nome" gera FASTA, `labels.tsv`, BLAST DB e Bowtie2 atomicamente e só marca o painel como **Pronto** quando ambos os índices concluem.
+  - Portão real pré-indexação somando bases descomprimidas da categoria `HOST` (impedindo contorno por divisão em vários arquivos) e espaço em disco do painel inteiro; ao exceder `HOST`, oferece **Revisar sequências HOST** ou **Abrir Builder para depleção**.
+  - Exportação e importação offline de pacotes `.tar.gz` com conferência de manifesto, hashes `SHA-256`, proteção contra *path traversal* e aviso de versão dos indexadores.
+  - Na etapa **Configuração** de **Nova análise**: atalho de 1 clique para selecionar painel competitivo pronto e **3 modos de remapeamento** (banco viral da análise em 1 clique, painel competitivo pronto em 1 clique ou **Avançado** recolhido).
+- **Marco 2 — Decoy Euleriano local:**
+  - Novo módulo `scripts/evidence/eulerian_decoy.py`: gera controle nulo local a partir de qualquer FASTA de referência por embaralhamento euleriano preservando dinucleotídeos (**Altschul–Erickson, 1985**), mantendo blocos `N`/IUPAC em suas posições originais, com padrão de `1` réplica (configurável até `20`) e semente determinística.
 - Buscas pareadas separadas usando exatamente o mesmo roteamento e parâmetros de `scripts/evidence/blast_router.py` e critério idêntico de cobertura nos dois lados, registrando hashes `SHA-256`, método, semente base e sementes de réplicas.
 - Controle analítico paralelo (veredito principal da amostra `DETECTED` / `REVIEW` / `NO_SIGNAL` e contrato científico da `2.1.0` permanecem inalterados): compara contra o **maior escore observado no decoy**, emite alerta por fragmento (*"Em X de N réplicas, o decoy igualou ou superou o escore original."*), tabela estratificada por faixa de comprimento com denominador visível e filtro **"Mostrar apenas candidatos com alerta"**.
 - Integração no pipeline (`--eulerian-decoy`, `--eulerian-replicates`, `--eulerian-seed`, `--eulerian-reference` em `scripts/evidence/run.sh`, `sample_steps.sh`, `export_evidence.py`, `validate_run_artifacts.py`) e nos três pontos do painel (`Nova análise`, `Resultados` pós-execução sem mutar execuções seladas, e `Ferramentas → Decoy euleriano` em `#/eulerian`).
