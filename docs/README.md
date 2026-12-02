@@ -1,6 +1,6 @@
 # Documentação do Gene-In
 
-**Versão de software 2.0.2.** Comece pelo README ([English](../README.md) · [português](../README.pt-BR.md)): ele explica o que o programa faz, como funciona e seus limites. Os documentos abaixo detalham cada parte. O [histórico](../CHANGELOG.md) preserva as versões anteriores.
+**Versão de software 2.1.0.** Comece pelo README ([English](../README.md) · [português](../README.pt-BR.md)): ele explica o que o programa faz, como funciona e seus limites. Os documentos abaixo detalham cada parte. O [histórico](../CHANGELOG.md) preserva as versões anteriores.
 
 ## Usar o programa
 
@@ -29,7 +29,7 @@
 | Consultar mudanças | [CHANGELOG](../CHANGELOG.md) |
 | Localizar repositórios e contribuições anteriores | [Repositórios e histórico](repositorios-e-historico.md) |
 
-O contrato Evidence continua `2.0.0-alpha.2`, a recuperação é `fragment_recovery_20_100_v1` e a revisão científica é `scientific_review_20261005_v1`. A versão do software não altera retrospectivamente resultados ou portões científicos.
+O formato do contrato Evidence continua `2.0.0-alpha.2` (a 2.1.0 acrescentou campos e o nível `REVIEW` sem invalidar execuções antigas), a recuperação é `fragment_recovery_20_100_v1` e a revisão científica é `scientific_review_20261202_v1`, com o perfil `open-analysis` 3.1. Execuções anteriores mantêm a revisão e o perfil com que foram feitas.
 
 ## Registros de desenvolvimento
 

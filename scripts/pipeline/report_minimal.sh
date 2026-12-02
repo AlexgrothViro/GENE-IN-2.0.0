@@ -253,8 +253,28 @@ PY
 )"
 fi
 
+UNASSEMBLED_LIMIT_ALERT=""
+if [[ -n "$BUILDER_IMPORT" && -s "$BUILDER_IMPORT" ]]; then
+  UNASSEMBLED_LIMIT_ALERT="$(python3 - "$BUILDER_IMPORT" <<'PY' || true
+import json, sys
+try:
+    unmapped = json.load(open(sys.argv[1], encoding="utf-8")).get("nao_montadas") or {}
+except (OSError, ValueError):
+    raise SystemExit(0)
+if unmapped.get("acima_do_limite_de_leituras"):
+    print(unmapped.get("nota", "UNASSEMBLED_READS_ABOVE_LIMIT"))
+PY
+)"
+fi
+
 {
   echo "# Summary – $SAMPLE"
+  echo
+  echo "> Uso para pesquisa e triagem bioinformática, não para diagnóstico. Um alinhamento é candidato para revisão humana, não confirmação de vírus, origem ou espécie; confirme por método molecular independente."
+  if [[ -n "$UNASSEMBLED_LIMIT_ALERT" ]]; then
+    echo ">"
+    echo "> **Atenção — UNASSEMBLED_READS_ABOVE_LIMIT:** $UNASSEMBLED_LIMIT_ALERT"
+  fi
   echo
   if [[ -n "$SEARCH_PROFILE_SECTION" ]]; then
     echo "$SEARCH_PROFILE_SECTION"

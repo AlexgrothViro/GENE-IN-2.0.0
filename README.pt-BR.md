@@ -3,7 +3,7 @@
 [![Engineering tests](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL2-lightgrey)
-![Version](https://img.shields.io/badge/version-2.0.2-informational)
+![Version](https://img.shields.io/badge/version-2.1.0-informational)
 
 [English](README.md) · [Documentação](docs/README.md) · [Citação](#citação)
 
@@ -47,7 +47,7 @@ flowchart LR
 3. **Montagem.** Dá para usar Velvet, SPAdes ou metaSPAdes. O perfil `assembly-consensus` (**MULTI**) roda os três e mantém todos os contigs, registrando qual montador produziu cada um. É a união das saídas, não um consenso de bases.
 4. **Fragmentos curtos e resgate de leituras.** Os pedaços de montagem com 20–100 pb são reunidos e buscados com `blastn-short`. As leituras pós-QC são buscadas diretamente ("resgate") em três casos: quando há leituras de 20–100 pb após o QC, quando a montagem falha ou quando o maior contig tem menos de 200 pb. A opção `--rescue-mode` força o resgate. Assim o sinal não se perde quando a montagem rende pouco.
 5. **Busca por similaridade.** Contigs, fragmentos e leituras resgatadas formam um único conjunto de queries. Cada query guarda sua origem e seu hash. O conjunto é buscado com `blastn` e `blastn-short` contra um banco preparado com `makeblastdb` e com um manifesto de hashes.
-6. **Evidence.** Os HSPs são agrupados em loci por referência. A cobertura é a união das posições alinhadas. Duas verificações são opcionais: o suporte por leituras (remapeamento com Bowtie2/samtools) e a competição com referências alternativas (painel "decoy"). A amostra recebe o rótulo `CANDIDATOS_PARA_REVISAO` ou `SEM_CANDIDATOS_PARA_REVISAO`.
+6. **Evidence.** Cada query é primeiro comparada em todo o banco (competição com hospedeiro, contaminantes e referências próximas, quando o banco os tem). Depois os HSPs são agrupados em loci por referência, sem misturar com os demais os hits cujo melhor alinhamento é de um não-alvo ou que têm menos de 20 pb; esses vão para uma lista exploratória à parte. A cobertura é a união das posições alinhadas dos loci restantes. O suporte por leituras (remapeamento com Bowtie2/samtools) é opcional. A amostra recebe um de três níveis, descritos abaixo.
 7. **Exportação.** Saem um FASTA, a tabela completa de hits, um resumo com uma linha por candidato, a proveniência, os logs e um relatório em Markdown/JSON.
 
 O painel e a linha de comando chamam os mesmos scripts. A organização dos diretórios está em [docs/arquitetura.md](docs/arquitetura.md).
@@ -113,7 +113,7 @@ O painel atende só em 127.0.0.1. Para encerrar, use Ctrl+C; fechar o terminal t
 
 | Opção | Para que serve |
 |---|---|
-| `--sample` com `--r1/--r2`, `--single`, `--contigs` ou `--builder-dir` | Uma amostra: leituras pareadas, single-end, contigs ou pasta de saída do Gene-In Builder (`1.0.0`/`1.0.1`) |
+| `--sample` com `--r1/--r2`, `--single`, `--contigs` ou `--builder-dir` | Uma amostra: leituras pareadas, single-end, contigs ou pasta de saída do Gene-In Builder (`1.0.0`–`1.0.2`) |
 | `--batch-manifest lote.tsv` | Várias amostras com seus controles (positivo/negativo), a partir de um TSV |
 | `--blast-db PREFIXO` | Banco preparado (precisa de `PREFIXO.db-manifest.json`) |
 | `--output-root DIR` | Pasta de saída nova, fora da fonte |
@@ -136,7 +136,15 @@ O painel atende só em 127.0.0.1. Para encerrar, use Ctrl+C; fechar o terminal t
 | `evidence_report.md`, `sample_evidence.json` | Estado, loci, cobertura, suporte, competição e avisos |
 | `execution.json` | Registro técnico da execução: versão, commit, parâmetros e estado final |
 
-Comprimento da leitura, do candidato e do HSP são medidas diferentes. Sequências idênticas repetidas não são moléculas independentes. A cobertura é contada por referência; não some referências diferentes como se fossem um só genoma. Os rótulos `CANDIDATOS_PARA_REVISAO` / `SEM_CANDIDATOS_PARA_REVISAO` aparecem no `evidence_report.md` e no painel; os arquivos JSON guardam os códigos do contrato `EVIDENCE_RECOVERED`/`DETECTED` e `NO_EVIDENCE_RECOVERED`/`NO_SIGNAL` para os mesmos desfechos. Como ler cada campo e cada estado: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação).
+Comprimento da leitura, do candidato e do HSP são medidas diferentes. Sequências idênticas repetidas não são moléculas independentes. A cobertura é contada por referência; não some referências diferentes como se fossem um só genoma.
+
+| Nível (`evidence_level`) | Quando |
+|---|---|
+| `NO_SIGNAL` | Nenhum locus de pelo menos 20 pb cujo melhor alinhamento seja de um alvo. Hits curtos ou de não-alvo, se houver, ficam em `exploratory_candidates` |
+| `REVIEW` | Há candidatos para revisão, mas a amostra não qualifica (um locus específico do alvo com pelo menos 150 pb, ou dois loci na mesma referência somando 150 pb), ou não há controle validado no lote, ou a única evidência são leituras não montadas/resgatadas sem 2 templates independentes |
+| `DETECTED` | Amostra qualificada com controle negativo validado no lote. Continua sendo candidato para revisão, não confirmação |
+
+O `evidence_report.md` e o painel mostram `CANDIDATOS_PARA_REVISAO` para `REVIEW` e `DETECTED` e `SEM_CANDIDATOS_PARA_REVISAO` para `NO_SIGNAL`. Uma amostra rodada sozinha nunca passa de `REVIEW`. Como ler cada campo e cada estado: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação).
 
 ## Limitações e estado da validação
 
@@ -155,9 +163,9 @@ Detalhes em [docs/validacao.md](docs/validacao.md).
 
 ## Citação
 
-> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Versão 2.0.2, 2026. https://github.com/AlexgrothViro/Gene-In
+> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Versão 2.1.0, 2026. https://github.com/AlexgrothViro/Gene-In
 
-Registre o commit exato usado (`bash bundle/run.sh genein --version`), os bancos e os parâmetros. No ZIP, sem a pasta `.git`, o commit fica na primeira linha de `SOURCE_COMMIT`, gravada por `scripts/ops/build_release.py`. A versão do programa é 2.0.2 (`pyproject.toml`, `RELEASE.json`); o arquivo `VERSION` (`2.0.0-alpha.2`) identifica o contrato de resultados Evidence, não o programa. Os metadados estruturados estão em [CITATION.cff](CITATION.cff), e há um texto de métodos sugerido em [docs/citacao.md](docs/citacao.md). Cite também as ferramentas de terceiros (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools).
+Registre o commit exato usado (`bash bundle/run.sh genein --version`), os bancos e os parâmetros. No ZIP, sem a pasta `.git`, o commit fica na primeira linha de `SOURCE_COMMIT`, gravada por `scripts/ops/build_release.py`. A versão do programa é 2.1.0 (`pyproject.toml`, `RELEASE.json`); o arquivo `VERSION` (`2.0.0-alpha.2`) identifica o contrato de resultados Evidence, não o programa. Os metadados estruturados estão em [CITATION.cff](CITATION.cff), e há um texto de métodos sugerido em [docs/citacao.md](docs/citacao.md). Cite também as ferramentas de terceiros (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools).
 
 ## Problemas
 

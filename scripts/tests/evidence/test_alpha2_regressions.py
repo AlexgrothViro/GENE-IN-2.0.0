@@ -31,12 +31,13 @@ def locus(locus_id="L1", reference="virus", query="q"):
     return {
         "locus_id": locus_id, "sseqid": reference, "category": "TARGET_VIRUS",
         "query_ids": query, "orientation": "+", "task": "blastn",
-        "covered_reference_bp": "80", "reference_intervals": "1-80",
+        # 2.1.0: one TARGET_SPECIFIC locus qualifies a sample from 150 bp.
+        "covered_reference_bp": "160", "reference_intervals": "1-160",
     }
 
 
 def competitive(query="q"):
-    return {"qseqid": query, "task": "blastn", "specificity_status": "TARGET_SPECIFIC"}
+    return {"qseqid": query, "task": "blastn", "target_sseqid": "virus", "specificity_status": "TARGET_SPECIFIC"}
 
 
 class Alpha2RegressionTests(unittest.TestCase):

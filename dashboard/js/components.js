@@ -60,6 +60,13 @@ export function outcomePanel(outcome) {
       "Sem candidatos para revisão",
     );
   }
+  if (outcome === "CANDIDATES_FOR_REVIEW" || outcome === "REVIEW") {
+    return outcomePlate(
+      "EVIDENCE_RECOVERED",
+      "Há candidatos para revisão humana, mas a amostra não atinge a regra de loci, não tem controle validado ou só tem leituras sem suporte independente. A recuperação não confirma origem viral nem espécie.",
+      "Candidatos para revisão (amostra não qualificada ou sem controle validado)",
+    );
+  }
   if (outcome === "EVIDENCE_RECOVERED" || outcome === "CANDIDATOS_PARA_REVISAO" || outcome === "DETECTED") {
     return outcomePlate(
       "EVIDENCE_RECOVERED",

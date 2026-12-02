@@ -22,6 +22,8 @@ export function jobLabel(value) {
 const PUBLIC_REVIEW_LABELS = {
   DETECTED: "Candidatos para revisão",
   EVIDENCE_RECOVERED: "Candidatos para revisão",
+  REVIEW: "Candidatos para revisão (amostra não qualificada ou sem controle validado)",
+  CANDIDATES_FOR_REVIEW: "Candidatos para revisão (amostra não qualificada ou sem controle validado)",
   NO_SIGNAL: "Sem candidatos para revisão",
   NO_EVIDENCE_RECOVERED: "Sem candidatos para revisão",
   NOT_EVALUABLE: "Não avaliável",

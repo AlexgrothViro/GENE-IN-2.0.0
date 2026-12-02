@@ -13,6 +13,8 @@ Estado em 02/12/2026. Esta pasta não entra no pacote distribuído. A ordem impo
 
 ## Ordem para publicar (ações suas, no GitHub e no Zenodo)
 
+Decisão de 02/12/2026: a 2.0.2 não ganha DOI. A primeira release arquivada no Zenodo é a **2.1.0**, que corrige as regras de decisão apontadas pela auditoria.
+
 1. **Liberar o nome `Gene-In`.** Já existe um repositório **privado antigo** chamado `AlexgrothViro/Gene-In` (de junho de 2026). Renomeie-o primeiro (por exemplo para `Gene-In-2026-06-historico`) em *Settings → General → Repository name*.
 2. **Renomear `GENE-IN-2.0.0` para `Gene-In`** no mesmo lugar. O GitHub redireciona os links antigos.
 3. ~~Dar merge no PR do motor~~ (feito). Falta o PR de organização da fonte, se aprovado.
@@ -21,13 +23,13 @@ Estado em 02/12/2026. Esta pasta não entra no pacote distribuído. A ordem impo
 
    ```bash
    git clone https://github.com/AlexgrothViro/Gene-In.git && cd Gene-In
-   git tag -a v2.0.2 -m "Gene-In 2.0.2" origin/main
-   git push origin v2.0.2
+   git tag -a v2.1.0 -m "Gene-In 2.1.0" origin/main
+   git push origin v2.1.0
    ```
 
-   Depois, em *Releases → Draft a new release*, escolha `v2.0.2`, cole as notas de `docs/desenvolvimento/notas-release-v2.0.2.md` e clique em *Save draft*.
+   Depois, em *Releases → Draft a new release*, escolha `v2.1.0`, cole as notas de `docs/desenvolvimento/notas-release-v2.1.0.md` e clique em *Save draft*.
 6. **Publicar o rascunho** (*Publish release*). O Zenodo cria o DOI da versão e o DOI do conceito.
-7. **Registrar os DOIs:** acrescente ao `CITATION.cff` um bloco `identifiers` com os dois DOIs e um badge no README, num commit novo. Nunca mova a tag `v2.0.2`; uma correção vira `v2.0.3`.
+7. **Registrar os DOIs:** acrescente ao `CITATION.cff` um bloco `identifiers` com os dois DOIs e um badge no README, num commit novo. Nunca mova a tag `v2.1.0`; uma correção vira `v2.1.1`.
 8. **Depois:** conferir na página do Zenodo o arquivamento no Software Heritage; ativar *Settings → Code security → Private vulnerability reporting* (usado pelo `SECURITY.md`); preencher *About* (descrição e topics: `bioinformatics`, `metagenomics`, `virus`, `virus-discovery`, `blast`, `ngs`, `sequence-assembly`); ativar *Settings → Actions → Workflow permissions: Read*.
 
 ## Builder

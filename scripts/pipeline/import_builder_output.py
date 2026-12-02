@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from input_validation import StreamDigest, iter_fasta, validate_fastq  # noqa: E402
 
 SCHEMA_VERSION = "1.0"
-ACCEPTED_BUILDER_VERSIONS = ("1.0.0", "1.0.1")
+ACCEPTED_BUILDER_VERSIONS = ("1.0.0", "1.0.1", "1.0.2")
 VALID_BUILDER_STATUSES = ("ok", "so_fragmentos", "sem_registros")
 
 CONTIG_MIN_LEN = 200

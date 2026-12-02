@@ -204,6 +204,7 @@ GAP_BP="$THRESHOLDS_LOCUS_GAP_BP"
 MIN_DELTA="$THRESHOLDS_SPECIFICITY_MINIMUM_DELTA_BITSCORE"
 MAX_QCOV_DIFF="$THRESHOLDS_SPECIFICITY_MAXIMUM_QCOV_DIFFERENCE_PP"
 MIN_MAPQ="$THRESHOLDS_SUPPORT_MINIMUM_MAPQ"
+MIN_CANDIDATE_BP="$THRESHOLDS_LOCUS_MINIMUM_CANDIDATE_BP"
 MIN_BASEQ="$THRESHOLDS_SUPPORT_MINIMUM_BASE_QUALITY"
 WINDOW_BP="$THRESHOLDS_SAMPLE_EVIDENCE_CONCENTRATION_WINDOW_BP"
 REQUIRE_PROPER_PAIR_SHOTGUN="$THRESHOLDS_SUPPORT_REQUIRE_PROPER_PAIR_SHOTGUN"
@@ -465,8 +466,22 @@ AGG_ARGS=(); for spec in "${BLAST_SPECS[@]}"; do AGG_ARGS+=(--blast "$spec"); do
 state_stage hsp_aggregation running
 run_recording_stderr python3 "$EVIDENCE_DIR/aggregate_hsps.py" "${AGG_ARGS[@]}" --query-fasta "$QUERIES" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/fragment_evidence.tsv"
 state_stage hsp_aggregation "done"
+# The competitive comparison reads only the fragment table. It runs before the
+# loci so that hits whose best match is a non-target, and short exploratory
+# hits, form loci of their own instead of joining a target locus (2.1.0).
+state_stage competitive_search running
+COMPETITIVE_ARGS=(--fragments "$OUTDIR/fragment_evidence.tsv" \
+  --minimum-delta-bitscore "$MIN_DELTA" --maximum-qcov-difference-pp "$MAX_QCOV_DIFF" \
+  --work-dir "$TMPDIR_RUN" \
+  --out "$OUTDIR/competitive_hits.tsv")
+[[ "$BLAST_SEARCH_COMPLETE" == "true" ]] && COMPETITIVE_ARGS+=(--search-complete)
+[[ -z "$SUBJECT_LABELS" ]] || COMPETITIVE_ARGS+=(--subject-labels "$SUBJECT_LABELS")
+run_recording_stderr python3 "$EVIDENCE_DIR/competitive_hits.py" "${COMPETITIVE_ARGS[@]}"
+state_stage competitive_search "done"
 state_stage locus_building running
-run_recording_stderr python3 "$EVIDENCE_DIR/build_loci.py" --fragments "$OUTDIR/fragment_evidence.tsv" --gap-bp "$GAP_BP" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/locus_evidence.tsv"
+run_recording_stderr python3 "$EVIDENCE_DIR/build_loci.py" --fragments "$OUTDIR/fragment_evidence.tsv" --gap-bp "$GAP_BP" \
+  --competitive "$OUTDIR/competitive_hits.tsv" --minimum-candidate-bp "$MIN_CANDIDATE_BP" \
+  --work-dir "$TMPDIR_RUN" --out "$OUTDIR/locus_evidence.tsv"
 HSP_ARGS=(); for spec in "${BLAST_SPECS[@]}"; do HSP_ARGS+=(--blast "$spec"); done
 run_recording_stderr python3 "$EVIDENCE_DIR/build_hsp_evidence.py" "${HSP_ARGS[@]}" --loci "$OUTDIR/locus_evidence.tsv" --work-dir "$TMPDIR_RUN" --out "$OUTDIR/hsp_evidence.tsv"
 if [[ -n "$ASSEMBLY_MANIFEST" ]]; then
@@ -476,14 +491,6 @@ if [[ -n "$ASSEMBLY_MANIFEST" ]]; then
     --out-json "$OUTDIR/assembly_concordance.json"
 fi
 state_stage locus_building "done"
-state_stage competitive_search running
-COMPETITIVE_ARGS=(--fragments "$OUTDIR/fragment_evidence.tsv" \
-  --minimum-delta-bitscore "$MIN_DELTA" --maximum-qcov-difference-pp "$MAX_QCOV_DIFF" \
-  --work-dir "$TMPDIR_RUN" \
-  --out "$OUTDIR/competitive_hits.tsv")
-[[ "$BLAST_SEARCH_COMPLETE" == "true" ]] && COMPETITIVE_ARGS+=(--search-complete)
-run_recording_stderr python3 "$EVIDENCE_DIR/competitive_hits.py" "${COMPETITIVE_ARGS[@]}"
-state_stage competitive_search "done"
 
 READ_SUPPORT="$OUTDIR/read_support.tsv"; COVERAGE="$OUTDIR/coverage.tsv"
 state_stage read_remapping running
@@ -590,6 +597,7 @@ CLASSIFY_ARGS=(
   --control-status UNCONTROLLED --library-mode "$LIBRARY_MODE"
   "${CLASSIFY_POLICY_ARGS[@]}"
   --provenance "$OUTDIR/provenance.json" --run-id "$RUN_ID" --out "$OUTDIR/sample_evidence.json"
+  --fragments "$OUTDIR/fragment_evidence.tsv"
 )
 [[ ! -f "$OUTDIR/assembly_concordance.json" ]] || CLASSIFY_ARGS+=(--assembly-concordance "$OUTDIR/assembly_concordance.json")
 run_recording_stderr python3 "$EVIDENCE_DIR/classify_sample.py" "${CLASSIFY_ARGS[@]}"

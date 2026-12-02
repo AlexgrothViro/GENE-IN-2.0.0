@@ -17,7 +17,7 @@ from input_validation import validate_batch_id, validate_fastq, validate_run_id,
 from common import fsync_directory, replace_atomic
 from activation_policy import load_activation_policy
 from evidence_profile import canonical_sha256, validate_profile
-from evidence_contract import PIPELINE_VERSION, promote_for_public_output
+from evidence_contract import PIPELINE_VERSION, PREVIOUS_POLICY_IDENTITIES, promote_for_public_output
 from validate_run_artifacts import validate
 
 
@@ -67,6 +67,10 @@ STATUS_EXPLANATIONS = {
     "GENOME_SUPPORTED": "A cobertura atende aos parâmetros configurados.",
     "INCONCLUSIVE": "Os parâmetros configurados não produziram uma classificação conclusiva.",
 }
+PREVIOUS_POLICY_MESSAGE = (
+    "Esta execu\u00e7\u00e3o usou as regras do perfil anterior (open-analysis 3.0, vers\u00e3o 2.0.x). "
+    "Os arquivos continuam guardados; reexecute a an\u00e1lise para aplicar as regras atuais."
+)
 LEGACY_REEXECUTION_MESSAGE = (
     "Esta execu\u00e7\u00e3o foi gerada antes do contrato Evidence V2 Alpha.2 e seus artefatos "
     "s\u00e3o incompat\u00edveis. O resultado \u00e9 NOT_EVALUABLE; reexecute a an\u00e1lise para gerar "
@@ -391,6 +395,13 @@ class EvidenceDashboardService:
                 "status": "LEGACY_INCOMPATIBLE", "valid_alpha2": False, "complete": True,
                 "analysis_outcome": "NOT_EVALUABLE", "message": LEGACY_REEXECUTION_MESSAGE,
                 "errors": [f"pipeline_version={state.get('pipeline_version')!r}"],
+            }
+        if any(all(state.get(field) == expected for field, expected in identity.items())
+               for identity in PREVIOUS_POLICY_IDENTITIES.values()):
+            return {
+                "status": "LEGACY_INCOMPATIBLE", "valid_alpha2": False, "complete": True,
+                "analysis_outcome": "NOT_EVALUABLE", "message": PREVIOUS_POLICY_MESSAGE,
+                "errors": [f"profile_version={state.get('profile_version')!r}"],
             }
         errors: list[str] = []
         if not isinstance(state.get("shadow_mode"), bool):

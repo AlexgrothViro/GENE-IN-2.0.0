@@ -27,10 +27,10 @@ class SampleClassTests(unittest.TestCase):
         locus = {
             "locus_id": "L1", "sseqid": "virus", "query_ids": "q1",
             "orientation": "+", "task": "blastn", "category": "TARGET_VIRUS",
-            "covered_reference_bp": "80", "max_query_length": "80",
+            "covered_reference_bp": "160", "max_query_length": "160",
         }
         competitive = [{
-            "qseqid": "q1", "task": "blastn", "specificity_status": "TARGET_SPECIFIC",
+            "qseqid": "q1", "task": "blastn", "target_sseqid": "virus", "specificity_status": "TARGET_SPECIFIC",
         }]
         support = [{
             "reference_id": "virus", "category": "TARGET_VIRUS", "locus_id": "L1",
@@ -56,9 +56,9 @@ class SampleClassTests(unittest.TestCase):
             [{
                 "locus_id": "L1", "sseqid": "virus", "query_ids": "q1",
                 "orientation": "+", "task": "blastn", "category": "TARGET_VIRUS",
-                "covered_reference_bp": "40", "max_query_length": "40",
+                "covered_reference_bp": "160", "max_query_length": "160",
             }],
-            [{"qseqid": "q1", "task": "blastn", "specificity_status": "TARGET_SPECIFIC"}],
+            [{"qseqid": "q1", "task": "blastn", "target_sseqid": "virus", "specificity_status": "TARGET_SPECIFIC"}],
             [], [], "UNCONTROLLED", "shotgun", False,
         )
         result["candidates"][0]["support"]["unique_templates"] = 1
@@ -76,10 +76,10 @@ class SampleClassTests(unittest.TestCase):
             locus = {
                 "locus_id": f"L{index}", "sseqid": "virus", "query_ids": f"q{index}",
                 "orientation": orientation, "task": "blastn", "category": "TARGET_VIRUS",
-                "covered_reference_bp": "40", "max_query_length": "40",
+                "covered_reference_bp": "160", "max_query_length": "160",
             }
             competitive = {
-                "qseqid": f"q{index}", "task": "blastn", "specificity_status": "TARGET_SPECIFIC",
+                "qseqid": f"q{index}", "task": "blastn", "target_sseqid": "virus", "specificity_status": "TARGET_SPECIFIC",
             }
             result = classify(
                 "synthetic", [locus], [competitive], [], [], "UNCONTROLLED", "shotgun", False,
@@ -91,10 +91,10 @@ class SampleClassTests(unittest.TestCase):
             "synthetic",
             [{
                 "locus_id": "L3", "sseqid": "virus", "query_ids": "q3", "orientation": "+",
-                "task": "blastn", "category": "TARGET_VIRUS", "covered_reference_bp": "40",
-                "max_query_length": "40",
+                "task": "blastn", "category": "TARGET_VIRUS", "covered_reference_bp": "160",
+                "max_query_length": "160",
             }],
-            [{"qseqid": "q3", "task": "blastn", "specificity_status": "TARGET_SPECIFIC"}],
+            [{"qseqid": "q3", "task": "blastn", "target_sseqid": "virus", "specificity_status": "TARGET_SPECIFIC"}],
             [], [], "UNCONTROLLED", "shotgun", False,
         )
         document["candidates"][0].pop("orientation")

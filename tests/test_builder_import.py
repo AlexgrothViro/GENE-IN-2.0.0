@@ -866,3 +866,13 @@ def test_unassembled_reads_above_the_limit_are_not_collected(tmp_path):
     assert updated["nao_montadas"]["acima_do_limite_de_leituras"] is True
     assert updated["nao_montadas"]["leituras_entradas_como_consulta"] == 0
     assert "UNASSEMBLED_READS_ABOVE_LIMIT" in updated["nao_montadas"]["nota"]
+
+
+def test_builder_1_0_2_accepted(tmp_path):
+    # 1.0.2 only adds a memory gate to `indice`; its outputs are the same as 1.0.1.
+    directory = _make_builder_dir(
+        tmp_path / "builder102", version="1.0.2", status="ok",
+        contigs=[("contig_1", "ACGT" * 60)], fragments=[("contig_1", "ACGT" * 60)],
+        unmapped_r1=[], unmapped_r2=[],
+    )
+    assert importer.inspect_builder_dir(directory).version == "1.0.2"

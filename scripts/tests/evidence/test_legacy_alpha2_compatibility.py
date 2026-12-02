@@ -133,6 +133,20 @@ class LegacyAlpha2CompatibilityTests(unittest.TestCase):
         self.assertIn("reexecute", result["compatibility"]["message"])
         self.assertIsNone(result["evidence_v2"])
 
+    def test_dashboard_marks_a_run_from_the_previous_profile_as_legacy(self):
+        from evidence_contract import PIPELINE_VERSION, PREVIOUS_POLICY_IDENTITIES
+        with tempfile.TemporaryDirectory() as tmp:
+            service, _ = write_legacy_run(Path(tmp), "profile30-run")
+            state_path = Path(tmp) / "results/evidence/state/profile30-run.json"
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+            state.update(next(iter(PREVIOUS_POLICY_IDENTITIES.values())), pipeline_version=PIPELINE_VERSION)
+            write_json_atomic(state_path, state)
+            result = service.result("profile30-run")
+        self.assertFalse(result["valid_alpha2"])
+        self.assertEqual(result["compatibility"]["status"], "LEGACY_INCOMPATIBLE")
+        self.assertIn("reexecute", result["compatibility"]["message"])
+        self.assertIn("perfil anterior", result["compatibility"]["message"])
+
     def test_legacy_cannot_be_promoted_without_explicit_traceable_adaptation(self):
         legacy = {"sample_id": "sample-a", "run_id": "legacy-run", "evidence_class": "STRONG"}
         with self.assertRaises(ValueError):

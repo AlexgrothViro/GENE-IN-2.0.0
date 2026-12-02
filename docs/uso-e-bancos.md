@@ -182,13 +182,17 @@ Na 2.0.2, a tabela completa é gravada em fluxo e o resumo acumula somente o mel
 | Comprimento do read | Sequência lida no FASTQ; QC pode retirar adaptadores e bases |
 | Comprimento do candidato/contig | Sequência inteira emitida e exportada |
 | Comprimento do HSP | Trecho alinhado a uma referência; pode ser menor que o candidato |
-| `CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando há sequências candidatas. No JSON, os códigos contratuais equivalentes continuam `EVIDENCE_RECOVERED` e `DETECTED` |
-| `SEM_CANDIDATOS_PARA_REVISAO` | Rótulo exibido quando a execução terminou sem candidato. No JSON, os códigos equivalentes continuam `NO_EVIDENCE_RECOVERED` e `NO_SIGNAL` |
-| `DETECTED` / `EVIDENCE_RECOVERED` | Códigos contratuais antigos, ainda gravados nos JSON. A leitura pública correspondente é `CANDIDATOS_PARA_REVISAO` |
-| `NOT_EVALUATED` | Qualificação científica não realizada; disponibilidade não preenche contagens de qualificação |
+| `CANDIDATOS_PARA_REVISAO` | Rótulo exibido para `REVIEW` e para `DETECTED` |
+| `SEM_CANDIDATOS_PARA_REVISAO` | Rótulo exibido para `NO_SIGNAL` |
+| `NO_SIGNAL` / `NO_EVIDENCE_RECOVERED` | Nenhum locus de pelo menos 20 pb cujo melhor alinhamento seja de um alvo. Hits mais curtos e hits cujo melhor alinhamento é de hospedeiro, contaminante ou vírus próximo ficam em `exploratory_candidates`, fora do veredito e da cobertura principal (desde a 2.1.0) |
+| `REVIEW` / `CANDIDATES_FOR_REVIEW` | Há candidatos, mas a amostra não qualifica, não tem controle validado ou só tem leituras não montadas/resgatadas sem 2 templates e 2 inícios distintos no remapeamento. Uma amostra rodada sozinha fica aqui |
+| `DETECTED` / `EVIDENCE_RECOVERED` | Amostra qualificada com controle negativo validado no lote (`CONTROL_BELOW_SAMPLE` ou `CONTROL_NOT_DETECTED`; `CONTROL_NOT_APPLICABLE` não conta). Qualifica: um locus `TARGET_SPECIFIC` com pelo menos 150 pb (ou `breadth_1x` ≥ 0,2), ou 2 loci na mesma referência somando 150 pb |
+| `QUALIFIED` / `NOT_QUALIFIED` | `metrics.qualification_status` e `qualification_rule` (`SINGLE_SPECIFIC_LOCUS` ou `MULTI_LOCUS`). Execuções anteriores à 2.1.0 mostram `NOT_EVALUATED` |
+| `TARGET_SPECIFIC` | O alvo vence os não-alvos por pelo menos 10 de bitscore, e nenhum não-alvo cobre mais de 5 pontos percentuais da query além do alvo. Sem hit de não-alvo, só vale quando o banco tem hospedeiro, contaminante, vírus próximo ou vetor (flag `NO_COMPETITOR_HIT_WITH_BACKGROUND`); com banco só de alvos fica `NOT_EVALUATED` |
 | `PANEL_TAXON_PREFERRED` | Preferência entre hits rotulados reportados no painel |
-| `AMBIGUOUS` | Empate ou separação insuficiente |
+| `AMBIGUOUS` | Empate: alvo e não-alvo a menos de 10 de bitscore e a no máximo 5 pontos percentuais de cobertura da query um do outro, para qualquer lado. Um não-alvo só um pouco à frente fica aqui, não em `NON_TARGET_BEST` |
+| `NOT_EVALUATED` com `SCORE_COVERAGE_CRITERIA_NOT_MET` | O bitscore favorece um lado e a cobertura da query o outro (por exemplo, o alvo vence no bitscore, mas o não-alvo cobre mais da query). Não promove |
 
-`WEAK_RECOVERABLE` aparece como `REVIEW` na exportação clássica. Contagens de sequências repetidas não demonstram moléculas independentes. `total_nonredundant_reference_bp` usa a união de posições por referência/segmento entre loci, orientações e perfis; mede bases alinhadas, sem confirmar origem. Consulte `reference_coverage.by_reference` e não some referências distintas como cobertura de um único genoma.
+`WEAK_RECOVERABLE` aparece como `REVIEW` na exportação clássica. Contagens de sequências repetidas não demonstram moléculas independentes. `total_nonredundant_reference_bp` usa a união de posições por referência/segmento entre loci, orientações e perfis; mede bases alinhadas, sem confirmar origem. Sem coordenadas de referência, o valor é `null` (não medido), nunca 0; sem referência elegível, é 0 com `reference_coverage_status` `NO_ELIGIBLE_REFERENCE`. Consulte `reference_coverage.by_reference` e não some referências distintas como cobertura de um único genoma.
 
 Preserve entradas e hashes, configuração resolvida, manifestos dos bancos, logs, relatórios e exportações. Ausência de candidatos não comprova ausência de vírus. Veja os [limites de validação](validacao.md) e [como citar a execução](citacao.md).

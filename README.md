@@ -3,7 +3,7 @@
 [![Engineering tests](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL2-lightgrey)
-![Version](https://img.shields.io/badge/version-2.0.2-informational)
+![Version](https://img.shields.io/badge/version-2.1.0-informational)
 
 [Português](README.pt-BR.md) · [Documentation (PT)](docs/README.md) · [Citation](#citation)
 
@@ -47,7 +47,7 @@ flowchart LR
 3. **Assembly.** You can use Velvet, SPAdes or metaSPAdes. The `assembly-consensus` profile (**MULTI**) runs all three and keeps every contig, recording which assembler produced it. It is a union of the outputs, not a base-level consensus.
 4. **Short fragments and read rescue.** Assembly pieces of 20–100 bp are collected and searched with `blastn-short`. Post-QC reads are searched directly ("read rescue") in three cases: there are post-QC reads of 20–100 bp, assembly fails, or the longest contig is under 200 bp. `--rescue-mode` forces it. This way a signal is not lost when assembly gives little.
 5. **Similarity search.** Contigs, fragments and rescued reads are merged into one set of queries. Each query keeps its origin and hash. The set is searched with `blastn` and `blastn-short` against a database prepared with `makeblastdb` and a manifest of hashes.
-6. **Evidence.** HSPs are grouped into loci per reference. Coverage is the union of aligned positions. Two checks are optional: read support (remapping with Bowtie2/samtools) and competition against alternative references (a "decoy" panel). The sample is labelled `CANDIDATOS_PARA_REVISAO` (candidates for review) or `SEM_CANDIDATOS_PARA_REVISAO` (no candidates).
+6. **Evidence.** Each query is first compared across the database (competition with host, contaminant and related references when the database has them). HSPs are then grouped into loci per reference, never mixing hits whose best match is a non-target or that are shorter than 20 bp with the others; those stay in a separate exploratory list. Coverage is the union of aligned positions of the remaining loci. Read support (remapping with Bowtie2/samtools) is optional. The sample gets one of three levels, below.
 7. **Export.** You get a FASTA, the full hit table, one summary row per candidate, provenance, logs and a Markdown/JSON report.
 
 The dashboard and the command line call the same scripts. Directory layout: [docs/arquitetura.md](docs/arquitetura.md) (PT).
@@ -113,7 +113,7 @@ The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C; closing the termina
 
 | Option | Purpose |
 |---|---|
-| `--sample` with `--r1/--r2`, `--single`, `--contigs` or `--builder-dir` | One sample: paired reads, single-end reads, contigs or prepared Gene-In Builder output folder (`1.0.0`/`1.0.1`) |
+| `--sample` with `--r1/--r2`, `--single`, `--contigs` or `--builder-dir` | One sample: paired reads, single-end reads, contigs or prepared Gene-In Builder output folder (`1.0.0`–`1.0.2`) |
 | `--batch-manifest lote.tsv` | Several samples with their controls (positive/negative), from a TSV file |
 | `--blast-db PREFIX` | Prepared database (needs `PREFIX.db-manifest.json`) |
 | `--output-root DIR` | New output directory, outside the source folder |
@@ -136,7 +136,15 @@ The dashboard serves on 127.0.0.1 only. Stop it with Ctrl+C; closing the termina
 | `evidence_report.md`, `sample_evidence.json` | Status, loci, coverage, support, competition and warnings |
 | `execution.json` | Technical record of the run: version, commit, parameters and final state |
 
-Read length, candidate length and HSP length are different measures. Repeated identical sequences are not independent molecules. Coverage is per reference; do not add up different references as if they were one genome. The labels `CANDIDATOS_PARA_REVISAO` / `SEM_CANDIDATOS_PARA_REVISAO` appear in `evidence_report.md` and in the dashboard; the JSON files keep the contract codes `EVIDENCE_RECOVERED`/`DETECTED` and `NO_EVIDENCE_RECOVERED`/`NO_SIGNAL` for the same outcomes. How to read each field and status: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação) (PT).
+Read length, candidate length and HSP length are different measures. Repeated identical sequences are not independent molecules. Coverage is per reference; do not add up different references as if they were one genome.
+
+| Level (`evidence_level`) | When |
+|---|---|
+| `NO_SIGNAL` | No locus of at least 20 bp whose best match is a target. Short or non-target hits, if any, are listed in `exploratory_candidates` |
+| `REVIEW` | Candidates for review, but the sample does not qualify (one target-specific locus of at least 150 bp, or two loci on the same reference adding up to 150 bp), or there is no validated batch control, or the only evidence is unassembled/rescued reads without 2 independent templates |
+| `DETECTED` | Qualified sample with a validated negative control in the batch. It is still a candidate for review, not a confirmation |
+
+`evidence_report.md` and the dashboard show `CANDIDATOS_PARA_REVISAO` for `REVIEW` and `DETECTED` and `SEM_CANDIDATOS_PARA_REVISAO` for `NO_SIGNAL`. A single sample run on its own is never above `REVIEW`. How to read each field and status: [docs/uso-e-bancos.md#resultados-e-interpretação](docs/uso-e-bancos.md#resultados-e-interpretação) (PT).
 
 ## Limitations and validation status
 
@@ -155,9 +163,9 @@ Details: [docs/validacao.md](docs/validacao.md) (PT).
 
 ## Citation
 
-> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.0.2, 2026. https://github.com/AlexgrothViro/Gene-In
+> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.1.0, 2026. https://github.com/AlexgrothViro/Gene-In
 
-Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. In a ZIP without the `.git` folder, the commit is the first line of `SOURCE_COMMIT`, written by `scripts/ops/build_release.py`. The program version is 2.0.2 (`pyproject.toml`, `RELEASE.json`); the `VERSION` file (`2.0.0-alpha.2`) names the Evidence results contract, not the program. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
+Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. In a ZIP without the `.git` folder, the commit is the first line of `SOURCE_COMMIT`, written by `scripts/ops/build_release.py`. The program version is 2.1.0 (`pyproject.toml`, `RELEASE.json`); the `VERSION` file (`2.0.0-alpha.2`) names the Evidence results contract, not the program. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
 
 ## Issues
 

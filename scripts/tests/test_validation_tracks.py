@@ -202,7 +202,7 @@ class ValidationTrackTests(unittest.TestCase):
                 )
             self.assertEqual(
                 stages,
-                ["locus_building", "hsp_aggregation", "competitive_search", "evidence_classification"],
+                ["competitive_search", "locus_building", "hsp_aggregation", "evidence_classification"],
             )
 
     def test_operational_exit_77_maps_to_not_executed(self):
@@ -301,12 +301,12 @@ class ValidationTrackTests(unittest.TestCase):
         )
         self.assertEqual(len(records), 6)
         expected = {
-            "ps-32b8942739d01f60",
-            "ps-78bea3be7ff116c6",
-            "ps-a51f07e642d4b6dd",
-            "ps-a9f2ccb61b9565b5",
-            "ps-a2400e369ade2065",
-            "ps-4625fadce87a70a0",
+            "ps-43fda10a386fe571",
+            "ps-0768d0639996b770",
+            "ps-1f32519431e145da",
+            "ps-d7e9c6d031405e1e",
+            "ps-5b9dafbaaf7843f4",
+            "ps-554a8c7fb23e7df7",
         }
         self.assertEqual({item["parameter_set_id"] for item in records}, expected)
         baseline = records[0]["parameters"]
@@ -330,12 +330,12 @@ class ValidationTrackTests(unittest.TestCase):
         )
         self.assertEqual(len(records), 6)
         expected = {
-            "ps-32b8942739d01f60",
-            "ps-78bea3be7ff116c6",
-            "ps-a51f07e642d4b6dd",
-            "ps-a9f2ccb61b9565b5",
-            "ps-a2400e369ade2065",
-            "ps-4625fadce87a70a0",
+            "ps-43fda10a386fe571",
+            "ps-0768d0639996b770",
+            "ps-1f32519431e145da",
+            "ps-d7e9c6d031405e1e",
+            "ps-5b9dafbaaf7843f4",
+            "ps-554a8c7fb23e7df7",
         }
         self.assertEqual({item["parameter_set_id"] for item in records}, expected)
         ids = [item["recipe"] for item in json.loads(
@@ -361,15 +361,15 @@ class ValidationTrackTests(unittest.TestCase):
         )
         self.assertEqual(len(records), 9)
         expected = {
-            "ps-32b8942739d01f60",
-            "ps-a51f07e642d4b6dd",
-            "ps-0c60ec876349ec18",
-            "ps-4625fadce87a70a0",
-            "ps-71e1d5fd11edd460",
-            "ps-a0413548bc852a91",
-            "ps-78bea3be7ff116c6",
-            "ps-a9f2ccb61b9565b5",
-            "ps-a2400e369ade2065",
+            "ps-43fda10a386fe571",
+            "ps-1f32519431e145da",
+            "ps-fd25769f3a537385",
+            "ps-554a8c7fb23e7df7",
+            "ps-56af020c71a1f0e6",
+            "ps-7ac84ebd1e5a7e37",
+            "ps-0768d0639996b770",
+            "ps-d7e9c6d031405e1e",
+            "ps-5b9dafbaaf7843f4",
         }
         self.assertEqual({item["parameter_set_id"] for item in records}, expected)
         delta10_dual49 = [

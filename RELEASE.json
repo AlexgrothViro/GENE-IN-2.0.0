@@ -1,9 +1,9 @@
 {
-  "delivery_id": "genein-dashboard-options-20261102",
-  "delivery_date": "2026-11-02",
+  "delivery_id": "genein-revisao-20261202",
+  "delivery_date": "2026-12-02",
   "repository": "https://github.com/AlexgrothViro/Gene-In",
-  "software_version": "2.0.2",
-  "distribution_note": "Reúne ferramentas do painel, seletores opcionais por execução, manual e correção de caminhos com espaços sobre a main 2.0.2. Preserva algoritmos, limiares, versão de software e contrato científico; Builder fora desta integração. Verificação nova de engenharia e integridade, sem validação biológica integral.",
+  "software_version": "2.1.0",
+  "distribution_note": "Corrige a decisão científica apontada pela revisão pré-lançamento de 02/12/2026: especificidade competitiva com regra de cobertura unilateral e banco com fundo; loci separados por classe; veredito com regra da amostra, nível REVIEW e controle validado; perfil open-analysis 3.1 (2 templates). O formato do contrato Evidence (2.0.0-alpha.2) é estendido sem quebrar execuções antigas. Sem validação biológica nova.",
   "distribution_channel": "research-release",
   "candidate_version": "2.0.0rc1",
   "candidate_version_note": "Nome histórico da rc1. O commit em que essa candidata foi preparada ficou na cópia local do autor e não está neste repositório público. Não é a versão de software. A versão de software é software_version.",
@@ -12,13 +12,14 @@
   "source_commit_file": "SOURCE_COMMIT",
   "evidence_contract": "2.0.0-alpha.2",
   "version_file": "VERSION",
-  "version_file_note": "VERSION guarda o contrato Evidence (2.0.0-alpha.2). Não é a versão de software e não deve ser reescrito: o hash está congelado no contrato científico.",
+  "version_file_note": "VERSION guarda o formato do contrato Evidence (2.0.0-alpha.2). A 2.1.0 acrescenta campos e o nível REVIEW sem invalidar documentos antigos; a mudança de regras é identificada por scientific_revision e pela versão do perfil.",
   "recovery_policy": "fragment_recovery_20_100_v1",
-  "scientific_revision": "scientific_review_20261005_v1",
+  "scientific_revision": "scientific_review_20261202_v1",
   "scope": "Functional candidate sequence recovery and human review",
   "scientific_validation": "Additional biological validation pending; historical G0.8 remains failed",
   "source_baseline_note": "A rc1 não tem commit publicado neste repositório. O fechamento público da fonte 2.0.0 é closure_commit.",
   "source_archive_sha256": "pending",
   "source_archive_sha256_note": "Este campo permanece pending na fonte. scripts/ops/build_release.py calcula os hashes após fechar e verificar ZIP/tar.gz e grava SHA256SUMS, <arquivo>.sha256 e archive-release.json no diretório de entrega. O hash do arquivo completo permanece fora dele.",
-  "integration_base_commit": "96f0932884ae2e8ebe6b580b0c33fbaffc048266"
+  "integration_base_commit": "96f0932884ae2e8ebe6b580b0c33fbaffc048266",
+  "scientific_revision_note": "As regras de decisão mudaram em 2.1.0; documentos de execuções anteriores continuam com scientific_review_20261005_v1."
 }

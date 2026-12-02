@@ -171,6 +171,11 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
     const zip = upload.querySelector("[name='zipfile']")?.files?.[0];
     if (!sample) { toast("Informe o identificador da amostra."); return; }
     if (!(zip || (r1 && r2))) { toast("Envie o par R1/R2 ou um arquivo .zip."); return; }
+    const uploadLimit = 500 * 1024 * 1024;
+    if ([r1, r2, zip].some((file) => file && file.size > uploadLimit)) {
+      toast("Arquivo acima de 500 MB: use Importar por caminho, logo abaixo, que lê o FASTQ direto do disco.", "error");
+      return;
+    }
     try {
       upload.dataset.busy = "true";
       upload.setAttribute("aria-busy", "true");
@@ -202,7 +207,7 @@ export function sampleImportCard(store, { onImported, framed = true } = {}) {
   upload.append(uploadProgress);
   upload.append(
     heading("Importar amostra"),
-    h("p", { text: "Importe os arquivos FASTQ pareados R1/R2 ou um ZIP com esse par." }),
+    h("p", { text: "Importe os arquivos FASTQ pareados R1/R2 ou um ZIP com esse par, até 500 MB por arquivo. Acima disso, use Importar por caminho, logo abaixo." }),
     field("Identificador da amostra", h("input", { name: "sample", id: "import-upload-sample", type: "text", required: "required", "data-kind": "id" })),
     field("FASTQ R1", filePicker("r1file", "import-upload-r1", ".fastq,.fq,.fastq.gz,.fq.gz")),
     field("FASTQ R2", filePicker("r2file", "import-upload-r2", ".fastq,.fq,.fastq.gz,.fq.gz")),

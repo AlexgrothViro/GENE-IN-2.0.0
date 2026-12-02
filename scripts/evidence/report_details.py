@@ -114,7 +114,9 @@ def render_details(run_dir: str | Path, data: dict) -> str:
                       "| Referência | Segmento | Bases alinhadas únicas | Estado |",
                       "|---|---|---:|---|"])
         for reference in data.get("reference_coverage", {}).get("by_reference", []):
-            lines.append(f"| `{reference['reference_id']}` | {reference['segment']} | {reference['aligned_reference_bp']} | {reference['status']} |")
+            bases = reference.get("aligned_reference_bp")
+            bases_cell = "não avaliado" if reference.get("status") == "NOT_EVALUATED" or bases is None else bases
+            lines.append(f"| `{reference['reference_id']}` | {reference['segment']} | {bases_cell} | {reference['status']} |")
         lines.extend(["", "Qualificação científica dos candidatos: NOT_EVALUATED. Disponibilidade para revisão não é elegibilidade para confirmação.", "",
                       "| Candidato/locus | Taxon rotulado na referência | Atribuição no painel |",
                       "|---|---|---|"])

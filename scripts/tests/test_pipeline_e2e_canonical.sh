@@ -181,10 +181,11 @@ if expected_outcome == "NOT_EVALUABLE":
     if success.is_file():
         raise SystemExit("NOT_EVALUABLE must not write SUCCESS.json")
 else:
-    expected_level = "DETECTED" if expected_outcome == "EVIDENCE_RECOVERED" else "NO_SIGNAL"
+    expected_level = {"EVIDENCE_RECOVERED": "DETECTED", "CANDIDATES_FOR_REVIEW": "REVIEW"}.get(
+        expected_outcome, "NO_SIGNAL")
     if evidence["evidence_level"] != expected_level:
         raise SystemExit(f"evidence_level must be {expected_level}")
-    if expected_outcome == "EVIDENCE_RECOVERED" and not evidence.get("candidates"):
+    if expected_outcome in {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"} and not evidence.get("candidates"):
         raise SystemExit("recovered case lost its computational candidates")
     if expected_outcome == "NO_EVIDENCE_RECOVERED" and evidence.get("candidates"):
         raise SystemExit("negative case must not invent candidates")
@@ -192,9 +193,10 @@ print(f"PASS {root.name} {expected_outcome}")
 PY
 }
 
+# Amostra avulsa, sem controle negativo aprovado: desde a 2.1.0 fica em revisão.
 echo "[E4] recovered candidate"
 run_canonical "$SAMPLE_R" "$RUN_R"
-assert_json "$EVIDENCE_ROOT/runs/$RUN_R" EVIDENCE_RECOVERED success
+assert_json "$EVIDENCE_ROOT/runs/$RUN_R" CANDIDATES_FOR_REVIEW success
 if ! grep -q "HOST_FILTER_ENABLED=false; reads seguem sem etapa Bowtie2 de hospedeiro." \
     "${WORK}/pipeline/logs/${SAMPLE_R}_pipeline.log"; then
   echo "host filter opt-in was not recorded" >&2
@@ -213,15 +215,71 @@ echo "[E4] negative no recovered candidate"
 run_canonical "$SAMPLE_N" "$RUN_N"
 assert_json "$EVIDENCE_ROOT/runs/$RUN_N" NO_EVIDENCE_RECOVERED success
 
-echo "[E4] controlled failure NOT_EVALUABLE"
-# Missing databases now fail before processing. Use missing labels to exercise
-# a failure after the Evidence runner has reserved its state and staging.
+echo "[E4] missing labels rejected by pipeline preflight"
+# Database/labels validation now precedes QC and the Evidence runner. A direct
+# shell invocation has no reserved Evidence state yet: it must reject the input
+# without inventing a scientific result. A dashboard-reserved run must retain
+# an explicit failed/NOT_EVALUABLE state. Exercise both contracts separately.
+for preflight_case in unreserved reserved; do
+  SAMPLE_P="e4canonP_${preflight_case}"
+  RUN_P="e4canonP_${preflight_case}_run"
+  cp "$FASTQ_DIR/${SAMPLE_R}_R1.fastq.gz" "$FASTQ_DIR/${SAMPLE_P}_R1.fastq.gz"
+  cp "$FASTQ_DIR/${SAMPLE_R}_R2.fastq.gz" "$FASTQ_DIR/${SAMPLE_P}_R2.fastq.gz"
+  if [[ "$preflight_case" == reserved ]]; then
+    python3 "$ROOT/scripts/evidence/run_state.py" \
+      --state "$EVIDENCE_ROOT/state/${RUN_P}.json" init \
+      --run-id "$RUN_P" --action evidence_single --sample "$SAMPLE_P"
+  fi
+  set +e
+  EVIDENCE_SUBJECT_LABELS_OVERRIDE="$WORK/missing_labels.tsv" run_canonical "$SAMPLE_P" "$RUN_P" "$BLAST_PREFIX"
+  PREFLIGHT_RC=$?
+  set -e
+  [[ "$PREFLIGHT_RC" -eq 65 ]] || { echo "labels preflight returned $PREFLIGHT_RC" >&2; exit 1; }
+  PREFLIGHT_LOG="$WORK/pipeline/logs/${SAMPLE_P}_pipeline.log"
+  grep -F '[DATABASE_PREFLIGHT]' "$PREFLIGHT_LOG" >/dev/null
+  grep -F 'missing_labels.tsv' "$PREFLIGHT_LOG" >/dev/null
+  if grep -F '[QC_FASTP]' "$PREFLIGHT_LOG"; then
+    echo "missing labels reached QC" >&2; exit 1
+  fi
+  [[ ! -e "$EVIDENCE_ROOT/runs/$RUN_P" && ! -e "$EVIDENCE_ROOT/.staging/$RUN_P" ]] || {
+    echo 'preflight invented Evidence output before runner reservation' >&2; exit 1;
+  }
+  python3 - "$EVIDENCE_ROOT/state/${RUN_P}.json" "$preflight_case" <<'PY'
+import json
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+if sys.argv[2] == 'unreserved':
+    assert not path.exists(), 'direct preflight invented a state reservation'
+else:
+    state = json.loads(path.read_text(encoding='utf8'))
+    assert state['status'] == 'failed', state
+    assert state['analysis_outcome'] == 'NOT_EVALUABLE', state
+    assert state['failed_stage'] == 'database_preflight', state
+    assert state['failure_type'] == 'INPUT_INVALID', state
+    quality = next(stage for stage in state['stages'] if stage['id'] == 'quality_control')
+    assert quality['status'] == 'pending', quality
+print('PASS missing labels preflight', sys.argv[2])
+PY
+done
+
+echo "[E4] controlled Evidence failure after reservation NOT_EVALUABLE"
+# The same invalid labels still exercise the Evidence runner's failure handler
+# when entered through its own boundary, after it reserves state/staging.
+# Keep every NOT_EVALUABLE/no-SUCCESS/reuse assertion below; no guard is disabled.
 set +e
-EVIDENCE_SUBJECT_LABELS_OVERRIDE="$WORK/missing_labels.tsv" run_canonical "$SAMPLE_F" "$RUN_F" "$BLAST_PREFIX"
+env -u DB -u DB_QUERY EVIDENCE_ROOT="$EVIDENCE_ROOT" \
+  bash "$ROOT/scripts/evidence/run.sh" --sample "$SAMPLE_F" --queries "$TARGET_FA" \
+  --profiles "$ROOT/config/evidence_profiles.json" --evidence-root "$EVIDENCE_ROOT" \
+  --run-id "$RUN_F" --composite-db "$BLAST_PREFIX" --subject-labels "$WORK/missing_labels.tsv" \
+  >"$WORK/evidence_failure.log" 2>&1
 FAIL_RC=$?
 set -e
-echo "[E4] pipeline exit after controlled V2 failure: $FAIL_RC"
+echo "[E4] Evidence runner exit after controlled V2 failure: $FAIL_RC"
 [[ "$FAIL_RC" -ne 0 ]] || { echo "controlled failure returned success" >&2; exit 1; }
+grep -F 'composite DB requires --subject-labels' "$WORK/evidence_failure.log" >/dev/null || {
+  cat "$WORK/evidence_failure.log" >&2; echo 'wrong failure cause' >&2; exit 1;
+}
 FAIL_DIR="$EVIDENCE_ROOT/runs/$RUN_F"
 FAIL_STAGING="$EVIDENCE_ROOT/.staging/$RUN_F"
 FAIL_STATE="$EVIDENCE_ROOT/state/${RUN_F}.json"
@@ -251,7 +309,9 @@ if state.get("status") not in {"failed", "cancelled"}:
     raise SystemExit(f"unexpected failure status: {state.get('status')}")
 if state.get("analysis_outcome") != "NOT_EVALUABLE":
     raise SystemExit(f"state outcome {state.get('analysis_outcome')!r} is not NOT_EVALUABLE")
-print("PASS failure state NOT_EVALUABLE")
+if state.get("failed_stage") != "initial_blast":
+    raise SystemExit(f"wrong failure stage: {state.get('failed_stage')!r}")
+print("PASS failure state NOT_EVALUABLE at initial_blast")
 PY
 
 set +e
@@ -323,7 +383,7 @@ fi
 
 mkdir -p "$WORK/retained-logs"
 cp -f "$WORK/versions/tools.txt" "$WORK/retained-logs/software_versions.txt"
-for sample in "$SAMPLE_R" "$SAMPLE_N" "$SAMPLE_F" "$SAMPLE_C"; do
+for sample in "$SAMPLE_R" "$SAMPLE_N" "$SAMPLE_F" "$SAMPLE_C" e4canonP_unreserved e4canonP_reserved; do
   if [[ -f "${WORK}/pipeline/logs/${sample}_pipeline.log" ]]; then
     cp -f "${WORK}/pipeline/logs/${sample}_pipeline.log" "$WORK/retained-logs/${sample}_pipeline.log"
   fi

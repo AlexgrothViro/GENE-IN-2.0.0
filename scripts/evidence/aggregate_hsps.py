@@ -102,7 +102,8 @@ def load_labels(path: str | None) -> dict[str, dict[str, str]]:
                 raise ValueError(f"{path}:{line_number}: empty subject label")
             if category not in LABEL_CATEGORIES:
                 raise ValueError(
-                    f"{path}:{line_number}: invalid subject category: {category!r}"
+                    f"{path}:{line_number}: invalid subject category: {category!r}; "
+                    f"use one of {', '.join(sorted(LABEL_CATEGORIES))}"
                 )
             if subject in labels:
                 raise ValueError(f"{path}:{line_number}: duplicate subject label: {subject}")

@@ -29,10 +29,30 @@ except ImportError:
 
 SCHEMA_VERSION = "2.0"
 PIPELINE_VERSION = "2.0.0-alpha.2"
-EVIDENCE_LEVELS = {"DETECTED", "NO_SIGNAL", "NOT_EVALUABLE"}
-ANALYSIS_OUTCOMES = {"EVIDENCE_RECOVERED", "NO_EVIDENCE_RECOVERED", "NOT_EVALUABLE"}
+EVIDENCE_LEVELS = {"DETECTED", "REVIEW", "NO_SIGNAL", "NOT_EVALUABLE"}
+ANALYSIS_OUTCOMES = {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW", "NO_EVIDENCE_RECOVERED", "NOT_EVALUABLE"}
+# Outcomes that carry candidates. CANDIDATES_FOR_REVIEW (2.1.0) keeps the
+# execution label at REVIEW: candidates that do not qualify the sample, no
+# validated control, or only unassembled/rescued reads without
+# independent-template support.
+RECOVERED_OUTCOMES = {"EVIDENCE_RECOVERED", "CANDIDATES_FOR_REVIEW"}
+SCIENCE_REVISION_V1 = "scientific_review_20261005_v1"
+SCIENCE_REVISION = "scientific_review_20261202_v1"
+# Identidade pública da política em vigor na revisão v1 (perfil open-analysis
+# 3.0). Documentos gravados nessa revisão continuam legíveis depois que o perfil
+# 3.1 passou a ser o ativo; documentos novos precisam da identidade ativa.
+PREVIOUS_POLICY_IDENTITIES = {
+    SCIENCE_REVISION_V1: {
+        "profile_id": "open-analysis",
+        "profile_version": "3.0",
+        "profile_sha256": "2f69e4c2463ab779355fd709718786001fbe31866560240ad1c9d7334d41ec00",
+        "activation_record_id": "OPEN-ANALYSIS",
+        "activation_record_sha256": "4fba0cba0cd107d1fe402500d2c5eee0029908462dfd2c287a7df572411b91bb",
+    },
+}
 EXECUTION_STATUSES = {"queued", "running", "done", "warning", "blocked", "failed", "cancelled"}
-CONTROL_PASS = {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED", "CONTROL_NOT_APPLICABLE"}
+# CONTROL_NOT_APPLICABLE is not a validated control (2.1.0).
+CONTROL_PASS = {"CONTROL_BELOW_SAMPLE", "CONTROL_NOT_DETECTED"}
 TERMINAL_EXECUTION_STATUSES = {"done", "warning", "blocked", "failed", "cancelled"}
 FAILED_EXECUTION_STATUSES = {"blocked", "failed", "cancelled"}
 
@@ -41,6 +61,7 @@ def evidence_label(value: dict) -> str:
     """Public wording for the existing recovery codes, including old runs."""
     return {
         "EVIDENCE_RECOVERED": "Candidatos recuperados",
+        "CANDIDATES_FOR_REVIEW": "Candidatos para revisão",
         "NO_EVIDENCE_RECOVERED": "Nenhum candidato recuperado",
         "NOT_EVALUABLE": "Não avaliável",
     }.get(value.get("analysis_outcome"), "Não avaliável")
@@ -51,6 +72,8 @@ def evidence_label(value: dict) -> str:
 PUBLIC_REVIEW_LABELS = {
     "EVIDENCE_RECOVERED": "CANDIDATOS_PARA_REVISAO",
     "DETECTED": "CANDIDATOS_PARA_REVISAO",
+    "CANDIDATES_FOR_REVIEW": "CANDIDATOS_PARA_REVISAO",
+    "REVIEW": "CANDIDATOS_PARA_REVISAO",
     "NO_EVIDENCE_RECOVERED": "SEM_CANDIDATOS_PARA_REVISAO",
     "NO_SIGNAL": "SEM_CANDIDATOS_PARA_REVISAO",
 }
@@ -61,6 +84,30 @@ def public_review_label(code: object) -> str:
     return PUBLIC_REVIEW_LABELS.get(str(code), str(code))
 
 
+def labels_for_control(
+    control_status: str,
+    *,
+    has_candidates: bool,
+    qualified: bool = True,
+    only_unsupported_read_level: bool = False,
+) -> tuple[str, str]:
+    """Return ``(analysis_outcome, evidence_level)`` for one execution.
+
+    Candidates that do not qualify the sample (see classify_sample.qualification)
+    stay at ``REVIEW``. Without a validated control the label also stays at
+    ``REVIEW``;
+    ``CONTROL_NOT_APPLICABLE`` and ``UNCONTROLLED`` are not validated controls.
+    A sample whose only evidence is unassembled or rescued reads without
+    multi-template remapping support also stays at ``REVIEW``, inside a batch
+    too.
+    """
+    if not has_candidates:
+        return "NO_EVIDENCE_RECOVERED", "NO_SIGNAL"
+    if not qualified or only_unsupported_read_level or control_status not in CONTROL_PASS:
+        return "CANDIDATES_FOR_REVIEW", "REVIEW"
+    return "EVIDENCE_RECOVERED", "DETECTED"
+
+
 def _nonnegative_metric(value: object, context: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{context} must be numeric")
@@ -68,6 +115,15 @@ def _nonnegative_metric(value: object, context: str) -> float:
     if not math.isfinite(number) or number < 0:
         raise ValueError(f"{context} must be finite and non-negative")
     return number
+
+
+def _accept_unmeasured(metric: object, message: str, *, legacy_zero: bool) -> None:
+    """Unmeasured coverage is null; documents before 2.1.0 wrote 0 and stay readable."""
+    if metric is None:
+        return
+    if legacy_zero and not isinstance(metric, bool) and metric == 0:
+        return
+    raise ValueError(message)
 
 
 def _validate_public_state(execution_status: object, analysis_outcome: object,
@@ -91,6 +147,8 @@ def _validate_public_state(execution_status: object, analysis_outcome: object,
         raise ValueError("NOT_EVALUABLE evidence level requires NOT_EVALUABLE outcome")
     if analysis_outcome == "EVIDENCE_RECOVERED" and evidence_level != "DETECTED":
         raise ValueError("EVIDENCE_RECOVERED requires DETECTED evidence level")
+    if (analysis_outcome == "CANDIDATES_FOR_REVIEW") != (evidence_level == "REVIEW"):
+        raise ValueError("CANDIDATES_FOR_REVIEW and the REVIEW evidence level go together")
     if analysis_outcome == "NO_EVIDENCE_RECOVERED" and evidence_level != "NO_SIGNAL":
         raise ValueError("NO_EVIDENCE_RECOVERED requires NO_SIGNAL evidence level")
 
@@ -113,6 +171,14 @@ def _validate_compatibility_document(value: dict, compatibility_mode: str) -> No
     present_identity = {field for field in POLICY_IDENTITY_FIELDS if field != "shadow_mode"} & set(value)
     if present_identity:
         raise ValueError("historical evidence cannot carry a partial active policy identity")
+
+
+def expected_policy_identity(value: dict, active_policy: dict, *, explicit: bool = False) -> dict:
+    """Active identity, or the previous public one for a document of that earlier revision."""
+    previous = PREVIOUS_POLICY_IDENTITIES.get(value.get("scientific_revision"))
+    if previous and not explicit and {field: value.get(field) for field in previous} == previous:
+        return previous
+    return policy_identity(active_policy)
 
 
 def validate_document(
@@ -150,9 +216,9 @@ def validate_document(
         active_policy = load_public_activation_policy()
     else:
         active_policy = policy or load_public_activation_policy()
-        expected_identity = policy_identity(active_policy)
         validate_policy_identity(
-            value, expected=expected_identity, context="evidence document",
+            value, expected=expected_policy_identity(value, active_policy, explicit=policy is not None),
+            context="evidence document",
         )
         expected_conclusion = conclusion_for(active_policy, value["analysis_outcome"])
     if value["reported_conclusion"] != expected_conclusion:
@@ -216,8 +282,8 @@ def validate_document(
                     )
     if value["analysis_outcome"] == "NO_EVIDENCE_RECOVERED" and value["candidates"]:
         raise ValueError("NO_EVIDENCE_RECOVERED requires an empty candidate list")
-    if value["analysis_outcome"] == "EVIDENCE_RECOVERED" and not value["candidates"]:
-        raise ValueError("EVIDENCE_RECOVERED requires at least one candidate")
+    if value["analysis_outcome"] in RECOVERED_OUTCOMES and not value["candidates"]:
+        raise ValueError(f"{value['analysis_outcome']} requires at least one candidate")
     if value["analysis_outcome"] != "NOT_EVALUABLE":
         metrics = value.get("metrics")
         if not isinstance(metrics, dict):
@@ -234,24 +300,42 @@ def validate_document(
                 "primary metrics missing fields: " + ", ".join(sorted(missing_metrics))
             )
         for name in required_metrics:
+            if name == "total_nonredundant_reference_bp" and metrics[name] is None:
+                continue  # unmeasured coverage (missing coordinates), checked below
             _nonnegative_metric(metrics[name], f"metrics.{name}")
         if metrics["candidate_count"] != len(value["candidates"]):
             raise ValueError("metrics.candidate_count does not match candidates")
     if "scientific_revision" in value:
-        if value["scientific_revision"] != "scientific_review_20261005_v1":
+        revision = value["scientific_revision"]
+        if revision not in {SCIENCE_REVISION_V1, SCIENCE_REVISION}:
             raise ValueError("unsupported scientific revision")
+        # Before 2.1.0, unmeasured reference coverage was written as 0.
+        legacy_zero = revision != SCIENCE_REVISION
+        if revision == SCIENCE_REVISION_V1 and value["analysis_outcome"] == "CANDIDATES_FOR_REVIEW":
+            raise ValueError("CANDIDATES_FOR_REVIEW requires the 2.1.0 scientific revision")
         if value.get("evidence_label") != evidence_label(value):
             raise ValueError("evidence_label does not match recovery outcome")
         if value["analysis_outcome"] != "NOT_EVALUABLE":
+            if revision == SCIENCE_REVISION_V1:
+                # 2.0.x: availability only, no qualification.
+                expected_status, allowed_candidate_status = "NOT_EVALUATED", {"NOT_EVALUATED"}
+                expected_qualifying = 0
+            else:
+                # 2.1.0: every candidate is for review; the qualifying ones decide DETECTED.
+                expected_qualifying = sum(1 for c in value["candidates"] if c.get("qualification_status") == "QUALIFIED")
+                expected_status = "QUALIFIED" if expected_qualifying else "NOT_QUALIFIED"
+                allowed_candidate_status = {"QUALIFIED", "NOT_QUALIFIED"}
+                if value["analysis_outcome"] == "EVIDENCE_RECOVERED" and not expected_qualifying:
+                    raise ValueError("EVIDENCE_RECOVERED requires qualifying loci")
             if (
                 metrics.get("available_candidate_count") != len(value["candidates"])
                 or metrics["promotion_eligible_candidate_count"] != 0
-                or metrics["qualifying_loci"] != 0
-                or metrics.get("qualification_status") != "NOT_EVALUATED"
+                or metrics["qualifying_loci"] != expected_qualifying
+                or metrics.get("qualification_status") != expected_status
             ):
                 raise ValueError("availability must not be reported as scientific qualification")
             for candidate in value["candidates"]:
-                if candidate.get("availability_status") != "AVAILABLE_FOR_REVIEW" or candidate.get("qualification_status") != "NOT_EVALUATED":
+                if candidate.get("availability_status") != "AVAILABLE_FOR_REVIEW" or candidate.get("qualification_status") not in allowed_candidate_status:
                     raise ValueError("invalid candidate availability/qualification")
                 if candidate.get("taxonomic_status") not in {"PANEL_TAXON_PREFERRED", "AMBIGUOUS", "NON_TARGET_BEST", "NOT_EVALUATED"}:
                     raise ValueError("invalid candidate taxonomic_status")
@@ -278,11 +362,27 @@ def validate_document(
                 if any(start < 1 or end < start or (row.get("reference_length") and end > row["reference_length"]) for start, end in positions):
                     raise ValueError("invalid reference coverage coordinates")
                 actual[key] = interval_size(positions)
-                if row["aligned_reference_bp"] != actual[key]:
+                if row.get("status") == "NOT_EVALUATED":
+                    _accept_unmeasured(
+                        row["aligned_reference_bp"],
+                        "unmeasured reference coverage must be null",
+                        legacy_zero=legacy_zero,
+                    )
+                    if actual[key] != 0:
+                        raise ValueError("NOT_EVALUATED reference coverage must not contain intervals")
+                elif row["aligned_reference_bp"] != actual[key]:
                     raise ValueError("reference coverage count does not match intervals")
                 if interval_size([*positions, *expected_intervals.get(key, [])]) != actual[key]:
                     raise ValueError("reference coverage union does not match candidates")
-            if actual != expected_bases or sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
+            if actual != expected_bases:
+                raise ValueError("nonredundant reference bases do not match candidate union")
+            if metrics.get("reference_coverage_status") == "NOT_EVALUATED":
+                _accept_unmeasured(
+                    metrics["total_nonredundant_reference_bp"],
+                    "unmeasured nonredundant reference bases must be null",
+                    legacy_zero=legacy_zero,
+                )
+            elif sum(actual.values()) != metrics["total_nonredundant_reference_bp"]:
                 raise ValueError("nonredundant reference bases do not match candidate union")
     return value
 

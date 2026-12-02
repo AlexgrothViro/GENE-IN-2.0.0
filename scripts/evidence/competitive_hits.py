@@ -27,8 +27,22 @@ FIELDS = [
     "specificity_status", "specificity_flags", "target_evidence_json",
 ]
 
+# Categories that make the competitive database a real background: a target
+# hit with no competing hit then means the panel was searched and nothing else
+# aligned. TARGET_VIRUS, UNLABELED and SYNTHETIC_SEQUENCE do not count.
+BACKGROUND_CATEGORIES = frozenset({"HOST", "KNOWN_CONTAMINANT", "NEAR_NON_TARGET_VIRUS", "VECTOR_ADAPTER"})
+# Flags that record context without blocking TARGET_SPECIFIC.
+INFORMATIVE_FLAGS = frozenset({"NO_COMPETITOR_HIT_WITH_BACKGROUND"})
 
-def reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete):
+
+def background_from_labels(path: str | Path | None) -> bool:
+    """True when the subject labels of the database include a background category."""
+    if not path:
+        return False
+    return any(row.get("category") in BACKGROUND_CATEGORIES for row in iter_tsv(Path(path)))
+
+
+def reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete, *, background_present=False):
     """Compare each target reference without lending the best target's status.
 
     Taxon preference is conditional on the labelled panel, not confirmation
@@ -50,7 +64,8 @@ def reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete)
     for target in sorted(targets, key=lambda h: h["sseqid"]):
         # Reuse exactly the category-level policy, for this reference alone.
         group = evaluate([target, *other], min_delta, max_qcov_difference_pp,
-                         search_complete, _reference_details=False)[0]
+                         search_complete, _reference_details=False,
+                         background_present=background_present)[0]
         taxon = str(target.get("taxon") or "").strip()
         alternatives = [h for h in by_subject.values()
                         if h.get("category") in {"TARGET_VIRUS", "NEAR_NON_TARGET_VIRUS"}
@@ -72,12 +87,15 @@ def reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete)
             flags.append("NO_OTHER_TAXON_IN_REPORTED_HITS")
         else:
             delta = as_float(target.get("best_bitscore")) - as_float(rival.get("best_bitscore"))
-            qcov_diff = abs(as_float(target.get("query_coverage")) - as_float(rival.get("query_coverage"))) * 100
-            taxonomic_status = (
-                "PANEL_TAXON_PREFERRED"
-                if delta >= min_delta and qcov_diff <= max_qcov_difference_pp
-                else "AMBIGUOUS"
-            )
+            qcov_diff = (as_float(target.get("query_coverage")) - as_float(rival.get("query_coverage"))) * 100
+            if delta >= min_delta and qcov_diff >= -max_qcov_difference_pp:
+                taxonomic_status = "PANEL_TAXON_PREFERRED"
+            elif abs(delta) < min_delta and abs(qcov_diff) <= max_qcov_difference_pp:
+                taxonomic_status = "AMBIGUOUS"
+            elif delta <= -min_delta:
+                taxonomic_status = "NON_TARGET_BEST"
+            else:
+                flags.append("SCORE_COVERAGE_CRITERIA_NOT_MET")
         output.append({
             "reference_id": target["sseqid"], "taxon": taxon,
             "specificity_status": group["specificity_status"],
@@ -96,6 +114,7 @@ def evaluate(
     max_qcov_difference_pp: float = 5.0,
     search_complete: bool = True,
     *, _reference_details: bool = True,
+    background_present: bool = False,
 ) -> list[dict]:
     grouped = defaultdict(list)
     for row in rows:
@@ -140,20 +159,32 @@ def evaluate(
         competitor_qcov = as_float(competitor.get("query_coverage")) if competitor else 0.0
         delta = target_score - competitor_score
         fraction = delta / target_score if target_score else 0.0
-        # The configured criterion is a maximum absolute difference.  Using
-        # only the signed difference would incorrectly accept a competitor
-        # covering substantially more of the query than the target.
+        # The configured criterion limits how much MORE of the query a
+        # competitor may cover than the target (2.1.0). The absolute
+        # difference stays in the table for audit only: a target covering far
+        # more of the query than a short accidental competitor is not a reason
+        # to doubt it.
         qcov_diff_pp = (target_qcov - competitor_qcov) * 100.0
         qcov_difference_abs_pp = abs(qcov_diff_pp)
         if target is not None and known_competitor is None and unknown_blocker is None:
-            status = "NOT_EVALUATED"
-            flags.append("NO_NON_TARGET_COMPETITOR")
+            blocking = [flag for flag in flags if flag not in INFORMATIVE_FLAGS]
+            if background_present and search_complete and not blocking and target_score >= min_delta:
+                status = "TARGET_SPECIFIC"
+                flags.append("NO_COMPETITOR_HIT_WITH_BACKGROUND")
+            else:
+                status = "NOT_EVALUATED"
+                flags.append("NO_NON_TARGET_COMPETITOR")
         elif target is not None:
             known_score = (
                 as_float(known_competitor.get("best_bitscore"))
                 if known_competitor else 0.0
             )
-            if known_competitor is not None and known_score > target_score:
+            # A competitor slightly ahead (within the bitscore margin and the
+            # coverage tolerance) is a tie, not a better non-target hit.
+            if known_competitor is not None and known_score > target_score and not (
+                known_competitor is competitor and abs(delta) < min_delta
+                and qcov_difference_abs_pp <= max_qcov_difference_pp
+            ):
                 status = "NON_TARGET_BEST"
                 competitor = known_competitor
                 competitor_score = known_score
@@ -166,12 +197,16 @@ def evaluate(
                 status = "AMBIGUOUS"
             elif (
                 delta >= min_delta
-                and qcov_difference_abs_pp <= max_qcov_difference_pp
-                and not flags
+                and qcov_diff_pp >= -max_qcov_difference_pp
+                and not [flag for flag in flags if flag not in INFORMATIVE_FLAGS]
             ):
                 status = "TARGET_SPECIFIC"
-            else:
+            elif abs(delta) < min_delta and qcov_difference_abs_pp <= max_qcov_difference_pp:
                 status = "AMBIGUOUS"
+            else:
+                # The bitscore favours one side and the query coverage the other.
+                status = "NOT_EVALUATED"
+                flags.append("SCORE_COVERAGE_CRITERIA_NOT_MET")
         if not search_complete and status == "TARGET_SPECIFIC":
             status = "NOT_EVALUATED"
         output.append({
@@ -189,7 +224,8 @@ def evaluate(
             "specificity_status": status,
             "specificity_flags": ";".join(flags) or "OK",
             "target_evidence_json": json.dumps(
-                reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete)
+                reference_evidence(hits, min_delta, max_qcov_difference_pp, search_complete,
+                                   background_present=background_present)
                 if _reference_details else [],
                 ensure_ascii=False, sort_keys=True, separators=(",", ":"),
             ),
@@ -238,15 +274,18 @@ def _row_from_compact(line: str) -> dict:
     return json.loads(blob)
 
 
-def _emit_query(bucket: list[dict], min_delta, max_qcov_difference_pp, search_complete):
+def _emit_query(bucket: list[dict], min_delta, max_qcov_difference_pp, search_complete,
+                background_present=False):
     by_task: dict[str, list] = defaultdict(list)
     for row in bucket:
         by_task[row.get("task", "blastn")].append(row)
     for task in sorted(by_task):
-        yield evaluate(by_task[task], min_delta, max_qcov_difference_pp, search_complete)[0]
+        yield evaluate(by_task[task], min_delta, max_qcov_difference_pp, search_complete,
+                       background_present=background_present)[0]
 
 
-def _emit_sorted(runs, directory, min_delta, max_qcov_difference_pp, search_complete):
+def _emit_sorted(runs, directory, min_delta, max_qcov_difference_pp, search_complete,
+                 background_present=False):
     guard_floor(directory, "comparar os hits do painel")
     bucket: list[dict] = []
     current = None
@@ -256,12 +295,14 @@ def _emit_sorted(runs, directory, min_delta, max_qcov_difference_pp, search_comp
         if current is None:
             current = key
         elif key != current:
-            yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete)
+            yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete,
+                                   background_present)
             bucket = []
             current = key
         bucket.append(row)
     if bucket:
-        yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete)
+        yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete,
+                               background_present)
 
 
 def _queries_are_grouped(path: Path) -> bool:
@@ -279,7 +320,8 @@ def evaluate_disk(path: str | Path, min_delta: float = 10.0,
                  max_qcov_difference_pp: float = 5.0,
                  search_complete: bool = True,
                  work_dir: str | Path | None = None,
-                 output_dir: str | Path | None = None):
+                 output_dir: str | Path | None = None,
+                 background_present: bool = False):
     """Evaluate one query at a time when the fragment table is grouped by query."""
     source = Path(path)
     workspace = Path(work_dir) if work_dir is not None else (Path(output_dir) if output_dir is not None else source.parent)
@@ -301,6 +343,7 @@ def evaluate_disk(path: str | Path, min_delta: float = 10.0,
                 sorter.add(_compact_line(ordinal, row))
             yield from _emit_sorted(
                 sorter.finish(), directory, min_delta, max_qcov_difference_pp, search_complete,
+                background_present,
             )
             return
         bucket: list[dict] = []
@@ -310,12 +353,14 @@ def evaluate_disk(path: str | Path, min_delta: float = 10.0,
             if current is None:
                 current = qseqid
             elif qseqid != current:
-                yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete)
+                yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete,
+                                       background_present)
                 bucket = []
                 current = qseqid
             bucket.append(row)
         if bucket:
-            yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete)
+            yield from _emit_query(bucket, min_delta, max_qcov_difference_pp, search_complete,
+                                   background_present)
 
 
 def main() -> None:
@@ -330,6 +375,10 @@ def main() -> None:
         action="store_true",
         help="confirm that the BLAST report limit covered every subject in the competitive DB",
     )
+    parser.add_argument(
+        "--subject-labels",
+        help="labels of the competitive DB; a background category there lets a target with no competing hit be TARGET_SPECIFIC",
+    )
     args = parser.parse_args()
     out = Path(args.out)
     try:
@@ -342,6 +391,7 @@ def main() -> None:
                 args.search_complete,
                 Path(args.work_dir) if args.work_dir else out.parent,
                 out.parent,
+                background_from_labels(args.subject_labels),
             ),
             FIELDS,
         )
