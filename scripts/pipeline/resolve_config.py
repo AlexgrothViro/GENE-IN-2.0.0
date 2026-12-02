@@ -340,22 +340,35 @@ def resolve_pipeline_config(
     threads = _int("THREADS", config_first("THREADS"), minimum=1, maximum=256)
     velvet_k = _int("VELVET_K", config_first("VELVET_K"), minimum=15, maximum=127)
 
-    host_filter_enabled = _normalize_host_filter_enabled(env_first("HOST_FILTER_ENABLED"))
-    host_index_prefix = resolve_path(env_first("HOST_INDEX_PREFIX"), repo_root)
-
     contigs = config_first("CONTIGS")
-    input_mode = "CONTIGS" if contigs else "READS"
+    builder_dir = cli.get("BUILDER_DIR", "")
+    if builder_dir and any(cli.get(key) for key in ("CONTIGS", "SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE")):
+        raise ConfigError("--builder-dir exige uma origem de entrada exclusiva.")
+    if builder_dir:
+        if any(cli.get(key) for key in ("ASSEMBLER", "VELVET_K", "SPADES_PARAMS", "ADVANCED_KMERS")):
+            raise ConfigError("Opções de montagem não se aplicam à entrada --builder-dir.")
+        contigs = ""
+        if analysis_strategy == "consensus":
+            raise ConfigError(
+                "--builder-dir não pode ser combinado com --analysis-profile assembly-consensus: "
+                "a concordância entre montadores exige a mesma entrada de leituras."
+            )
+        input_mode = "BUILDER"
+        builder_dir = resolve_path(builder_dir, repo_root)
+    else:
+        input_mode = "CONTIGS" if contigs else "READS"
     if contigs:
         contigs = resolve_path(contigs, repo_root)
+    host_filter_enabled = "false" if builder_dir else _normalize_host_filter_enabled(env_first("HOST_FILTER_ENABLED"))
+    host_index_prefix = "" if builder_dir else resolve_path(env_first("HOST_INDEX_PREFIX"), repo_root)
 
     raw_dir = resolve_path(config_first("RAW_DIR"), repo_root)
     sample_single = config_first("SAMPLE_SINGLE")
     sample_r1 = config_first("SAMPLE_R1")
     sample_r2 = config_first("SAMPLE_R2")
-    if input_mode == "CONTIGS":
-        # Contigs clear every read input first, exactly like the historical
-        # bash block did before its own mutual-exclusion check — so the
-        # check below never fires in this mode.
+    if input_mode in {"CONTIGS", "BUILDER"}:
+        # Contigs e Builder descartam entradas de reads antes da checagem de
+        # exclusividade mútua, preservando o contrato existente de CONTIGS.
         sample_single = ""
         sample_r1 = ""
         sample_r2 = ""
@@ -397,7 +410,7 @@ def resolve_pipeline_config(
             raise ConfigError(f"{name} deve ser true ou false.")
     if competition_enabled == "false":
         composite_db = subject_labels = ""
-    if remapping_enabled == "false":
+    if remapping_enabled == "false" or builder_dir:
         panel_fasta = panel_index = ""
 
     # --- Search profile contract (GEN-013) ---
@@ -407,6 +420,11 @@ def resolve_pipeline_config(
     # that asks for nothing still performs A and only A. Selecting B never
     # invents a panel: it requires the composite DB the operator curated.
     requested_profiles = parse_search_profiles(env_first("SEARCH_PROFILES"))
+    if builder_dir:
+        if "C" in parse_search_profiles(cli.get("SEARCH_PROFILES", "")):
+            raise ConfigError("O perfil de busca C não se aplica à entrada --builder-dir.")
+        requested_profiles = tuple(profile for profile in requested_profiles if profile != "C")
+        short_fragment["mode"] = short_fragment["blast"] = False
     if competition_enabled == "false" and "B" in requested_profiles:
         raise ConfigError("perfil B pedido, mas a competição está desligada")
     if "C" in requested_profiles:
@@ -457,9 +475,10 @@ def resolve_pipeline_config(
         "blast_word_size": _int("BLAST_WORD_SIZE", config_first("BLAST_WORD_SIZE"), minimum=1),
         "blast_evalue": config_first("BLAST_EVALUE"),
         "contigs": contigs,
+        "builder_dir": builder_dir,
         "host_filter_enabled": host_filter_enabled,
-        "host_name": env_first("HOST_NAME"),
-        "host_accession": env_first("HOST_ACCESSION"),
+        "host_name": "" if builder_dir else env_first("HOST_NAME"),
+        "host_accession": "" if builder_dir else env_first("HOST_ACCESSION"),
         "host_index_prefix": host_index_prefix,
         "raw_dir": raw_dir,
         "qc_out_dir": resolve_path(config_first("QC_OUT_DIR"), repo_root),

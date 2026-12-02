@@ -44,12 +44,13 @@ def _positive_threads(value: str) -> int:
 def register_commands(commands) -> None:
     parser = commands.add_parser("run", help="Run a sample or batch into a new external output directory.")
     target = parser.add_mutually_exclusive_group(required=True)
-    target.add_argument("--sample", help="Sample identifier; pair with --r1/--r2, --single or --contigs.")
+    target.add_argument("--sample", help="Sample identifier; pair with --r1/--r2, --single, --contigs or --builder-dir.")
     target.add_argument("--batch-manifest", help="Existing Evidence TSV manifest; paths inside are relative to the TSV.")
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--r1", help="Paired FASTQ mate 1 (requires --r2).")
     inputs.add_argument("--single", help="Single-end FASTQ.")
     inputs.add_argument("--contigs", help="FASTA of previously assembled contigs.")
+    inputs.add_argument("--builder-dir", help="Completed Builder output directory. The default search uses contigs. With --evidence-v2, eligible supplemental candidates also enter the Evidence stage.")
     parser.add_argument("--r2", help="Paired FASTQ mate 2 (requires --r1).")
     parser.add_argument("--output-root", required=True, help="New directory outside the source tree; existing directories are never overwritten.")
     parser.add_argument("--blast-db", required=True, help="Prepared BLAST database prefix with .db-manifest.json; no automatic download.")
@@ -163,6 +164,16 @@ def classify_launcher_failure(code: int, excerpt: str = "") -> tuple[str, str | 
         return "PROCESS_TERMINATED", None, _KILLED_MESSAGES["PROCESS_TERMINATED"]
     if code == 65:
         return "INPUT_INVALID", "database_preflight", _database_preflight_message(excerpt)
+    for exit_code, marker, stage, fallback in (
+        (67, "[BUILDER_COLLECTION_INVALID]", "candidate_collection", "Entrada do Builder inválida durante a coleta."),
+        (66, "[BUILDER_INPUT_INVALID]", "input_validation", "Pasta do Builder inválida ou alterada."),
+    ):
+        if code == exit_code or marker.lower() in lowered:
+            detail = next((line.split(marker, 1)[1].strip()
+                           for line in reversed(excerpt.splitlines()) if marker in line), None)
+            return "INPUT_INVALID", stage, detail or fallback
+    if "[candidate_collection]" in lowered:
+        return "TOOL_FAILURE", "candidate_collection", "Falha ao executar a coleta de candidatos."
     if code == 130:
         return "CANCELLED", None, None
     if any(token in lowered for token in _DISK_TOKENS):
@@ -271,6 +282,24 @@ def _input_preflight(args, root: Path) -> None:
         preflight.quick_fasta(root, _file(args.contigs))
 
 
+def _validate_builder_dir(root: Path, builder_dir: str) -> str:
+    """Check Builder metadata before reservation; staging validates sequence files."""
+    path = Path(builder_dir).expanduser().resolve()
+    validator = root / "scripts/pipeline/import_builder_output.py"
+    if not validator.is_file():
+        validator = Path(__file__).resolve().parents[3] / "scripts/pipeline/import_builder_output.py"
+    result = subprocess.run(
+        [sys.executable, str(validator), "validate", "--metadata-only", "--builder-dir", str(path)],
+        text=True, capture_output=True, check=False,
+    )
+    if result.returncode:
+        message = (result.stderr or result.stdout or f"Saída do Builder inválida: {path}").strip()
+        if message.startswith("[FATAL]"):
+            message = message[len("[FATAL]"):].strip()
+        raise ValueError(message)
+    return str(path)
+
+
 def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     """Validate the invocation before reserving or writing anything."""
     if os.name != "posix":
@@ -278,16 +307,34 @@ def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     if bool(args.r1) != bool(args.r2):
         raise ValueError("--r1 and --r2 must be supplied together.")
     if args.batch_manifest:
-        if any((args.r1, args.r2, args.single, args.contigs, args.library_mode, args.umi_mode, args.role, args.expected_target)):
+        if any((args.r1, args.r2, args.single, args.contigs, args.builder_dir,
+                args.library_mode, args.umi_mode, args.role, args.expected_target)):
             raise ValueError("Batch inputs and sample metadata must come from the batch manifest.")
         if args.skip_qc:
             raise ValueError("The existing batch workflow requires measured post-QC denominators; --skip-qc is only supported for single samples.")
-    elif not any((args.r1, args.single, args.contigs)):
-        raise ValueError("A sample requires --r1/--r2, --single or --contigs.")
+    elif not any((args.r1, args.single, args.contigs, args.builder_dir)):
+        raise ValueError("A sample requires --r1/--r2, --single, --contigs or --builder-dir.")
     if args.role == "positive" and not (args.expected_target or "").strip():
         raise ValueError("Controle positivo exige um alvo esperado. Informe --expected-target antes de iniciar a execução.")
     if args.analysis_profile == "assembly-consensus" and args.assembler:
         raise ValueError("--assembler cannot be combined with --analysis-profile assembly-consensus.")
+    if args.analysis_profile == "assembly-consensus" and args.builder_dir:
+        raise ValueError(
+            "--builder-dir não pode ser combinado com --analysis-profile assembly-consensus: "
+            "a concordância entre montadores exige a mesma entrada de leituras."
+        )
+    if args.builder_dir:
+        incompatible = [
+            flag for flag in ("assembler", "kmer", "spades-params", "advanced-kmers", "host-index", "panel-fasta", "panel-index")
+            if getattr(args, flag.replace("-", "_")) is not None
+        ]
+        if incompatible:
+            flags = ", ".join(f"--{flag}" for flag in incompatible)
+            raise ValueError(f"Opções incompatíveis com --builder-dir: {flags}.")
+        requested = (args.search_profiles or "").upper().replace("+", ",").replace(" ", ",").split(",")
+        if "C" in requested:
+            raise ValueError("O perfil de busca C não se aplica à entrada --builder-dir.")
+    validated_builder_dir = _validate_builder_dir(root, args.builder_dir) if args.builder_dir else None
     _host_arguments(args)
     _input_preflight(args, root)
     output = Path(args.output_root).expanduser().resolve()
@@ -315,7 +362,7 @@ def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
     env = dict(os.environ)
     # Prevent inherited read inputs from selecting a second input mode. The
     # explicit shell input flags below still take precedence over config files.
-    for name in ("SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE", "CONTIGS", "EVIDENCE_RESERVATION_TOKEN"):
+    for name in ("SAMPLE_R1", "SAMPLE_R2", "SAMPLE_SINGLE", "CONTIGS", "BUILDER_DIR", "EVIDENCE_RESERVATION_TOKEN"):
         env.pop(name, None)
     # Remember the user config before this run replaces GENEIN_WORK_ROOT with the output.
     if not env.get("GENEIN_CONFIG_FILE"):
@@ -371,6 +418,8 @@ def prepare(args, root: Path) -> tuple[Path, list[str], dict[str, str], str]:
         for name in ("r1", "r2", "single", "contigs"):
             if getattr(args, name):
                 command += ["--" + name, _file(getattr(args, name))]
+        if validated_builder_dir is not None:
+            command += ["--builder-dir", validated_builder_dir]
         if args.evidence_v2:
             command.append("--evidence-v2")
     return output, command, env, run_id
@@ -423,8 +472,9 @@ def run(args) -> int:
         except OSError as exc:
             print(f"[FATAL] {exc}", file=sys.stderr)
             code = 1
+    public_code = 2 if code in {66, 67} and args.builder_dir else code
     receipt.update(status="completed" if code == 0 else "cancelled" if code == 130 else "failed",
-                   exit_code=code, finished_at=datetime.now(timezone.utc).isoformat())
+                   exit_code=public_code, finished_at=datetime.now(timezone.utc).isoformat())
     if code:
         _mark_partial_reports(output, code)
         failure_type, failed_stage, failure_message = classify_launcher_failure(
@@ -444,4 +494,4 @@ def run(args) -> int:
     _receipt(receipt_path, receipt)
     print(f"[RUN_ID] {run_id}")
     print(f"[OUTPUT_ROOT] {output}")
-    return code
+    return public_code

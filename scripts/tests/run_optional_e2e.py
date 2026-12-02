@@ -186,9 +186,10 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         from importlib.metadata import version
+        from genein.identity import source_commit
+
         manifest["installed_genein"] = version("genein")
-        manifest["source_commit"] = ((ROOT / "SOURCE_COMMIT").read_text().strip() if (ROOT / "SOURCE_COMMIT").is_file()
-                                     else subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
+        manifest["source_commit"] = source_commit(ROOT)
         manifest["frozen_config_sha256"] = {p.relative_to(ROOT).as_posix(): sha256(p) for p in sorted((ROOT / "config").rglob("*")) if p.is_file()}
         sys.path.insert(0, str(ROOT / "scripts/evidence"))
         from write_provenance import tool_record

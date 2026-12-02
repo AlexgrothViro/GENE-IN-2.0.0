@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
+import io
+from contextlib import ExitStack, contextmanager
 import json
 import re
 import sys
@@ -60,10 +63,46 @@ def validate_batch_id(value: str) -> str:
     return value
 
 
-def _open_text(path: Path) -> TextIO:
-    if str(path).lower().endswith(".gz"):
-        return gzip.open(path, "rt", encoding="utf-8", errors="strict")
-    return path.open("r", encoding="utf-8", errors="strict")
+class StreamDigest:
+    """Hash and count the same bytes delivered by the file reader."""
+
+    def __init__(self):
+        self._sha256 = hashlib.sha256()
+        self.size_bytes = 0
+
+    def update(self, data):
+        self._sha256.update(data)
+        self.size_bytes += len(data)
+
+    def hexdigest(self):
+        return self._sha256.hexdigest()
+
+
+class _DigestedReader(io.RawIOBase):
+    """Update the digest with exactly the bytes passed to the text/gzip reader."""
+
+    def __init__(self, raw, digest):
+        self.raw = raw
+        self.digest = digest
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        count = self.raw.readinto(buffer)
+        self.digest.update(memoryview(buffer)[:count])
+        return count
+
+
+@contextmanager
+def _open_text(path: Path, digest=None) -> Iterator[TextIO]:
+    with ExitStack() as files:
+        raw = files.enter_context(path.open("rb"))
+        if digest is not None:
+            raw = files.enter_context(io.BufferedReader(_DigestedReader(raw, digest)))
+        if path.suffix.lower() == ".gz":
+            raw = files.enter_context(gzip.GzipFile(fileobj=raw))
+        yield files.enter_context(io.TextIOWrapper(raw, encoding="utf-8", errors="strict"))
 
 
 def _corrupt_fastq(path: Path) -> ValueError:
@@ -85,17 +124,25 @@ def _read_fastq_record(handle: TextIO, path: Path, record_no: int):
         raise ValueError(f"Sequência vazia em {path}, registro {record_no}. Corrija o registro ou importe novamente o FASTQ original.")
     if len(sequence) != len(quality):
         raise ValueError(f"Sequência/qualidade com tamanhos diferentes em {path}, registro {record_no}. Corrija o registro ou importe novamente o FASTQ original.")
-    return header[1:].split()[0], sequence
+    names = header[1:].split()
+    if not names:
+        raise ValueError(f"Identificador FASTQ ausente em {path}, registro {record_no}.")
+    return names[0], sequence
 
 
 def _pair_id(value: str) -> str:
     return re.sub(r"(?:[/._][12])$", "", value)
 
 
-def iter_fastq(path: Path) -> Iterator[tuple[str, str]]:
+def _builder_pair_matches(left: str, right: str) -> bool:
+    # Builder 1.0.0 preserves the headers of its input FASTQs.
+    return re.sub(r"/[12]$", "", left) == re.sub(r"/[12]$", "", right)
+
+
+def iter_fastq(path: Path, *, digest=None) -> Iterator[tuple[str, str]]:
     """Stream validated reads, including gzip and an empty post-filter file."""
     try:
-        with _open_text(path) as handle:
+        with _open_text(path, digest) as handle:
             record_no = 1
             while True:
                 record = _read_fastq_record(handle, path, record_no)
@@ -107,41 +154,43 @@ def iter_fastq(path: Path) -> Iterator[tuple[str, str]]:
         raise _corrupt_fastq(path) from exc
 
 
-def validate_fastq(path: Path, mate: Path | None = None) -> int:
-    if not path.is_file() or path.stat().st_size == 0:
-        raise ValueError(f"FASTQ ausente ou vazio: {path}")
-    if mate is not None and (not mate.is_file() or mate.stat().st_size == 0):
-        raise ValueError(f"FASTQ mate ausente ou vazio: {mate}")
+def validate_fastq(
+    path: Path, mate: Path | None = None, *, allow_empty: bool = False,
+    builder_pairing: bool = False, digests=(None, None),
+) -> int:
+    for file in (path, mate) if mate is not None else (path,):
+        if not file.is_file() or (file.stat().st_size == 0 and (
+            not allow_empty or file.suffix.lower() == ".gz"
+        )):
+            raise ValueError(f"FASTQ ausente ou vazio: {file}")
 
     count = 0
     try:
-        with _open_text(path) as first:
-            second = _open_text(mate) if mate is not None else None
-            try:
-                while True:
-                    left = _read_fastq_record(first, path, count + 1)
-                    if second is None:
-                        if left is None:
-                            break
-                        count += 1
-                        continue
+        with ExitStack() as files:
+            first = files.enter_context(_open_text(path, digests[0]))
+            second = files.enter_context(_open_text(mate, digests[1])) if mate is not None else None
+            while True:
+                left = _read_fastq_record(first, path, count + 1)
+                if second is None:
+                    if left is None:
+                        break
+                else:
                     right = _read_fastq_record(second, mate, count + 1)
                     if left is None and right is None:
                         break
                     if left is None or right is None:
                         raise ValueError(f"FASTQ pareado com numero de reads diferente: {path} / {mate}")
-                    if right is not None and _pair_id(left[0]) != _pair_id(right[0]):
+                    matches = (_builder_pair_matches(left[0], right[0]) if builder_pairing
+                               else _pair_id(left[0]) == _pair_id(right[0]))
+                    if not matches:
                         raise ValueError(
                             f"IDs de reads nao pareados no registro {count + 1}: "
                             f"{left[0]} != {right[0]}"
                         )
-                    count += 1
-            finally:
-                if second is not None:
-                    second.close()
+                count += 1
     except (UnicodeDecodeError, EOFError, OSError, zlib.error) as exc:
         raise _corrupt_fastq(path) from exc
-    if count == 0:
+    if count == 0 and not allow_empty:
         raise ValueError(f"FASTQ sem registros: {path}")
     return count
 
@@ -167,23 +216,26 @@ def validate_fastp_json(path: Path) -> dict:
     return document
 
 
-def iter_fasta(path: Path) -> Iterator[tuple[str, str]]:
-    if not path.is_file() or path.stat().st_size == 0:
+def iter_fasta(path: Path, *, allow_empty: bool = False, digest=None) -> Iterator[tuple[str, str]]:
+    if not path.is_file() or (not allow_empty and path.stat().st_size == 0):
         raise ValueError(f"FASTA ausente ou vazio: {path}")
     name = None
     sequence: list[str] = []
     seen: set[str] = set()
-    with path.open("r", encoding="utf-8", errors="strict") as handle:
+    with _open_text(path, digest) as handle:
         for line_no, raw in enumerate(handle, 1):
             line = raw.strip()
             if not line:
                 continue
             if line.startswith(">"):
                 if name is not None:
+                    if not sequence:
+                        raise ValueError(f"sequencia FASTA vazia: {path}, registro {name}")
                     yield name, "".join(sequence)
-                name = line[1:].split()[0]
-                if not name or name in seen:
+                names = line[1:].split()
+                if not names or names[0] in seen:
                     raise ValueError(f"header FASTA ausente ou duplicado em {path}, linha {line_no}")
+                name = names[0]
                 seen.add(name)
                 sequence = []
             else:
@@ -192,6 +244,8 @@ def iter_fasta(path: Path) -> Iterator[tuple[str, str]]:
                 if not re.fullmatch(r"[A-Za-z*.-]+", line):
                     raise ValueError(f"caracter invalido em FASTA {path}, linha {line_no}")
                 sequence.append(line)
+    if name is None and allow_empty:
+        return
     if name is None or not sequence:
         raise ValueError(f"FASTA sem sequencias validas: {path}")
     yield name, "".join(sequence)

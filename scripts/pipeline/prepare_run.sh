@@ -117,6 +117,9 @@ Opções:
   --blast-word-size N       word size do BLAST
   --blast-evalue VALOR      e-value do BLAST
   --contigs ARQUIVO         usa contigs já montados como entrada (ignora montagem)
+  --builder-dir DIR         importa pasta concluída do Gene-In Builder
+                            A busca padrão usa os contigs. A etapa Evidence V2
+                            recebe também os candidatos adicionais elegíveis.
   --search-profiles LISTA   perfis de busca explícitos (A, B, C ou combinação: "A,C").
                             Padrão: apenas A (contigs vs BLAST_DB) — B e C só rodam se pedidos.
   --skip-assembly           ignora a etapa de montagem (exige --contigs)
@@ -180,6 +183,7 @@ BLAST_TASK_OVERRIDE=""
 BLAST_WORD_SIZE_OVERRIDE=""
 BLAST_EVALUE_OVERRIDE=""
 CONTIGS_OVERRIDE=""
+BUILDER_DIR_OVERRIDE=""
 SEARCH_PROFILES_OVERRIDE=""
 EVIDENCE_V2_OVERRIDE=""
 EVIDENCE_PROFILES_OVERRIDE=""
@@ -261,6 +265,11 @@ while [[ $# -gt 0 ]]; do
     --contigs)
       require_value "$1" "${2:-}"
       CONTIGS_OVERRIDE="$2"
+      shift 2
+      ;;
+    --builder-dir)
+      require_value "$1" "${2:-}"
+      BUILDER_DIR_OVERRIDE="$2"
       shift 2
       ;;
     --search-profiles)

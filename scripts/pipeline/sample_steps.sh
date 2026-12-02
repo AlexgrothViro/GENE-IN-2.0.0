@@ -42,6 +42,7 @@ RESOLVE_CONFIG_CLI_ARGS=(
   --cli "BLAST_WORD_SIZE=${BLAST_WORD_SIZE_OVERRIDE}"
   --cli "BLAST_EVALUE=${BLAST_EVALUE_OVERRIDE}"
   --cli "CONTIGS=${CONTIGS_OVERRIDE}"
+  --cli "BUILDER_DIR=${BUILDER_DIR_OVERRIDE}"
   --cli "SEARCH_PROFILES=${SEARCH_PROFILES_OVERRIDE}"
   --cli "EVIDENCE_V2=${EVIDENCE_V2_OVERRIDE}"
   --cli "EVIDENCE_PROFILES=${EVIDENCE_PROFILES_OVERRIDE}"
@@ -70,7 +71,7 @@ eval "$(python3 "${SCRIPT_DIR}/resolve_config.py" emit-shell --in "$RESOLVED_CON
 if [[ "$DB_IDENTITY_OVERRIDDEN" == "true" ]]; then
   unset REF_FASTA BOWTIE2_INDEX
 fi
-if [[ $SKIP_ASSEMBLY -eq 1 && -z "$CONTIGS" ]]; then
+if [[ $SKIP_ASSEMBLY -eq 1 && -z "$CONTIGS" && -z "$BUILDER_DIR" ]]; then
   log_fatal "--skip-assembly exige --contigs <arquivo> — Forneca o arquivo de contigs."
 fi
 
@@ -81,7 +82,11 @@ export QC_ADAPTER_R1 QC_ADAPTER_R2
 export SAMPLE_NAME
 export PIPELINE_ETAPA="QC_PREFLIGHT"
 ASSEMBLER_LABEL="$ASSEMBLER"
-[[ "$ASSEMBLER" != "consensus" ]] || ASSEMBLER_LABEL="MULTI — SPAdes, metaSPAdes e Velvet"
+if [[ "$INPUT_MODE" == "BUILDER" ]]; then
+  ASSEMBLER_LABEL="builder (saída importada)"
+elif [[ "$ASSEMBLER" == "consensus" ]]; then
+  ASSEMBLER_LABEL="MULTI — SPAdes, metaSPAdes e Velvet"
+fi
 
 # ── Log por amostra ──────────────────────────────────────────────────────────
 # Grava logs/{SAMPLE_NAME}_pipeline.log conforme documentado no README.
@@ -109,7 +114,7 @@ export ASSEMBLER THREADS SPADES_PARAMS VELVET_K
 export ANALYSIS_PROFILE ANALYSIS_PROFILES_CONFIG
 export ADVANCED_KMERS
 export BLAST_TASK BLAST_WORD_SIZE BLAST_EVALUE
-export CONTIGS SKIP_ASSEMBLY SKIP_QC SKIP_HOST_FILTER RESCUE_MODE HOST_INDEX_PREFIX HOST_NAME HOST_ACCESSION HOST_FILTER_ENABLED
+export CONTIGS BUILDER_DIR SKIP_ASSEMBLY SKIP_QC SKIP_HOST_FILTER RESCUE_MODE HOST_INDEX_PREFIX HOST_NAME HOST_ACCESSION HOST_FILTER_ENABLED
 export SHORT_FRAGMENT_MODE SHORT_FRAGMENT_MIN_LEN SHORT_FRAGMENT_MAX_LEN SHORT_FRAGMENT_DEDUP
 export SHORT_FRAGMENT_BLAST SHORT_FRAGMENT_WORD_SIZE SHORT_FRAGMENT_EVALUE SHORT_FRAGMENT_MIN_PID SHORT_FRAGMENT_MIN_QCOV
 export SEARCH_PROFILE_SELECTED SEARCH_PROFILE_IDENTITY SEARCH_PROFILE_REQUESTED
@@ -149,8 +154,28 @@ record_database_preflight_failure() {
 evidence_state_status running running queued
 evidence_state_stage input_validation running "Validando FASTQ/FASTA, configuração e parâmetros."
 # --- Preflight: validar a entrada efetiva ---
+BUILDER_IMPORT_RECEIPT=""
 if [[ "$INPUT_MODE" == "CONTIGS" ]]; then
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fasta "$CONTIGS"
+elif [[ "$INPUT_MODE" == "BUILDER" ]]; then
+  BUILDER_CONTIGS="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/contigs.fa"
+  BUILDER_SHORT_FASTA="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_builder_short_fragments.fa"
+  METADATA_FILE="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/assembly_metadata.env"
+  BUILDER_IMPORT_RECEIPT="${WORK_ROOT}/results/reports/${SAMPLE_NAME}_builder_import.json"
+  if python3 "${SCRIPT_DIR}/import_builder_output.py" stage --pipeline \
+    --builder-dir "$BUILDER_DIR" \
+    --sample "$SAMPLE_NAME" \
+    --analysis-profile "$ANALYSIS_PROFILE" \
+    --contigs-out "$BUILDER_CONTIGS" \
+    --short-out "$BUILDER_SHORT_FASTA" \
+    --metadata-out "$METADATA_FILE" \
+    --receipt-out "$BUILDER_IMPORT_RECEIPT" >/dev/null; then
+    :
+  else
+    builder_exit=$?
+    evidence_state_stage input_validation failed "Falha ao validar ou preparar a pasta do Builder."
+    exit "$builder_exit"
+  fi
 elif [[ -n "$SAMPLE_SINGLE" ]]; then
   if [[ ! -s "$SAMPLE_SINGLE" ]]; then
     log_fatal "Read single nao encontrado ou vazio: $SAMPLE_SINGLE — Verifique o arquivo."
@@ -227,8 +252,8 @@ fi
 evidence_state_stage input_validation "done" "Entrada e parâmetros do pipeline validados."
 echo "Amostra: $SAMPLE_NAME"
 echo "Perfil de análise: $ANALYSIS_PROFILE"
-if [[ "$ASSEMBLER" == "consensus" ]]; then
-  echo "Montador: MULTI — SPAdes, metaSPAdes e Velvet"
+if [[ "$INPUT_MODE" == "BUILDER" || "$ASSEMBLER" == "consensus" ]]; then
+  echo "Montador: $ASSEMBLER_LABEL"
 else
   echo "Montador: $ASSEMBLER"
 fi
@@ -239,7 +264,9 @@ echo "Adaptador R2: ${QC_ADAPTER_R2:-configuração salva ou busca automática}"
 echo "ADVANCED_KMERS: ${ADVANCED_KMERS:-automatico}"
 echo "BLAST_DB: $BLAST_DB"
 echo "BLAST: task=$BLAST_TASK word_size=$BLAST_WORD_SIZE evalue=$BLAST_EVALUE"
-if [[ "$HOST_FILTER_ENABLED" == "false" || $SKIP_HOST_FILTER -eq 1 ]]; then
+if [[ "$INPUT_MODE" == "BUILDER" ]]; then
+  echo "[INFO] Filtro de hospedeiro não aplicável no Motor: os dados chegam como saídas do Builder."
+elif [[ "$HOST_FILTER_ENABLED" == "false" || $SKIP_HOST_FILTER -eq 1 ]]; then
   log_warning "Filtro de hospedeiro desligado: leituras e contigs de outros organismos podem permanecer. Contig longo não estabelece origem viral; compare os comprimentos com as referências e revise os alinhamentos."
 fi
 # Identidade do perfil de busca (GEN-013): A é o padrão público; B e C só
@@ -303,7 +330,7 @@ export PIPELINE_ETAPA="QC_FASTP"
 evidence_state_stage quality_control running "Executando ou avaliando o controle de qualidade do fluxo 1.1."
 QC_STATUS="not_applicable"
 QC_JSON_REPORT=""
-if [[ $SKIP_QC -eq 0 && -z "$CONTIGS" ]]; then
+if [[ $SKIP_QC -eq 0 && "$INPUT_MODE" == "READS" ]]; then
   command -v fastp >/dev/null 2>&1 || log_fatal "fastp não encontrado; instale a dependência ou use --skip-qc explicitamente."
   log "[2.5/6] Controle de qualidade (fastp)"
   "$SCRIPT_DIR/qc_fastp.sh" "$SAMPLE_NAME" "$THREADS"
@@ -326,7 +353,7 @@ if [[ $SKIP_QC -eq 0 && -z "$CONTIGS" ]]; then
   QC_STATUS="completed"
 else
   log "[2.5/6] Controle de qualidade (fastp) ignorado"
-  [[ $SKIP_QC -eq 1 ]] && QC_STATUS="explicitly_skipped"
+  [[ "$INPUT_MODE" == "READS" && $SKIP_QC -eq 1 ]] && QC_STATUS="explicitly_skipped"
 fi
 evidence_state_stage quality_control "done" "Controle de qualidade concluído ou explicitamente ignorado."
 
@@ -337,6 +364,7 @@ HOST_FILTER_DISABLED=0
 export HOST_FILTER_ENABLED
 
 HOST_FILTER_STATUS="not_applicable"
+HOST_FILTER_REASON=""
 HOST_FILTER_LOG=""
 if [[ $SKIP_HOST_FILTER -eq 0 && $HOST_FILTER_DISABLED -eq 0 && "$INPUT_MODE" == "READS" ]]; then
   export PIPELINE_ETAPA="HOST_FILTER"
@@ -402,7 +430,9 @@ PY
   HOST_FILTER_STATUS="completed"
 else
   log "[3/6] Filtro do hospedeiro ignorado"
-  if [[ "$INPUT_MODE" != "READS" ]]; then
+  if [[ "$INPUT_MODE" == "BUILDER" ]]; then
+    echo "[INFO] Filtro de hospedeiro do Motor não se aplica à importação do Builder."
+  elif [[ "$INPUT_MODE" != "READS" ]]; then
     echo "[INFO] Entrada por contigs; filtro de hospedeiro não se aplica."
     HOST_FILTER_STATUS="not_applicable"
   elif [[ $HOST_FILTER_DISABLED -eq 1 ]]; then
@@ -412,6 +442,7 @@ else
     HOST_FILTER_STATUS="explicitly_skipped"
   fi
 fi
+export HOST_FILTER_STATUS HOST_FILTER_REASON
 SHORT_READ_COUNT=0
 MAXIMUM_READ_LENGTH=0
 SHORT_READ_INPUTS=()
@@ -434,6 +465,14 @@ evidence_state_stage assembly running "Montagem em execução; SPAdes usa k-mers
 log "[4/6] Montagem de contigs"
 ASSEMBLY_CONTIGS=""
 ASSEMBLY_FAILED=0
+SF_QUERY_FASTA=""
+SF_BLAST_TSV=""
+SF_FILTERED_TSV=""
+SF_COLLECT_FASTA=""
+RESCUE_QUERY_FASTA=""
+RESCUE_QUERY_BLAST=""
+BUILDER_STATUS=""
+BUILDER_UNMAPPED_INPUTS=()
 if [[ -n "$CONTIGS" ]]; then
   ASSEMBLY_CONTIGS="$(resolve_path "$CONTIGS")"
   log_info "Contigs fornecidos: $ASSEMBLY_CONTIGS (montagem ignorada)"
@@ -449,6 +488,14 @@ if [[ -n "$CONTIGS" ]]; then
     echo "RESCUE_TRIGGERED=0"
     echo "INPUT_MODE=\"CONTIGS\""
   } > "$METADATA_FILE"
+elif [[ "$INPUT_MODE" == "BUILDER" ]]; then
+  ASSEMBLY_CONTIGS="$BUILDER_CONTIGS"
+  # shellcheck disable=SC1090
+  source "$METADATA_FILE"
+  ASSEMBLER_LABEL="${ASSEMBLER_USED:-builder}"
+  SF_COLLECT_FASTA="$BUILDER_SHORT_FASTA"
+  BUILDER_UNMAPPED_INPUTS=(--fastq "${BUILDER_DIR}/nao_montadas_R1.fq.gz" --fastq "${BUILDER_DIR}/nao_montadas_R2.fq.gz")
+  log_info "Saída do Builder validada e preparada: contigs=${ASSEMBLY_CONTIGS}, curtos_50_199=${BUILDER_SHORT_FASTA} (status=${BUILDER_STATUS:-})"
 elif [[ "$INPUT_MODE" == "READS" && $SHORT_READ_COUNT -gt 0 && $MAXIMUM_READ_LENGTH -le 20 && $VELVET_K -gt $MAXIMUM_READ_LENGTH && -z "$ADVANCED_KMERS" && -z "${SPADES_PARAMS:-}" ]]; then
   # The default SPAdes k-mer setup starts above this length; Velvet's
   # selected k also exceeds every read. Preserve a direct-read path rather
@@ -499,12 +546,7 @@ evidence_state_stage assembly "done" "Montagem concluída ou contigs fornecidos 
 
 # Artefatos do perfil C (fragmentos curtos). Ficam vazios quando C não roda —
 # que é o padrão — e alimentam o manifesto do perfil de busca quando roda.
-SF_QUERY_FASTA=""
-SF_BLAST_TSV=""
-SF_FILTERED_TSV=""
-SF_COLLECT_FASTA=""
-RESCUE_QUERY_FASTA=""
-RESCUE_QUERY_BLAST=""
+if [[ "$INPUT_MODE" != "BUILDER" ]]; then
 if [[ "${SHORT_FRAGMENT_MODE:-false}" == "true" && -s "$ASSEMBLY_CONTIGS" ]]; then
   log "[4.5/6] Extração de fragmentos curtos"
   SHORT_INPUT="${WORK_ROOT}/data/assemblies/${SAMPLE_NAME}_assembly/all_kmers_contigs.fa"
@@ -562,6 +604,7 @@ fi
       echo "        Ative SHORT_FRAGMENT_MODE=true para gerar os fragmentos antes."
     fi
   fi
+fi
 
 export PIPELINE_ETAPA="BLAST"
 evidence_state_stage initial_blast running "Executando BLAST inicial do fluxo preservado."
@@ -577,9 +620,9 @@ if [[ $ASSEMBLY_FAILED -eq 0 && -s "${ASSEMBLY_CONTIGS}" ]]; then
 fi
 
 TRIGGER_RESCUE=0
-if [[ "$INPUT_MODE" == "CONTIGS" ]]; then
+if [[ "$INPUT_MODE" == "CONTIGS" || "$INPUT_MODE" == "BUILDER" ]]; then
   if [[ ${RESCUE_MODE:-0} -eq 1 ]]; then
-    echo "[AVISO] --rescue-mode ignorado para entrada de contigs sem reads." >&2
+    echo "[AVISO] --rescue-mode ignorado para entrada ${INPUT_MODE} sem resgate de reads." >&2
   fi
 elif [[ ${RESCUE_MODE:-0} -eq 1 ]]; then
   TRIGGER_RESCUE=1
@@ -682,12 +725,16 @@ if [[ $TRIGGER_RESCUE -eq 1 && "$INPUT_MODE" == "READS" ]]; then
 fi
 
 export PIPELINE_ETAPA="BLAST"
-case "$ASSEMBLER" in
-  velvet)     OUT="${OUTDIR}/${SAMPLE_NAME}_k${VELVET_K}_vs_db.tsv" ;;
-  metaspades) OUT="${OUTDIR}/${SAMPLE_NAME}_metaspades_vs_db.tsv" ;;
-  consensus)  OUT="${OUTDIR}/${SAMPLE_NAME}_assembly_consensus_vs_db.tsv" ;;
-  *)          OUT="${OUTDIR}/${SAMPLE_NAME}_spades_vs_db.tsv" ;;
-esac
+if [[ "$INPUT_MODE" == "BUILDER" ]]; then
+  OUT="${OUTDIR}/${SAMPLE_NAME}_builder_vs_db.tsv"
+else
+  case "$ASSEMBLER" in
+    velvet)     OUT="${OUTDIR}/${SAMPLE_NAME}_k${VELVET_K}_vs_db.tsv" ;;
+    metaspades) OUT="${OUTDIR}/${SAMPLE_NAME}_metaspades_vs_db.tsv" ;;
+    consensus)  OUT="${OUTDIR}/${SAMPLE_NAME}_assembly_consensus_vs_db.tsv" ;;
+    *)          OUT="${OUTDIR}/${SAMPLE_NAME}_spades_vs_db.tsv" ;;
+  esac
+fi
 
 if [[ -s "${ASSEMBLY_CONTIGS}" ]]; then
   echo "Parâmetros BLAST de contigs: task=$BLAST_TASK word_size=$BLAST_WORD_SIZE evalue=$BLAST_EVALUE"
@@ -729,22 +776,44 @@ python3 "$SCRIPT_DIR/search_profile_manifest.py" \
   --short-fragment-blast-tsv "$SF_BLAST_TSV" \
   --short-fragment-filtered-tsv "$SF_FILTERED_TSV"
 echo "Perfil de busca registrado em: $SEARCH_PROFILE_MANIFEST"
+CANDIDATE_QUERIES="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_queries.fa"
+CANDIDATE_MANIFEST="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_queries.json"
+CANDIDATE_SUPPLEMENT="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_supplement.fa"
+if [[ "$INPUT_MODE" == "BUILDER" ]]; then
+  BUILDER_COLLECT_ARGS=(
+    --contigs "$ASSEMBLY_CONTIGS" --short-fasta "$SF_COLLECT_FASTA"
+    --out "$CANDIDATE_QUERIES" --manifest "$CANDIDATE_MANIFEST" --supplement-out "$CANDIDATE_SUPPLEMENT"
+    --builder-receipt "$BUILDER_IMPORT_RECEIPT" "${BUILDER_UNMAPPED_INPUTS[@]}"
+  )
+  if [[ "${EVIDENCE_V2,,}" =~ ^(true|1|yes)$ ]]; then
+    BUILDER_COLLECT_ARGS+=(--evidence-v2)
+  fi
+  evidence_state_stage candidate_collection running "Conferindo e preparando os candidatos do Builder."
+  if python3 "$SCRIPT_DIR/collect_candidate_queries.py" "${BUILDER_COLLECT_ARGS[@]}"; then
+    evidence_state_stage candidate_collection "done" "Coleta de candidatos do Builder concluída."
+  else
+    collection_exit=$?
+    echo "[FATAL] [CANDIDATE_COLLECTION] Falha na coleta de candidatos do Builder (código $collection_exit)." >&2
+    evidence_state_stage candidate_collection failed "Falha na coleta de candidatos do Builder."
+    exit "$collection_exit"
+  fi
+fi
 REPORT="${WORK_ROOT}/results/reports/${SAMPLE_NAME}_summary.md"
-"$SCRIPT_DIR/report_minimal.sh" --sample "$SAMPLE_NAME" --contigs "$ASSEMBLY_CONTIGS" --blast "$OUT" --out "$REPORT" \
-  --search-profile "$SEARCH_PROFILE_MANIFEST"
+REPORT_ARGS=(--sample "$SAMPLE_NAME" --contigs "$ASSEMBLY_CONTIGS" --blast "$OUT" --out "$REPORT" --search-profile "$SEARCH_PROFILE_MANIFEST")
+[[ -z "${BUILDER_IMPORT_RECEIPT:-}" ]] || REPORT_ARGS+=(--builder-import "$BUILDER_IMPORT_RECEIPT")
+"$SCRIPT_DIR/report_minimal.sh" "${REPORT_ARGS[@]}"
 evidence_state_status running "done" running
 case "${EVIDENCE_V2,,}" in
   true|1|yes)
-    CANDIDATE_QUERIES="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_queries.fa"
-    CANDIDATE_MANIFEST="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_queries.json"
-    CANDIDATE_SUPPLEMENT="${WORK_ROOT}/results/short_fragments/${SAMPLE_NAME}_candidate_supplement.fa"
-    COLLECT_ARGS=(--contigs "$ASSEMBLY_CONTIGS" --out "$CANDIDATE_QUERIES" --manifest "$CANDIDATE_MANIFEST" --supplement-out "$CANDIDATE_SUPPLEMENT")
-    [[ -z "$SF_COLLECT_FASTA" ]] || COLLECT_ARGS+=(--short-fasta "$SF_COLLECT_FASTA")
-    if [[ "$INPUT_MODE" == "READS" ]]; then
-      COLLECT_ARGS+=("${SHORT_READ_INPUTS[@]}")
+    if [[ "$INPUT_MODE" != "BUILDER" ]]; then
+      COLLECT_ARGS=(--contigs "$ASSEMBLY_CONTIGS" --out "$CANDIDATE_QUERIES" --manifest "$CANDIDATE_MANIFEST" --supplement-out "$CANDIDATE_SUPPLEMENT")
+      [[ -z "$SF_COLLECT_FASTA" ]] || COLLECT_ARGS+=(--short-fasta "$SF_COLLECT_FASTA")
+      if [[ "$INPUT_MODE" == "READS" ]]; then
+        COLLECT_ARGS+=("${SHORT_READ_INPUTS[@]}")
+      fi
+      [[ -z "$RESCUE_QUERY_FASTA" ]] || COLLECT_ARGS+=(--rescue-fasta "$RESCUE_QUERY_FASTA" --rescue-candidates "$RESCUE_QUERY_BLAST")
+      python3 "$SCRIPT_DIR/collect_candidate_queries.py" "${COLLECT_ARGS[@]}"
     fi
-    [[ -z "$RESCUE_QUERY_FASTA" ]] || COLLECT_ARGS+=(--rescue-fasta "$RESCUE_QUERY_FASTA" --rescue-candidates "$RESCUE_QUERY_BLAST")
-    python3 "$SCRIPT_DIR/collect_candidate_queries.py" "${COLLECT_ARGS[@]}"
     EVIDENCE_ARGS=(
       --sample "$SAMPLE_NAME" --queries "$CANDIDATE_QUERIES" --query-manifest "$CANDIDATE_MANIFEST"
       --profiles "$EVIDENCE_PROFILES" --evidence-root "$EVIDENCE_ROOT"
@@ -814,6 +883,12 @@ if [[ "$INPUT_MODE" == "READS" && -f "$ASSEMBLY_CONTIGS" && ! -s "$ASSEMBLY_CONT
     --sample "$SAMPLE_NAME" --status completed --exit-code 0 \
     --technical-state COMPLETED --scientific-call no_assembly \
     --detail "Montagem concluida sem contigs; material nao avaliavel, sem inferencia de ausencia biologica." \
+    --out "${WORK_ROOT}/results/reports/${SAMPLE_NAME}_execution.json"
+elif [[ "$INPUT_MODE" == "BUILDER" && "${BUILDER_STATUS:-}" == "sem_registros" ]]; then
+  python3 "$SCRIPT_DIR/write_execution_receipt.py" \
+    --sample "$SAMPLE_NAME" --status completed --exit-code 0 \
+    --technical-state COMPLETED --scientific-call builder_sem_registros \
+    --detail "Importação do Gene-In Builder concluída com status técnico 'sem_registros'; ausência de registros é estado técnico e não afirma ausência biológica de vírus." \
     --out "${WORK_ROOT}/results/reports/${SAMPLE_NAME}_execution.json"
 fi
 

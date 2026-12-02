@@ -7,6 +7,7 @@ and no output folder, instead of failing later as a tool failure.
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import os
 import sys
@@ -39,27 +40,24 @@ def quick_fastq(root: Path, path: str, mate: str | None = None) -> None:
     first_path = Path(path)
     second_path = Path(mate) if mate else None
     try:
-        with validation._open_text(first_path) as first:
-            second = validation._open_text(second_path) if second_path else None
-            try:
-                for number in range(1, QUICK_RECORDS + 1):
-                    left = validation._read_fastq_record(first, first_path, number)
-                    right = validation._read_fastq_record(second, second_path, number) if second else None
-                    if left is None:
-                        if number == 1:
-                            raise ValueError(f"FASTQ sem registros: {first_path}")
-                        if second and right is not None:
-                            raise ValueError(f"FASTQ pareado com número de reads diferente: {first_path} / {second_path}")
-                        return
-                    if second:
-                        if right is None:
-                            raise ValueError(f"FASTQ pareado com número de reads diferente: {first_path} / {second_path}")
-                        if validation._pair_id(left[0]) != validation._pair_id(right[0]):
-                            raise ValueError(f"IDs de reads não pareados no registro {number}: {left[0]} != {right[0]}. "
-                                             "Confira se R1 e R2 são da mesma amostra e estão na mesma ordem.")
-            finally:
+        with contextlib.ExitStack() as stack:
+            first = stack.enter_context(validation._open_text(first_path))
+            second = stack.enter_context(validation._open_text(second_path)) if second_path else None
+            for number in range(1, QUICK_RECORDS + 1):
+                left = validation._read_fastq_record(first, first_path, number)
+                right = validation._read_fastq_record(second, second_path, number) if second else None
+                if left is None:
+                    if number == 1:
+                        raise ValueError(f"FASTQ sem registros: {first_path}")
+                    if second and right is not None:
+                        raise ValueError(f"FASTQ pareado com número de reads diferente: {first_path} / {second_path}")
+                    return
                 if second:
-                    second.close()
+                    if right is None:
+                        raise ValueError(f"FASTQ pareado com número de reads diferente: {first_path} / {second_path}")
+                    if validation._pair_id(left[0]) != validation._pair_id(right[0]):
+                        raise ValueError(f"IDs de reads não pareados no registro {number}: {left[0]} != {right[0]}. "
+                                         "Confira se R1 e R2 são da mesma amostra e estão na mesma ordem.")
     except (UnicodeDecodeError, EOFError, OSError, zlib.error) as exc:
         raise ValueError(f"{validation.CORRUPT_FASTQ} ({first_path if second_path is None else f'{first_path} / {second_path}'})") from exc
 
