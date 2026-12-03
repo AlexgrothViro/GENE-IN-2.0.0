@@ -78,7 +78,7 @@ class PanelsDashboardTests(unittest.TestCase):
                 "categories": ["HOST", "TARGET_VIRUS"],
                 "index_kind": "bt2",
                 "constructors": {},
-                "files": {str(p.relative_to(panel_dir)): {"size": p.stat().st_size, "sha256": sha256_file(p)} for p in all_files},
+                "files": {p.relative_to(panel_dir).as_posix(): {"size": p.stat().st_size, "sha256": sha256_file(p)} for p in all_files},
             },
         )
         write_json_atomic(
@@ -158,6 +158,11 @@ class PanelsDashboardTests(unittest.TestCase):
                 archive_bytes = r4.read()
                 self.assertEqual(r4.status, 200)
                 self.assertGreater(len(archive_bytes), 100)
+
+                conn.request("GET", "/api/panels/remapping-source?db=../../secret", headers={"Cookie": headers["Cookie"]})
+                r5 = conn.getresponse()
+                r5.read()
+                self.assertEqual(r5.status, 400)
                 conn.close()
             finally:
                 server.shutdown()

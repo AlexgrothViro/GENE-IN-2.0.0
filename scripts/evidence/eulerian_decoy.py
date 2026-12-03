@@ -20,10 +20,12 @@ try:
         load_experimental_activation_policy,
         load_public_activation_policy,
     )
+    from .aggregate_hsps import dedupe_exact_hsps, split_reference_clusters
     from .blast_router import profile_parameters, run_router
     from .common import (
         blast_db_arg,
         interval_size,
+        merge_intervals,
         read_fasta,
         sha256_file,
         write_json_atomic,
@@ -35,10 +37,12 @@ except ImportError:
         load_experimental_activation_policy,
         load_public_activation_policy,
     )
+    from aggregate_hsps import dedupe_exact_hsps, split_reference_clusters
     from blast_router import profile_parameters, run_router
     from common import (
         blast_db_arg,
         interval_size,
+        merge_intervals,
         read_fasta,
         sha256_file,
         write_json_atomic,
@@ -52,6 +56,7 @@ EULERIAN_SCHEMA = "genein.eulerian_decoy.v1"
 DEFAULT_SEED = 20261202
 DEFAULT_REPLICATES = 1
 MAX_REPLICATES = 20
+DEFAULT_MINIMUM_ALIGNED_BP = 20
 
 _ACGT_SPLIT_RE = re.compile(r"([ACGT]+)")
 
@@ -154,9 +159,9 @@ def dinucleotide_shuffle(sequence: str, rng: random.Random) -> str:
 
     Ambiguity symbols and masked gaps (non-ACGT characters such as N) stay fixed
     at their original coordinates so long assembly gaps are not scattered across
-    the sequence.
+    the sequence. Uracil ('U') is normalized to thymine ('T') before shuffling.
     """
-    normalized = sequence.upper()
+    normalized = sequence.upper().replace("U", "T")
     if not normalized:
         return ""
     parts = _ACGT_SPLIT_RE.split(normalized)
@@ -208,12 +213,11 @@ def _make_blast_db(fasta_path: Path, db_prefix: Path) -> None:
         raise RuntimeError(f"makeblastdb failed ({completed.returncode}): {detail}")
 
 
-def _parse_blast_hits(path: Path, minimum_qcov: float) -> tuple[dict[str, list[dict]], dict[str, list[tuple[int, int]]]]:
-    """Parse 16-column BLAST TSV filtered by identical query-coverage threshold."""
-    hits_by_query: dict[str, list[dict]] = defaultdict(list)
-    ref_intervals: dict[str, list[tuple[int, int]]] = defaultdict(list)
+def _parse_task_hits(path: Path, task_name: str, qlen_by_id: dict[str, int]) -> list[dict]:
+    """Parse 16-column BLAST TSV rows for one task."""
     if not path.is_file() or path.stat().st_size == 0:
-        return hits_by_query, ref_intervals
+        return []
+    rows: list[dict] = []
     with path.open("r", encoding="utf-8", errors="strict") as handle:
         for raw in handle:
             line = raw.rstrip("\r\n")
@@ -225,38 +229,75 @@ def _parse_blast_hits(path: Path, minimum_qcov: float) -> tuple[dict[str, list[d
             qseqid, sseqid = fields[0], fields[1]
             qstart, qend, sstart, send = int(fields[6]), int(fields[7]), int(fields[8]), int(fields[9])
             evalue, bitscore = float(fields[10]), float(fields[11])
-            qlen = int(fields[12])
-            qcov = min(1.0, (abs(qend - qstart) + 1) / max(1, qlen))
-            if qcov < minimum_qcov:
-                continue
-            hits_by_query[qseqid].append({
+            qlen = qlen_by_id.get(qseqid, int(fields[12]))
+            rows.append({
+                "raw_fields": tuple(fields),
+                "task": task_name,
+                "qseqid": qseqid,
                 "sseqid": sseqid,
-                "bitscore": bitscore,
+                "qstart": qstart,
+                "qend": qend,
+                "sstart": sstart,
+                "send": send,
                 "evalue": evalue,
-                "qcov": qcov,
-                "sstart": min(sstart, send),
-                "send": max(sstart, send),
+                "bitscore": bitscore,
+                "qlen": qlen,
             })
-            ref_intervals[sseqid].append((min(sstart, send), max(sstart, send)))
-    return hits_by_query, ref_intervals
+    return rows
 
 
-def _best_hit(hits: list[dict]) -> dict | None:
-    if not hits:
-        return None
-    return max(hits, key=lambda item: (item["bitscore"], item["qcov"], -item["evalue"]))
+def _summarize_task_tsvs(
+    task_paths: list[tuple[str, Path]],
+    qlen_by_id: dict[str, int],
+    *,
+    minimum_qcov: float,
+    minimum_aligned_bp: int,
+) -> tuple[dict[str, dict], dict[str, int], int]:
+    """Cluster HSPs like aggregate_hsps and retain only per-query winning eligible clusters."""
+    best_by_query: dict[str, dict] = {}
+    hit_count_by_query: dict[str, int] = defaultdict(int)
+    for task_name, path in task_paths:
+        raw_hits = dedupe_exact_hsps(_parse_task_hits(path, task_name, qlen_by_id))
+        grouped: dict[tuple[str, str, str], list[dict]] = defaultdict(list)
+        for hit in raw_hits:
+            orientation = "+" if (hit["qend"] - hit["qstart"]) * (hit["send"] - hit["sstart"]) >= 0 else "-"
+            grouped[(hit["qseqid"], hit["sseqid"], orientation)].append(hit)
+        for (qseqid, sseqid, _orientation), hsps in grouped.items():
+            qlen = max(1, int(hsps[0]["qlen"]))
+            for cluster in split_reference_clusters(hsps):
+                q_intervals = merge_intervals((h["qstart"], h["qend"]) for h in cluster)
+                q_covered = interval_size(q_intervals)
+                qcov = min(1.0, q_covered / qlen)
+                if q_covered < minimum_aligned_bp or qcov < minimum_qcov:
+                    continue
+                s_intervals = merge_intervals((h["sstart"], h["send"]) for h in cluster)
+                cluster_best = {
+                    "sseqid": sseqid,
+                    "task": task_name,
+                    "bitscore": max(h["bitscore"] for h in cluster),
+                    "evalue": min(h["evalue"] for h in cluster),
+                    "qcov": qcov,
+                    "q_covered_bp": q_covered,
+                    "s_intervals": s_intervals,
+                }
+                hit_count_by_query[qseqid] += 1
+                prev = best_by_query.get(qseqid)
+                cand_rank = (cluster_best["bitscore"], cluster_best["qcov"], -cluster_best["evalue"])
+                if prev is None or cand_rank > (prev["bitscore"], prev["qcov"], -prev["evalue"]):
+                    best_by_query[qseqid] = cluster_best
+    total_cov = _covered_bp_for_queries(best_by_query)
+    return best_by_query, hit_count_by_query, total_cov
 
 
 def _covered_bp_for_queries(
-    hits_by_query: dict[str, list[dict]],
+    best_by_query: dict[str, dict],
     query_ids: set[str] | None = None,
 ) -> int:
     by_subject: dict[str, list[tuple[int, int]]] = defaultdict(list)
-    for qseqid, hits in hits_by_query.items():
+    for qseqid, best in best_by_query.items():
         if query_ids is not None and qseqid not in query_ids:
             continue
-        for hit in hits:
-            by_subject[hit["sseqid"]].append((hit["sstart"], hit["send"]))
+        by_subject[best["sseqid"]].extend(best["s_intervals"])
     return sum(interval_size(intervals) for intervals in by_subject.values())
 
 
@@ -286,6 +327,10 @@ def render_eulerian_report_md(report: dict) -> str:
     summary = report["summary"]
     reps = int(prov["replicates"])
     rep_word = _replicas_word(reps)
+    orig_hits_total = int(summary["original_hit_candidates"])
+    alert_total = int(summary["alert_candidates"])
+    alert_pct = f" ({100.0 * alert_total / orig_hits_total:.1f}%)" if orig_hits_total > 0 else ""
+    min_bp = int((prov.get("coverage_criterion") or {}).get("minimum_aligned_bp", DEFAULT_MINIMUM_ALIGNED_BP))
     lines = [
         "# Controle analítico — Decoy euleriano",
         "",
@@ -302,15 +347,15 @@ def render_eulerian_report_md(report: dict) -> str:
         f"| Réplicas | `{reps}` |",
         f"| SHA-256 da referência original | `{prov['input_reference_sha256']}` |",
         f"| SHA-256 das consultas | `{prov['input_queries_sha256']}` |",
-        f"| Critério de cobertura | `qcov >= {prov['coverage_criterion']['minimum_qcov']:.2f}` |",
+        f"| Critério de cobertura | `qcov >= {prov['coverage_criterion']['minimum_qcov']:.2f}; alinhamento >= {min_bp} pb` |",
         "",
         "## Resumo comparativo",
         "",
         "| Métrica | Valor |",
         "|---|---|",
         f"| Consultas avaliadas | {summary['total_queries']} |",
-        f"| Candidatos com hit original | {summary['original_hit_candidates']} |",
-        f"| Candidatos com alerta no decoy | {summary['alert_candidates']} de {summary['original_hit_candidates']} |",
+        f"| Candidatos com hit original | {orig_hits_total} |",
+        f"| Candidatos com alerta no decoy | {alert_total} de {orig_hits_total}{alert_pct} |",
         f"| Cobertura da referência (original) | {summary['original_covered_ref_bp']} pb |",
         f"| Cobertura média da referência (decoy) | {summary['decoy_mean_covered_ref_bp']:.1f} pb |",
         f"| Maior cobertura observada no decoy | {summary['decoy_max_observed_covered_ref_bp']} pb |",
@@ -335,11 +380,21 @@ def render_eulerian_report_md(report: dict) -> str:
     for row in report["candidates"]:
         orig_score = "-" if row["original_best_bitscore"] is None else f"{row['original_best_bitscore']:.1f}"
         decoy_score = "-" if row["max_observed_decoy_bitscore"] is None else f"{row['max_observed_decoy_bitscore']:.1f}"
+        escaped_id = str(row["qseqid"]).replace("|", "\\|")
         lines.append(
-            f"| `{row['qseqid']}` | {row['query_length']} | {orig_score} | {decoy_score} | {row['alert_message']} |"
+            f"| `{escaped_id}` | {row['query_length']} | {orig_score} | {decoy_score} | {row['alert_message']} |"
         )
     lines.append("")
     return "\n".join(lines)
+
+
+def _normalize_sequences_no_gaps(records: dict[str, str], label: str) -> dict[str, str]:
+    normalized: dict[str, str] = {}
+    for seq_id, seq in records.items():
+        if "-" in seq:
+            raise ValueError(f"{label} FASTA contém gaps '-' não permitidos em '{seq_id}'")
+        normalized[seq_id] = seq.upper().replace("U", "T")
+    return normalized
 
 
 def evaluate_eulerian_decoy(
@@ -351,10 +406,12 @@ def evaluate_eulerian_decoy(
     base_seed: int = DEFAULT_SEED,
     threads: int = 2,
     minimum_qcov: float = 0.0,
+    minimum_aligned_bp: int = DEFAULT_MINIMUM_ALIGNED_BP,
     activation_policy: str | Path | None = None,
     experimental_activation_policy: str | Path | None = None,
     profiles_path: str | Path | None = None,
     recover_short_fragments: bool = True,
+    allow_empty_queries: bool = False,
 ) -> dict:
     """Run paired BLAST comparisons against reference FASTA and Eulerian decoys."""
     if isinstance(replicates, bool) or not isinstance(replicates, int) or not 1 <= replicates <= MAX_REPLICATES:
@@ -363,6 +420,8 @@ def evaluate_eulerian_decoy(
         raise ValueError("base_seed must be a non-negative integer")
     if isinstance(minimum_qcov, bool) or not isinstance(minimum_qcov, (int, float)) or not 0.0 <= float(minimum_qcov) <= 1.0:
         raise ValueError("minimum_qcov must be between 0.0 and 1.0")
+    if isinstance(minimum_aligned_bp, bool) or not isinstance(minimum_aligned_bp, int) or minimum_aligned_bp < 0:
+        raise ValueError("minimum_aligned_bp must be a non-negative integer")
     if threads < 1:
         raise ValueError("threads must be positive")
 
@@ -371,12 +430,16 @@ def evaluate_eulerian_decoy(
     out_path = Path(out_dir).resolve()
     out_path.mkdir(parents=True, exist_ok=True)
 
-    queries = read_fasta(queries_path)
-    references = read_fasta(reference_path)
-    if not queries:
+    queries_raw = read_fasta(queries_path)
+    references_raw = read_fasta(reference_path)
+    if not queries_raw and not allow_empty_queries:
         raise ValueError("queries FASTA contains no sequences")
-    if not references:
+    if not references_raw:
         raise ValueError("reference FASTA contains no sequences")
+
+    queries = _normalize_sequences_no_gaps(queries_raw, "queries")
+    normalized_refs = _normalize_sequences_no_gaps(references_raw, "reference")
+    qlen_by_id = {qseqid: len(seq) for qseqid, seq in queries.items()}
 
     if experimental_activation_policy:
         policy = load_experimental_activation_policy(
@@ -389,82 +452,113 @@ def evaluate_eulerian_decoy(
             profiles_path=str(profiles_path) if profiles_path else None,
         )
     rep_seeds = replicate_seeds(base_seed, replicates)
-    normalized_refs = {k: v.upper().replace("U", "T") for k, v in references.items()}
     min_qcov = float(minimum_qcov)
 
     decoy_hashes: list[dict[str, object]] = []
-    replicate_hits: list[dict[str, list[dict]]] = []
+    replicate_bests: list[dict[str, dict]] = []
     replicate_covered_bp: list[int] = []
+    orig_bests: dict[str, dict] = {}
+    orig_hit_counts: dict[str, int] = {}
     orig_routing: dict = {}
 
-    with tempfile.TemporaryDirectory(prefix="genein-eulerian-") as tmp_name:
-        tmp = Path(tmp_name)
-        orig_fasta = tmp / "original_ref.fa"
-        _write_fasta(orig_fasta, [(k, v) for k, v in normalized_refs.items()])
-        orig_db = tmp / "orig_db" / "ref"
-        _make_blast_db(orig_fasta, orig_db)
-        orig_tsv = tmp / "orig_hits.tsv"
-        orig_routing = run_router(
-            str(queries_path),
-            str(orig_db),
-            policy["thresholds"],
-            threads,
-            None,
-            None,
-            orig_tsv,
-            recover_short_fragments=recover_short_fragments,
-        )
-        orig_hits, _ = _parse_blast_hits(orig_tsv, min_qcov)
-
-        for index, r_seed in enumerate(rep_seeds, 1):
-            shuffled_records = shuffle_fasta_records(normalized_refs, r_seed)
-            decoy_fasta = tmp / f"decoy_{index}.fa"
-            _write_fasta(decoy_fasta, shuffled_records)
-            decoy_hashes.append({
-                "replicate": index,
-                "seed": r_seed,
-                "fasta_sha256": sha256_file(decoy_fasta),
-            })
-            decoy_db = tmp / f"decoy_db_{index}" / "ref"
-            _make_blast_db(decoy_fasta, decoy_db)
-            decoy_tsv = tmp / f"decoy_hits_{index}.tsv"
-            run_router(
-                str(queries_path),
-                str(decoy_db),
+    if queries:
+        with tempfile.TemporaryDirectory(prefix="genein-eulerian-") as tmp_name:
+            tmp = Path(tmp_name)
+            norm_queries_path = tmp / "queries_norm.fa"
+            _write_fasta(norm_queries_path, [(k, v) for k, v in queries.items()])
+            orig_fasta = tmp / "original_ref.fa"
+            _write_fasta(orig_fasta, [(k, v) for k, v in normalized_refs.items()])
+            orig_db = tmp / "orig_db" / "ref"
+            _make_blast_db(orig_fasta, orig_db)
+            orig_short = tmp / "orig_short.tsv"
+            orig_conv = tmp / "orig_conv.tsv"
+            orig_routing = run_router(
+                str(norm_queries_path),
+                str(orig_db),
                 policy["thresholds"],
                 threads,
+                orig_short,
+                orig_conv,
                 None,
-                None,
-                decoy_tsv,
                 recover_short_fragments=recover_short_fragments,
             )
-            r_hits, _ = _parse_blast_hits(decoy_tsv, min_qcov)
-            replicate_hits.append(r_hits)
-            replicate_covered_bp.append(_covered_bp_for_queries(r_hits))
+            orig_bests, orig_hit_counts, _ = _summarize_task_tsvs(
+                [("blastn-short", orig_short), ("blastn", orig_conv)],
+                qlen_by_id,
+                minimum_qcov=min_qcov,
+                minimum_aligned_bp=minimum_aligned_bp,
+            )
+            orig_short.unlink(missing_ok=True)
+            orig_conv.unlink(missing_ok=True)
+            shutil.rmtree(orig_db.parent, ignore_errors=True)
+            orig_fasta.unlink(missing_ok=True)
+
+            for index, r_seed in enumerate(rep_seeds, 1):
+                shuffled_records = shuffle_fasta_records(normalized_refs, r_seed)
+                decoy_fasta = tmp / f"decoy_{index}.fa"
+                _write_fasta(decoy_fasta, shuffled_records)
+                decoy_hashes.append({
+                    "replicate": index,
+                    "seed": r_seed,
+                    "fasta_sha256": sha256_file(decoy_fasta),
+                })
+                decoy_db = tmp / f"decoy_db_{index}" / "ref"
+                _make_blast_db(decoy_fasta, decoy_db)
+                decoy_short = tmp / f"decoy_short_{index}.tsv"
+                decoy_conv = tmp / f"decoy_conv_{index}.tsv"
+                run_router(
+                    str(norm_queries_path),
+                    str(decoy_db),
+                    policy["thresholds"],
+                    threads,
+                    decoy_short,
+                    decoy_conv,
+                    None,
+                    recover_short_fragments=recover_short_fragments,
+                )
+                rep_best_map, _, rep_cov = _summarize_task_tsvs(
+                    [("blastn-short", decoy_short), ("blastn", decoy_conv)],
+                    qlen_by_id,
+                    minimum_qcov=min_qcov,
+                    minimum_aligned_bp=minimum_aligned_bp,
+                )
+                replicate_bests.append(rep_best_map)
+                replicate_covered_bp.append(rep_cov)
+                # Free per-replicate temp FASTA, BLAST DB, and hit TSVs before next replicate.
+                decoy_short.unlink(missing_ok=True)
+                decoy_conv.unlink(missing_ok=True)
+                shutil.rmtree(decoy_db.parent, ignore_errors=True)
+                decoy_fasta.unlink(missing_ok=True)
+    else:
+        for index, r_seed in enumerate(rep_seeds, 1):
+            decoy_hashes.append({"replicate": index, "seed": r_seed, "fasta_sha256": ""})
+            replicate_bests.append({})
+            replicate_covered_bp.append(0)
 
     candidates: list[dict] = []
     for qseqid, seq in queries.items():
         qlen = len(seq)
         bin_id, bin_label = _length_bin_for(qlen)
-        q_orig_hits = orig_hits.get(qseqid, [])
-        orig_best = _best_hit(q_orig_hits)
-        orig_score = round(orig_best["bitscore"], 4) if orig_best else None
+        orig_best = orig_bests.get(qseqid)
+        orig_score_raw = orig_best["bitscore"] if orig_best else None
+        orig_score = round(orig_score_raw, 4) if orig_score_raw is not None else None
 
         per_rep = []
         decoy_scores: list[float] = []
         exceeding = 0
-        for index, r_hits in enumerate(replicate_hits, 1):
-            rep_best = _best_hit(r_hits.get(qseqid, []))
-            rep_score = round(rep_best["bitscore"], 4) if rep_best else None
+        for index, rep_best_map in enumerate(replicate_bests, 1):
+            rep_best = rep_best_map.get(qseqid)
+            rep_score_raw = rep_best["bitscore"] if rep_best else None
+            rep_score = round(rep_score_raw, 4) if rep_score_raw is not None else None
             rep_qcov = round(rep_best["qcov"], 6) if rep_best else None
             per_rep.append({
                 "replicate": index,
                 "best_bitscore": rep_score,
                 "best_qcov": rep_qcov,
             })
-            if rep_score is not None:
+            if rep_score_raw is not None and rep_score is not None:
                 decoy_scores.append(rep_score)
-                if orig_score is not None and rep_score >= orig_score:
+                if orig_score_raw is not None and rep_score_raw >= orig_score_raw:
                     exceeding += 1
 
         max_decoy = max(decoy_scores) if decoy_scores else None
@@ -480,7 +574,7 @@ def evaluate_eulerian_decoy(
             "original_best_qcov": round(orig_best["qcov"], 6) if orig_best else None,
             "original_best_evalue": orig_best["evalue"] if orig_best else None,
             "original_best_sseqid": orig_best["sseqid"] if orig_best else None,
-            "original_hit_count": len(q_orig_hits),
+            "original_hit_count": orig_hit_counts.get(qseqid, 0),
             "max_observed_decoy_bitscore": max_decoy,
             "replicates_meeting_or_exceeding_original": exceeding,
             "replicates": replicates,
@@ -501,11 +595,15 @@ def evaluate_eulerian_decoy(
         qids_in_bin = {row["qseqid"] for row in rows_in_bin}
         orig_hit_count = sum(1 for row in rows_in_bin if row["original_best_bitscore"] is not None)
         alert_count = sum(1 for row in rows_in_bin if row["alert"])
-        orig_cov = _covered_bp_for_queries(orig_hits, qids_in_bin)
-        rep_covs = [_covered_bp_for_queries(r_hits, qids_in_bin) for r_hits in replicate_hits]
+        orig_cov = _covered_bp_for_queries(orig_bests, qids_in_bin)
+        rep_covs = [_covered_bp_for_queries(rep_best_map, qids_in_bin) for rep_best_map in replicate_bests]
         mean_cov = round(sum(rep_covs) / len(rep_covs), 2) if rep_covs else 0.0
         max_cov = max(rep_covs, default=0)
-        summary_text = f"{alert_count} de {orig_hit_count} candidatos de {label} (em {replicates} {_replicas_word(replicates)})"
+        pct_suffix = f" ({100.0 * alert_count / orig_hit_count:.1f}%)" if orig_hit_count > 0 else ""
+        summary_text = (
+            f"{alert_count} de {orig_hit_count} candidatos de {label} "
+            f"(em {replicates} {_replicas_word(replicates)}){pct_suffix}"
+        )
         by_length_bin.append({
             "bin_id": bin_id,
             "label": label,
@@ -519,7 +617,7 @@ def evaluate_eulerian_decoy(
             "decoy_max_observed_covered_ref_bp": max_cov,
         })
 
-    orig_total_cov = _covered_bp_for_queries(orig_hits)
+    orig_total_cov = _covered_bp_for_queries(orig_bests)
     orig_hit_candidates = sum(1 for row in candidates if row["original_best_bitscore"] is not None)
     alert_candidates = sum(1 for row in candidates if row["alert"])
 
@@ -537,11 +635,11 @@ def evaluate_eulerian_decoy(
             "replicate_seeds": rep_seeds,
             "non_acgt_preserved": True,
             "recover_short_fragments": recover_short_fragments,
-            "coverage_criterion": {"minimum_qcov": min_qcov},
+            "coverage_criterion": {"minimum_qcov": min_qcov, "minimum_aligned_bp": minimum_aligned_bp},
             "input_queries_sha256": sha256_file(queries_path),
             "input_reference_sha256": sha256_file(reference_path),
-            "reference_sequence_count": len(references),
-            "reference_total_bp": sum(len(v) for v in references.values()),
+            "reference_sequence_count": len(normalized_refs),
+            "reference_total_bp": sum(len(v) for v in normalized_refs.values()),
             "decoy_fastas_sha256": decoy_hashes,
             "blastn_version": orig_routing.get("blastn_version", "UNKNOWN"),
             "blast_parameters": orig_routing.get("profiles", profile_parameters(policy["thresholds"])),
@@ -576,11 +674,13 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--minimum-qcov", type=float, default=0.0)
+    parser.add_argument("--minimum-aligned-bp", type=int, default=DEFAULT_MINIMUM_ALIGNED_BP)
     parser.add_argument("--profiles")
     policy_group = parser.add_mutually_exclusive_group()
     policy_group.add_argument("--activation-policy")
     policy_group.add_argument("--experimental-activation-policy")
     parser.add_argument("--no-recover-short-fragments", action="store_true")
+    parser.add_argument("--allow-empty-queries", action="store_true")
     args = parser.parse_args()
     evaluate_eulerian_decoy(
         args.queries,
@@ -590,10 +690,12 @@ def main() -> None:
         base_seed=args.seed,
         threads=args.threads,
         minimum_qcov=args.minimum_qcov,
+        minimum_aligned_bp=args.minimum_aligned_bp,
         activation_policy=args.activation_policy,
         experimental_activation_policy=args.experimental_activation_policy,
         profiles_path=args.profiles,
         recover_short_fragments=not args.no_recover_short_fragments,
+        allow_empty_queries=args.allow_empty_queries,
     )
 
 

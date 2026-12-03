@@ -162,22 +162,29 @@ def serve_file(handler, filepath, content_type, download=False):
         handler.send_error(HTTPStatus.NOT_FOUND, "Arquivo não encontrado")
         return
     try:
-        body = filepath.read_bytes()
+        file_size = filepath.stat().st_size
+        handle = filepath.open("rb")
     except OSError as exc:
         logger.error("Erro ao ler arquivo estático %s: %s", filepath, exc)
         handler.send_error(HTTPStatus.INTERNAL_SERVER_ERROR, "Erro ao ler arquivo")
         return
-    handler.send_response(HTTPStatus.OK)
-    handler.send_header("Content-Type", content_type)
-    handler.send_header("Content-Length", str(len(body)))
-    if download:
-        handler.send_header("Content-Disposition", f'attachment; filename="{filepath.name}"')
-    if content_type.split(";")[0].strip() in CACHE_BYPASS_CONTENT_TYPES:
-        handler.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        handler.send_header("Pragma", "no-cache")
-        handler.send_header("Expires", "0")
-    handler.end_headers()
-    handler.wfile.write(body)
+    try:
+        handler.send_response(HTTPStatus.OK)
+        handler.send_header("Content-Type", content_type)
+        handler.send_header("Content-Length", str(file_size))
+        if download:
+            handler.send_header("Content-Disposition", f'attachment; filename="{filepath.name}"')
+        if content_type.split(";")[0].strip() in CACHE_BYPASS_CONTENT_TYPES:
+            handler.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            handler.send_header("Pragma", "no-cache")
+            handler.send_header("Expires", "0")
+        handler.end_headers()
+        if file_size <= 4 * 1024 * 1024:
+            handler.wfile.write(handle.read())
+        else:
+            shutil.copyfileobj(handle, handler.wfile, 1024 * 1024)
+    finally:
+        handle.close()
 
 
 def _sha256_bytes(data):
@@ -213,6 +220,18 @@ def cleanup_temp_files():
                     item.unlink()
                 elif item.is_dir():
                     shutil.rmtree(item)
+            except Exception as exc:
+                errors.append(f"Erro ao remover {item.name}: {exc}")
+    export_dir = get_panels_root(repo_root=REPO_ROOT) / ".exports"
+    if export_dir.is_dir():
+        for item in export_dir.iterdir():
+            try:
+                if item.is_file() or item.name.startswith("."):
+                    freed += item.stat().st_size if item.is_file() else 0
+                    if item.is_file():
+                        item.unlink()
+                    elif item.is_dir():
+                        shutil.rmtree(item)
             except Exception as exc:
                 errors.append(f"Erro ao remover {item.name}: {exc}")
     return {"freed_bytes": freed, "errors": errors, "success": len(errors) == 0}
@@ -515,6 +534,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 ctype = "text/plain; charset=utf-8"
             return serve_file(self, target, ctype, download=query_one(query, "type") in {
                 "candidate_fasta", "candidate_sequences", "candidate_queries",
+                "eulerian_decoy_report", "eulerian_decoy_markdown", "eulerian_decoy_queries",
             })
         # P&D experimental (mapeamento direto): descoberta somente-leitura,
         # separada do fluxo canonico Evidence V2 / Alpha.2.
@@ -580,8 +600,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             try:
                 panel_id = validate_panel_id(query_one(query, "id"))
                 panels_root = get_panels_root(repo_root=REPO_ROOT)
+                from competitive_panel_manager import get_panel
+                info = get_panel(panel_id, panels_root)
+                manifest_hash = str(info.get("manifest_sha256") or "")[:16] or "current"
                 export_dir = panels_root / ".exports"
-                archive = export_panel_archive(panel_id, panels_root, export_dir / f"{panel_id}.tar.gz")
+                cached = export_dir / f"{panel_id}-{manifest_hash}.tar.gz"
+                archive = cached if cached.is_file() and cached.stat().st_size > 0 else export_panel_archive(panel_id, panels_root, cached)
             except ValueError as error:
                 return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
             except FileNotFoundError:
@@ -727,7 +751,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return json_response(self, HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(error)})
         if parsed.path == "/api/panels/import":
             archive_path = _panel_local_path(payload.get("archive_path"), REPO_ROOT, "o pacote do painel (.tar.gz)")
-            imported = import_panel_archive(archive_path, get_panels_root(repo_root=REPO_ROOT))
+            if not str(archive_path.name).lower().endswith((".tar.gz", ".tgz")):
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": "Informe um pacote com extensão .tar.gz ou .tgz."})
+            try:
+                imported = import_panel_archive(archive_path, get_panels_root(repo_root=REPO_ROOT))
+            except FileExistsError as error:
+                return json_response(self, HTTPStatus.CONFLICT, {"error": str(error)})
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
             return json_response(self, HTTPStatus.OK, {"imported": imported})
 
         if parsed.path == "/api/config/env":
@@ -1066,9 +1097,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 for item in jobs.values()
             ):
                 return json_response(self, HTTPStatus.CONFLICT, {"error": "Este manifesto ja possui uma execucao Evidence V2 em andamento"})
+            if action == "build_competitive_panel" and any(
+                item.get("action") == "build_competitive_panel"
+                and item.get("panel_id") == params.get("panel_id")
+                and item.get("status") in ACTIVE_JOB_STATES
+                for item in jobs.values()
+            ):
+                return json_response(self, HTTPStatus.CONFLICT, {"error": f"O painel '{params.get('panel_id')}' já está sendo construído."})
             jobs[job_id] = {
                 "status": "queued", "created_at": datetime.now().astimezone().isoformat(), "action": action,
                 "sample": sample, "manifest_id": params.get("manifest_id"),
+                "panel_id": params.get("panel_id"),
                 "output": [], "returncode": None,
             }
             if database_manifest_sha256 is not None:

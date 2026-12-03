@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 
 from input_validation import validate_run_id
 from evidence_dashboard import atomic_json
@@ -81,20 +82,27 @@ def _db_fasta_for_name(db_name: str, root: Path) -> Path | None:
     raw_name = str(db_name or "").strip()
     if not raw_name:
         return None
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", raw_name) or ".." in raw_name:
+        raise ValueError("Identificador de banco inválido.")
     alias = config._DB_ALIAS.get(raw_name, raw_name)
-    candidates: list[Path] = []
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", alias) or ".." in alias:
+        raise ValueError("Identificador de banco inválido.")
+    search_roots: list[Path] = []
     work_root = os.environ.get("GENEIN_WORK_ROOT", "").strip()
     if work_root:
-        candidates.append(Path(work_root) / "data" / "ref" / f"{alias}.fa")
-        candidates.append(Path(work_root) / "data" / "ref" / f"{alias}.fasta")
-    candidates.extend([
-        root / "data" / "ref" / f"{alias}.fa",
-        root / "data" / "ref" / f"{alias}.fasta",
-        root / "data" / "ref" / f"{raw_name}.fa",
-    ])
-    for path in candidates:
-        if path.is_file() and path.stat().st_size > 0:
-            return path.resolve()
+        search_roots.append(Path(work_root))
+    home_work = Path.home() / ".gene-in"
+    if home_work.is_dir():
+        search_roots.append(home_work)
+    search_roots.append(root)
+    for base in search_roots:
+        base_resolved = base.resolve()
+        for name in (alias, raw_name):
+            for ext in ("fa", "fasta"):
+                path = base / "data" / "ref" / f"{name}.{ext}"
+                resolved = path.resolve()
+                if resolved.is_relative_to(base_resolved) and resolved.is_file() and resolved.stat().st_size > 0:
+                    return resolved
     return None
 
 
@@ -106,6 +114,16 @@ def _infer_run_reference(run_id: str, root: Path) -> tuple[str, Path | None]:
         found = _db_fasta_for_name(db_name, root)
         if found is not None:
             return db_name, found
+    resolved_cfg = _read_json_if_valid(root / "results" / "runs" / run_id / "resolved_config.json") or {}
+    cfg_db = str(
+        ((resolved_cfg.get("database") or {}).get("id"))
+        or ((resolved_cfg.get("pipeline") or {}).get("DB"))
+        or ""
+    ).strip()
+    if cfg_db:
+        found = _db_fasta_for_name(cfg_db, root)
+        if found is not None:
+            return cfg_db, found
     ev_run = _evidence_runs_root(repo_root=root) / run_id
     prov = _read_json_if_valid(ev_run / "provenance.json") or {}
     prov_params = prov.get("parameters") if isinstance(prov.get("parameters"), dict) else {}
@@ -114,7 +132,7 @@ def _infer_run_reference(run_id: str, root: Path) -> tuple[str, Path | None]:
         found = _db_fasta_for_name(prov_db, root)
         if found is not None:
             return prov_db, found
-    return db_name or prov_db, None
+    return db_name or cfg_db or prov_db, None
 
 
 def resolve_queries_fasta(params: dict, root: Path) -> tuple[Path, str]:
@@ -130,14 +148,13 @@ def resolve_queries_fasta(params: dict, root: Path) -> tuple[Path, str]:
     run_id = validate_run_id(source_run_id)
     ev_dir = _evidence_runs_root(repo_root=root) / run_id
     legacy_dir = root / "results" / "runs" / run_id
-    candidates = [
-        ev_dir / "candidate_sequences.fa",
+    candidates: list[Path] = []
+    if (ev_dir / "SUCCESS.json").is_file():
+        candidates.append(ev_dir / "candidate_sequences.fa")
+    candidates.extend([
         legacy_dir / "hit_contigs.fasta",
         legacy_dir / "assembly_contigs.fa",
-    ]
-    work_dir = root / "results" / "dashboard-work" / run_id / "results" / "short_fragments"
-    if work_dir.is_dir():
-        candidates.extend(sorted(work_dir.glob("*_candidate_queries.fa")))
+    ])
     for path in candidates:
         if path.is_file() and path.stat().st_size > 0:
             return path.resolve(), run_id
@@ -224,13 +241,21 @@ def list_eulerian_evaluations(source_run_id: str | None = None, *, repo_root: Pa
     return items
 
 
+def _is_valid_eulerian_report(report: dict | None) -> bool:
+    return bool(
+        isinstance(report, dict)
+        and report.get("schema") == "genein.eulerian_decoy.v1"
+        and report.get("verdict_modified") is False
+    )
+
+
 def load_eulerian_result(*, eval_id: str = "", run_id: str = "", repo_root: Path | None = None) -> dict:
     root = Path(repo_root) if repo_root else config.get_repo_root()
     if eval_id:
         safe_eval = validate_run_id(eval_id)
         eval_dir = get_eulerian_root(repo_root=root) / safe_eval
         report = _read_json_if_valid(eval_dir / "eulerian_decoy_report.json")
-        if report is None:
+        if not _is_valid_eulerian_report(report):
             return {"found": False}
         meta = _read_json_if_valid(eval_dir / "metadata.json") or {}
         return {
@@ -243,19 +268,21 @@ def load_eulerian_result(*, eval_id: str = "", run_id: str = "", repo_root: Path
         }
     if run_id:
         safe_run = validate_run_id(run_id)
-        in_run_report = _read_json_if_valid(_evidence_runs_root(repo_root=root) / safe_run / "eulerian_decoy_report.json")
-        if in_run_report is not None:
-            return {
-                "found": True,
-                "eval_id": "",
-                "source_run_id": safe_run,
-                "source": "run",
-                "metadata": {"source_run_id": safe_run},
-                "report": in_run_report,
-            }
         matches = list_eulerian_evaluations(source_run_id=safe_run, repo_root=root)
         if matches:
             return load_eulerian_result(eval_id=matches[0]["eval_id"], repo_root=root)
+        ev_dir = _evidence_runs_root(repo_root=root) / safe_run
+        if (ev_dir / "SUCCESS.json").is_file():
+            in_run_report = _read_json_if_valid(ev_dir / "eulerian_decoy_report.json")
+            if _is_valid_eulerian_report(in_run_report):
+                return {
+                    "found": True,
+                    "eval_id": "",
+                    "source_run_id": safe_run,
+                    "source": "run",
+                    "metadata": {"source_run_id": safe_run},
+                    "report": in_run_report,
+                }
     return {"found": False}
 
 

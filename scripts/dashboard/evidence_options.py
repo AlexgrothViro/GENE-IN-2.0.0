@@ -81,6 +81,7 @@ def local_path(value, root, label):
     raw = str(value or "").strip().strip('"').strip("'")
     segments = re.split(r"[\\/]", raw)
     if (not raw or raw.startswith(("//", "\\"))
+            or re.match(r"^[A-Za-z]:(?![\\/])", raw)
             or any(ord(character) < 32 for character in raw)
             or any(part == ".." or part.startswith("~") for part in segments)):
         raise ValueError(f"Informe um caminho local válido para {label}.")
@@ -117,7 +118,8 @@ def optional_evidence_inputs(params, *, root=None):
             labels = load_labels(str(labels_path))
             identifiers = check_subject_labels(prefix, labels)
             categories = {row["category"] for row in labels.values()}
-            if "TARGET_VIRUS" not in categories or not categories - {"TARGET_VIRUS", "UNLABELED"}:
+            background_categories = {"HOST", "KNOWN_CONTAMINANT", "NEAR_NON_TARGET_VIRUS", "VECTOR_ADAPTER"}
+            if "TARGET_VIRUS" not in categories or not (categories & background_categories):
                 raise ValueError("Os rótulos precisam identificar alvo e pelo menos uma referência competidora.")
             details["competition"] = {"database": str(prefix), "index_files": count, "labels": str(labels_path), "labels_sha256": sha256_file(labels_path), **identifiers}
         if details["remapping_enabled"]:

@@ -11,20 +11,31 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
 
 try:
-    from .build_competitive_panel import CATEGORIES
-    from .common import fsync_directory, sha256_file, write_json_atomic
-    from .finalize_panel import tool_version
+    from .build_competitive_panel import (
+        ALLOWED_FASTA_ALPHABET,
+        CATEGORIES,
+        READ_CHUNK_BYTES,
+        _max_total_bases,
+    )
+    from .common import fsync_directory, replace_atomic, sha256_file, write_json_atomic
+    from .finalize_panel import COMPETITOR_BACKGROUND_CATEGORIES, tool_version
     from .verify_blast_database_manifest import verify as verify_blast_manifest
 except ImportError:
-    from build_competitive_panel import CATEGORIES
-    from common import fsync_directory, sha256_file, write_json_atomic
-    from finalize_panel import tool_version
+    from build_competitive_panel import (
+        ALLOWED_FASTA_ALPHABET,
+        CATEGORIES,
+        READ_CHUNK_BYTES,
+        _max_total_bases,
+    )
+    from common import fsync_directory, replace_atomic, sha256_file, write_json_atomic
+    from finalize_panel import COMPETITOR_BACKGROUND_CATEGORIES, tool_version
     from verify_blast_database_manifest import verify as verify_blast_manifest
 
 
@@ -32,17 +43,30 @@ PANEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$")
 DEFAULT_HOST_MAX_BASES = 50_000_000
 MIN_DISK_OVERHEAD_BYTES = 50_000_000
 DISK_BYTES_PER_BASE = 12
+DEFAULT_MAX_ARCHIVE_BYTES = 1024 ** 3
+DEFAULT_MAX_UNCOMPRESSED_BYTES = 2 * (1024 ** 3)
+DEFAULT_MAX_TAR_MEMBERS = 64
 
 
-def _resolved_host_limit(override: int | None = None) -> int:
+def _positive_env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name, "").strip()
+    if raw:
+        try:
+            parsed = int(raw)
+            if parsed > 0:
+                return parsed
+        except ValueError:
+            pass
+    return default
+
+
+def resolved_host_limit(override: int | None = None) -> int:
     if override is not None:
         return int(override)
-    raw = os.environ.get("GENEIN_PANEL_HOST_MAX_BASES", "").strip()
-    if raw:
-        parsed = int(raw)
-        if parsed > 0:
-            return parsed
-    return DEFAULT_HOST_MAX_BASES
+    return _positive_env_int("GENEIN_PANEL_HOST_MAX_BASES", DEFAULT_HOST_MAX_BASES)
+
+
+_resolved_host_limit = resolved_host_limit
 
 
 def validate_panel_id(panel_id: str) -> str:
@@ -54,11 +78,12 @@ def validate_panel_id(panel_id: str) -> str:
     return value
 
 
-def count_fasta_bases(path: str | Path) -> tuple[int, int]:
+def count_fasta_bases(path: str | Path, *, max_bases_cap: int | None = None) -> tuple[int, int]:
     """Stream plain or gzip FASTA and return exact decompressed (sequences, bases)."""
     source = Path(path)
     if not source.is_file() or source.stat().st_size == 0:
         raise ValueError(f"Arquivo FASTA ausente ou vazio: {source}")
+    base_cap = _max_total_bases() if max_bases_cap is None else max(1, int(max_bases_cap))
     with source.open("rb") as probe:
         magic = probe.read(2)
     opener = gzip.open if (magic == b"\x1f\x8b" or source.suffix == ".gz") else open
@@ -66,28 +91,41 @@ def count_fasta_bases(path: str | Path) -> tuple[int, int]:
     total_bases = 0
     current_id: str | None = None
     seen_bases_in_current = False
-    with opener(source, "rt", encoding="utf-8", errors="strict") as handle:
-        for raw in handle:
-            line = raw.strip()
-            if not line:
-                continue
-            if line.startswith(">"):
-                if current_id is not None and not seen_bases_in_current:
-                    raise ValueError(f"Sequência FASTA vazia para '{current_id}' em {source}")
-                header = line[1:].split(maxsplit=1)
-                current_id = header[0] if header else ""
-                if not current_id or not current_id.isprintable():
-                    raise ValueError(f"Cabeçalho FASTA inválido em {source}")
-                seq_count += 1
-                seen_bases_in_current = False
-            elif current_id is None:
-                raise ValueError(f"Conteúdo encontrado antes do primeiro cabeçalho FASTA em {source}")
-            else:
-                seq = line.upper()
-                if set(seq) - set("ACGTURYSWKMBDHVN-"):
-                    raise ValueError(f"Alfabeto FASTA inválido em {source} ({current_id})")
-                total_bases += len(seq)
-                seen_bases_in_current = True
+    try:
+        with opener(source, "rt", encoding="utf-8", errors="strict") as handle:
+            at_line_start = True
+            while True:
+                chunk = handle.readline(READ_CHUNK_BYTES)
+                if not chunk:
+                    break
+                line_ended = chunk.endswith(("\n", "\r"))
+                line = chunk.strip()
+                if at_line_start and line.startswith(">"):
+                    if not line_ended:
+                        raise ValueError(f"Cabeçalho FASTA muito longo em {source}")
+                    if current_id is not None and not seen_bases_in_current:
+                        raise ValueError(f"Sequência FASTA vazia para '{current_id}' em {source}")
+                    header = line[1:].split(maxsplit=1)
+                    current_id = header[0] if header else ""
+                    if not current_id or not current_id.isprintable():
+                        raise ValueError(f"Cabeçalho FASTA inválido em {source}")
+                    seq_count += 1
+                    seen_bases_in_current = False
+                elif line:
+                    if current_id is None:
+                        raise ValueError(f"Conteúdo encontrado antes do primeiro cabeçalho FASTA em {source}")
+                    seq = line.upper()
+                    if set(seq) - ALLOWED_FASTA_ALPHABET:
+                        raise ValueError(f"Alfabeto FASTA inválido em {source} ({current_id})")
+                    total_bases += len(seq)
+                    if total_bases > base_cap:
+                        raise ValueError(
+                            f"FASTA excede o teto máximo permitido de {base_cap:,} bases: {source}"
+                        )
+                    seen_bases_in_current = True
+                at_line_start = line_ended
+    except (OSError, EOFError, UnicodeDecodeError) as exc:
+        raise ValueError(f"Arquivo FASTA/gzip inválido ou corrompido ({source}): {exc}") from exc
     if seq_count == 0 or not seen_bases_in_current:
         raise ValueError(f"FASTA sem sequências válidas: {source}")
     return seq_count, total_bases
@@ -103,7 +141,8 @@ def inspect_sources_and_gate(
     """Count exact decompressed bases per category and enforce HOST + disk gates."""
     if not isinstance(sources_by_category, dict):
         raise ValueError("Fontes por categoria inválidas.")
-    limit_host = _resolved_host_limit(host_max_bases)
+    limit_host = resolved_host_limit(host_max_bases)
+    max_total_bases = _max_total_bases()
     bases_by_category: dict[str, int] = {}
     sequences_by_category: dict[str, int] = {}
     total_files = 0
@@ -116,7 +155,7 @@ def inspect_sources_and_gate(
         cat_seqs = 0
         cat_bases = 0
         for item in paths:
-            seq_count, base_count = count_fasta_bases(item)
+            seq_count, base_count = count_fasta_bases(item, max_bases_cap=max_total_bases)
             cat_seqs += seq_count
             cat_bases += base_count
             total_files += 1
@@ -132,11 +171,23 @@ def inspect_sources_and_gate(
     probe_dir = root_path if root_path.exists() else root_path.parent
     while not probe_dir.exists() and probe_dir != probe_dir.parent:
         probe_dir = probe_dir.parent
-    free_bytes = int(free_bytes_override) if free_bytes_override is not None else shutil.disk_usage(probe_dir).free
+    if free_bytes_override is not None:
+        free_bytes = int(free_bytes_override)
+    else:
+        try:
+            free_bytes = shutil.disk_usage(probe_dir).free
+        except OSError as exc:
+            raise ValueError(f"Não foi possível verificar espaço em disco em '{probe_dir}': {exc}") from exc
 
     present_categories = set(bases_by_category)
     has_target = "TARGET_VIRUS" in present_categories
-    has_competitor = bool(present_categories - {"TARGET_VIRUS"})
+    has_competitor = bool(present_categories & COMPETITOR_BACKGROUND_CATEGORIES)
+    warnings: list[str] = []
+    if has_target and has_competitor and not (present_categories & {"HOST", "NEAR_NON_TARGET_VIRUS"}):
+        warnings.append(
+            "Painel parcial sem hospedeiro nem vírus próximos: detecta controles técnicos "
+            "(adaptadores/contaminantes), mas não exclui homologia biológica cruzada."
+        )
     if not has_target or not has_competitor:
         return {
             "ok": False,
@@ -151,6 +202,27 @@ def inspect_sources_and_gate(
             "sequences_by_category": sequences_by_category,
             "required_disk_bytes": required_disk_bytes,
             "free_disk_bytes": free_bytes,
+            "warnings": warnings,
+            "actions": [],
+        }
+
+    if total_bases > max_total_bases:
+        return {
+            "ok": False,
+            "code": "TOTAL_BASES_LIMIT_EXCEEDED",
+            "message": (
+                f"Total de bases no painel ({total_bases:,}) excede o limite operacional de {max_total_bases:,} bases."
+            ),
+            "total_files": total_files,
+            "total_sequences": total_sequences,
+            "total_bases": total_bases,
+            "host_bases": host_bases,
+            "host_limit_bases": limit_host,
+            "bases_by_category": bases_by_category,
+            "sequences_by_category": sequences_by_category,
+            "required_disk_bytes": required_disk_bytes,
+            "free_disk_bytes": free_bytes,
+            "warnings": warnings,
             "actions": [],
         }
 
@@ -175,6 +247,7 @@ def inspect_sources_and_gate(
             "sequences_by_category": sequences_by_category,
             "required_disk_bytes": required_disk_bytes,
             "free_disk_bytes": free_bytes,
+            "warnings": warnings,
             "actions": ["revise_host", "open_builder"],
         }
 
@@ -195,6 +268,7 @@ def inspect_sources_and_gate(
             "sequences_by_category": sequences_by_category,
             "required_disk_bytes": required_disk_bytes,
             "free_disk_bytes": free_bytes,
+            "warnings": warnings,
             "actions": [],
         }
 
@@ -214,6 +288,7 @@ def inspect_sources_and_gate(
         "sequences_by_category": sequences_by_category,
         "required_disk_bytes": required_disk_bytes,
         "free_disk_bytes": free_bytes,
+        "warnings": warnings,
         "actions": [],
     }
 
@@ -230,7 +305,7 @@ def _run_checked(cmd: list[str], *, log_path: Path | None = None) -> None:
 def verify_panel_ready(panel_dir: str | Path) -> dict:
     """Verify SUCCESS.json, panel_manifest.json SHA-256 files, BLAST and Bowtie2 indexes."""
     root = Path(panel_dir)
-    if not root.is_dir():
+    if not root.is_dir() or root.is_symlink():
         return {"ready": False, "panel_id": root.name, "reason": "Pasta do painel não encontrada."}
     success_path = root / "SUCCESS.json"
     manifest_path = root / "panel_manifest.json"
@@ -249,24 +324,59 @@ def verify_panel_ready(panel_dir: str | Path) -> dict:
     if not isinstance(files, dict) or not files:
         return {"ready": False, "panel_id": root.name, "reason": "Lista de arquivos do manifesto vazia."}
     root_resolved = root.resolve()
+    declared_files: set[str] = set()
     for rel, meta in files.items():
-        if not isinstance(rel, str) or Path(rel).is_absolute() or ".." in Path(rel).parts:
+        if not isinstance(rel, str):
             return {"ready": False, "panel_id": root.name, "reason": f"Caminho inválido no manifesto: {rel!r}"}
-        target = (root / rel).resolve()
+        rel_posix = rel.replace("\\", "/")
+        parts = [part for part in rel_posix.split("/") if part]
+        if (
+            rel_posix.startswith("/")
+            or re.match(r"^[A-Za-z]:", rel_posix)
+            or not parts
+            or any(part in {".", ".."} for part in parts)
+        ):
+            return {"ready": False, "panel_id": root.name, "reason": f"Caminho inválido no manifesto: {rel!r}"}
+        norm_rel = "/".join(parts)
+        declared_files.add(norm_rel)
+        target = (root / Path(*parts)).resolve()
         try:
             target.relative_to(root_resolved)
         except ValueError:
             return {"ready": False, "panel_id": root.name, "reason": f"Arquivo escapa a pasta do painel: {rel}"}
         if not target.is_file() or target.stat().st_size != meta.get("size") or sha256_file(target) != meta.get("sha256"):
             return {"ready": False, "panel_id": root.name, "reason": f"Arquivo alterado ou ausente: {rel}"}
+    actual_files: set[str] = set()
+    for item in root.rglob("*"):
+        if item.is_symlink():
+            return {"ready": False, "panel_id": root.name, "reason": f"Link simbólico não permitido no painel: {item.name}"}
+        if item.is_file():
+            rel_actual = item.relative_to(root).as_posix()
+            if rel_actual not in {"SUCCESS.json", "panel_manifest.json"}:
+                if item.name.startswith(".") or item.name.endswith(".tmp"):
+                    return {"ready": False, "panel_id": root.name, "reason": f"Arquivo temporário não permitido no painel: {rel_actual}"}
+                actual_files.add(rel_actual)
+    extra_files = actual_files - declared_files
+    if extra_files:
+        return {"ready": False, "panel_id": root.name, "reason": f"Arquivos não declarados no manifesto: {', '.join(sorted(extra_files)[:5])}"}
+    index_kind = str(manifest.get("index_kind") or "bt2")
+    if index_kind not in {"bt2", "bt2l"}:
+        return {"ready": False, "panel_id": root.name, "reason": f"Tipo de índice Bowtie2 inválido: {index_kind}"}
+    other_kind = "bt2l" if index_kind == "bt2" else "bt2"
+    required_core = {"panel.fa", "labels.tsv", "blast/panel.db-manifest.json"} | {
+        f"bowtie2/panel.{part}.{index_kind}" for part in ("1", "2", "3", "4", "rev.1", "rev.2")
+    }
+    missing_core = required_core - declared_files
+    if missing_core:
+        return {"ready": False, "panel_id": root.name, "reason": f"Manifesto não cobre artefatos obrigatórios: {', '.join(sorted(missing_core)[:5])}"}
+    if any(p.endswith(f".{other_kind}") for p in actual_files):
+        return {"ready": False, "panel_id": root.name, "reason": f"Índice Bowtie2 incompatível com index_kind={index_kind}."}
     blast_prefix = root / "blast" / "panel"
     try:
         verify_blast_manifest(blast_prefix)
     except (OSError, ValueError) as exc:
         return {"ready": False, "panel_id": root.name, "reason": f"Índice BLAST inválido: {exc}"}
-    bt2_ok = all((root / "bowtie2" / f"panel.{part}.bt2").is_file() for part in ("1", "2", "3", "4", "rev.1", "rev.2"))
-    bt2l_ok = all((root / "bowtie2" / f"panel.{part}.bt2l").is_file() for part in ("1", "2", "3", "4", "rev.1", "rev.2"))
-    if not (bt2_ok or bt2l_ok):
+    if not all((root / "bowtie2" / f"panel.{part}.{index_kind}").is_file() for part in ("1", "2", "3", "4", "rev.1", "rev.2")):
         return {"ready": False, "panel_id": root.name, "reason": "Índice Bowtie2 incompleto."}
 
     resolved_root = root_resolved
@@ -331,13 +441,13 @@ def build_panel(
     for cmd in ("makeblastdb", "bowtie2-build"):
         if not shutil.which(cmd):
             raise RuntimeError(f"Ferramenta obrigatória ausente: {cmd}")
-    staging = root / ".staging" / safe_id
+    staging_root = root / ".staging"
     final = root / "panels" / safe_id
-    if staging.exists() or final.exists():
-        raise FileExistsError(f"Já existe um painel ou rascunho com o nome '{safe_id}'.")
-    staging.parent.mkdir(parents=True, exist_ok=True)
+    if final.exists():
+        raise FileExistsError(f"Já existe um painel instalado com o nome '{safe_id}'.")
+    staging_root.mkdir(parents=True, exist_ok=True)
     final.parent.mkdir(parents=True, exist_ok=True)
-    staging.mkdir()
+    staging = Path(tempfile.mkdtemp(prefix=f".build-{safe_id}-", dir=staging_root))
     try:
         (staging / "blast").mkdir()
         (staging / "bowtie2").mkdir()
@@ -362,9 +472,8 @@ def build_panel(
             "--staging", str(staging), "--final", str(final), "--panel-id", safe_id,
             "--allow-category-subset",
         ])
-    except Exception:
+    finally:
         shutil.rmtree(staging, ignore_errors=True)
-        raise
     return get_panel(safe_id, root)
 
 
@@ -385,7 +494,7 @@ def export_panel_archive(panel_id: str, out_root: str | Path, archive_path: str 
                     continue
                 arcname = f"{info['panel_id']}/{item.relative_to(panel_dir).as_posix()}"
                 tar.add(item, arcname=arcname, recursive=False)
-        os.replace(tmp_path, destination)
+        replace_atomic(tmp_path, destination)
         fsync_directory(destination.parent)
     finally:
         if tmp_path.exists():
@@ -396,6 +505,9 @@ def export_panel_archive(panel_id: str, out_root: str | Path, archive_path: str 
 def _validate_tar_member(member: tarfile.TarInfo) -> tuple[str, Path]:
     if member.issym() or member.islnk() or member.ischr() or member.isblk() or member.isfifo() or member.isdev():
         raise ValueError(f"Entrada especial ou link não permitido no pacote: {member.name}")
+    pax_headers = getattr(member, "pax_headers", None) or {}
+    if any(str(k).startswith("GNU.sparse") for k in pax_headers):
+        raise ValueError(f"Entrada esparsa não permitida no pacote: {member.name}")
     raw = member.name.replace("\\", "/")
     if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
         raise ValueError(f"Caminho absoluto não permitido no pacote: {member.name}")
@@ -410,7 +522,7 @@ def _compare_constructor_versions(manifest: dict) -> list[str]:
     archived = manifest.get("constructors") or {}
     for tool in ("makeblastdb", "bowtie2-build"):
         archived_ver = str((archived.get(tool) or {}).get("version") or "").strip()
-        local_ver = str(tool_version(tool).get("version") or "").strip()
+        local_ver = str(tool_version(tool, include_hash=False).get("version") or "").strip()
         if archived_ver and local_ver and local_ver != "UNAVAILABLE" and archived_ver != local_ver:
             warnings.append(
                 f"Versão de {tool} diferente da usada no pacote (pacote: {archived_ver}; local: {local_ver})."
@@ -422,45 +534,81 @@ def import_panel_archive(archive_path: str | Path, out_root: str | Path) -> dict
     archive = Path(archive_path).resolve()
     if not archive.is_file() or archive.stat().st_size == 0:
         raise ValueError(f"Pacote .tar.gz não encontrado ou vazio: {archive}")
+    max_archive_bytes = _positive_env_int("GENEIN_PANEL_MAX_ARCHIVE_BYTES", DEFAULT_MAX_ARCHIVE_BYTES)
+    max_uncompressed_bytes = _positive_env_int("GENEIN_PANEL_MAX_UNCOMPRESSED_BYTES", DEFAULT_MAX_UNCOMPRESSED_BYTES)
+    max_members = _positive_env_int("GENEIN_PANEL_MAX_TAR_MEMBERS", DEFAULT_MAX_TAR_MEMBERS)
+    if archive.stat().st_size > max_archive_bytes:
+        raise ValueError(f"Pacote .tar.gz excede o limite de {max_archive_bytes // (1024 ** 2)} MiB.")
     root = Path(out_root).resolve()
     staging_parent = root / ".staging"
     panels_parent = root / "panels"
     staging_parent.mkdir(parents=True, exist_ok=True)
     panels_parent.mkdir(parents=True, exist_ok=True)
 
-    with tarfile.open(archive, "r:gz") as tar:
-        members = tar.getmembers()
-        if not members:
-            raise ValueError("Pacote de painel vazio.")
-        top_names = set()
-        validated: list[tuple[tarfile.TarInfo, Path]] = []
-        for member in members:
-            top, rel = _validate_tar_member(member)
-            top_names.add(top)
-            if len(top_names) > 1:
-                raise ValueError("O pacote deve conter exatamente uma pasta de painel na raiz.")
-            if member.isdir():
-                continue
-            if not member.isreg() or rel == Path():
-                raise ValueError(f"Membro inválido no pacote: {member.name}")
-            validated.append((member, rel))
-        panel_id = validate_panel_id(next(iter(top_names)))
-        final_dir = panels_parent / panel_id
-        if final_dir.exists():
-            raise FileExistsError(f"Já existe um painel instalado com o nome '{panel_id}'.")
-        staging_dir = Path(tempfile.mkdtemp(prefix=f".import-{panel_id}-", dir=staging_parent))
-        extract_dir = staging_dir / panel_id
-        extract_dir.mkdir()
-        try:
-            for member, rel in validated:
+    staging_dir: Path | None = None
+    try:
+        with tarfile.open(archive, "r:gz") as tar:
+            top_names: set[str] = set()
+            seen_rel: set[str] = set()
+            member_count = 0
+            total_uncompressed = 0
+            panel_id: str | None = None
+            extract_dir: Path | None = None
+            final_dir: Path | None = None
+
+            for member in tar:
+                member_count += 1
+                if member_count > max_members:
+                    raise ValueError(f"Pacote excede o limite de {max_members} entradas.")
+                top, rel = _validate_tar_member(member)
+                top_names.add(top)
+                if len(top_names) > 1:
+                    raise ValueError("O pacote deve conter exatamente uma pasta de painel na raiz.")
+                if panel_id is None:
+                    panel_id = validate_panel_id(top)
+                    final_dir = panels_parent / panel_id
+                    if final_dir.exists():
+                        raise FileExistsError(f"Já existe um painel instalado com o nome '{panel_id}'.")
+                    staging_dir = Path(tempfile.mkdtemp(prefix=f".import-{panel_id}-", dir=staging_parent))
+                    extract_dir = staging_dir / panel_id
+                    extract_dir.mkdir()
+                if member.isdir():
+                    continue
+                if not member.isreg() or rel == Path():
+                    raise ValueError(f"Membro inválido no pacote: {member.name}")
+                rel_posix = rel.as_posix()
+                if rel_posix in seen_rel:
+                    raise ValueError(f"Entrada duplicada no pacote: {rel_posix}")
+                seen_rel.add(rel_posix)
+                if member.size < 0:
+                    raise ValueError(f"Tamanho inválido no pacote para {member.name}")
+                total_uncompressed += member.size
+                if total_uncompressed > max_uncompressed_bytes:
+                    raise ValueError(
+                        f"Conteúdo descomprimido do pacote excede o limite de {max_uncompressed_bytes // (1024 ** 2)} MiB."
+                    )
+                free_bytes = shutil.disk_usage(staging_parent).free
+                if free_bytes < member.size + MIN_DISK_OVERHEAD_BYTES:
+                    raise ValueError("Espaço livre insuficiente em disco para importar o pacote.")
+                assert extract_dir is not None
                 dest = (extract_dir / rel).resolve()
                 dest.relative_to(extract_dir.resolve())
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 extracted = tar.extractfile(member)
                 if extracted is None:
                     raise ValueError(f"Não foi possível extrair {member.name}")
+                copied = 0
                 with extracted, dest.open("wb") as handle:
-                    shutil.copyfileobj(extracted, handle, 1024 * 1024)
+                    while True:
+                        buf = extracted.read(READ_CHUNK_BYTES)
+                        if not buf:
+                            break
+                        copied += len(buf)
+                        if copied > member.size or (total_uncompressed - member.size + copied) > max_uncompressed_bytes:
+                            raise ValueError(f"Tamanho real excede cabeçalho ou cota do pacote: {member.name}")
+                        handle.write(buf)
+            if panel_id is None or extract_dir is None or final_dir is None or not seen_rel:
+                raise ValueError("Pacote de painel vazio.")
             info = verify_panel_ready(extract_dir)
             if not info.get("ready"):
                 raise ValueError(info.get("reason") or "Pacote falhou na conferência de integridade.")
@@ -468,7 +616,12 @@ def import_panel_archive(archive_path: str | Path, out_root: str | Path) -> dict
             warnings = _compare_constructor_versions(manifest)
             os.replace(extract_dir, final_dir)
             fsync_directory(panels_parent)
-        finally:
+    except (tarfile.TarError, EOFError, OSError) as exc:
+        if isinstance(exc, FileExistsError):
+            raise
+        raise ValueError(f"Pacote .tar.gz inválido ou corrompido: {exc}") from exc
+    finally:
+        if staging_dir is not None:
             shutil.rmtree(staging_dir, ignore_errors=True)
     imported = get_panel(panel_id, root)
     imported["version_warnings"] = warnings
@@ -495,6 +648,10 @@ def _parse_sources(specs: list[str]) -> dict[str, list[Path]]:
 
 
 def main() -> None:
+    def _handle_sigterm(signum, frame):  # pragma: no cover - OS signal handler
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, _handle_sigterm)
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 

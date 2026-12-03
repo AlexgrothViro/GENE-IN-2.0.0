@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 
 from build_competitive_panel import CATEGORIES
 from competitive_panel_manager import (
-    DEFAULT_HOST_MAX_BASES,
     inspect_sources_and_gate,
     list_panels,
     load_panel_recipes,
+    resolved_host_limit,
     validate_panel_id,
 )
 from dashboard import config
@@ -78,31 +79,43 @@ def resolve_database_remapping_source(db_name: str, root: Path) -> dict:
     raw = str(db_name or "").strip()
     if not raw:
         return {"ready": False, "db": "", "reason": "Nenhum banco viral selecionado na etapa Banco."}
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", raw) or ".." in raw:
+        raise ValueError("Identificador de banco inválido.")
     alias = config._DB_ALIAS.get(raw, raw)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", alias) or ".." in alias:
+        raise ValueError("Identificador de banco inválido.")
     work_root = os.environ.get("GENEIN_WORK_ROOT", "").strip()
     search_roots: list[Path] = []
     if work_root:
         search_roots.append(Path(work_root))
+    home_work = Path.home() / ".gene-in"
+    if home_work.is_dir():
+        search_roots.append(home_work)
     search_roots.append(Path(root))
 
     found_ref: Path | None = None
     for base in search_roots:
+        base_resolved = base.resolve()
         for candidate in (base / "data" / "ref" / f"{alias}.fa", base / "data" / "ref" / f"{raw}.fa"):
-            if candidate.is_file() and candidate.stat().st_size > 0:
-                found_ref = candidate.resolve()
+            resolved = candidate.resolve()
+            if resolved.is_relative_to(base_resolved) and resolved.is_file() and resolved.stat().st_size > 0:
+                found_ref = resolved
                 break
         if found_ref:
             break
 
     found_index: Path | None = None
     for base in search_roots:
+        base_resolved = base.resolve()
         for name in (alias, raw):
             prefix = base / "bowtie2" / name
             bt2 = all(Path(f"{prefix}.{ext}.bt2").is_file() for ext in ("1", "2", "3", "4", "rev.1", "rev.2"))
             bt2l = all(Path(f"{prefix}.{ext}.bt2l").is_file() for ext in ("1", "2", "3", "4", "rev.1", "rev.2"))
             if bt2 or bt2l:
-                found_index = prefix.resolve()
-                break
+                resolved = prefix.resolve()
+                if resolved.is_relative_to(base_resolved):
+                    found_index = resolved
+                    break
         if found_index:
             break
 
@@ -110,8 +123,8 @@ def resolve_database_remapping_source(db_name: str, root: Path) -> dict:
         return {
             "ready": False,
             "db": alias,
-            "reference": str(found_ref) if found_ref else "",
-            "index": str(found_index) if found_index else "",
+            "reference": "",
+            "index": "",
             "reason": f"Banco '{alias}' sem FASTA/índice Bowtie2 completo. Prepare o banco antes na etapa Banco ou em Configuração.",
         }
     return {
@@ -128,15 +141,15 @@ def panels_overview(root: Path) -> dict:
     return {
         "panels": list_panels(panels_root),
         "recipes": load_panel_recipes(root),
-        "default_host_max_bases": int(os.environ.get("GENEIN_PANEL_HOST_MAX_BASES") or DEFAULT_HOST_MAX_BASES),
+        "default_host_max_bases": resolved_host_limit(),
     }
 
 
 def validate_build_panel_params(params: dict, root: Path) -> dict:
     panel_id = validate_panel_id(str(params.get("panel_id") or ""))
     panels_root = get_panels_root(repo_root=root)
-    if (panels_root / "panels" / panel_id).exists() or (panels_root / ".staging" / panel_id).exists():
-        raise FileExistsError(f"Já existe um painel ou rascunho com o nome '{panel_id}'.")
+    if (panels_root / "panels" / panel_id).exists():
+        raise FileExistsError(f"Já existe um painel instalado com o nome '{panel_id}'.")
     sources = resolve_panel_sources(params, root)
     gate = preflight_panel_build(params, root)
     if not gate["ok"]:

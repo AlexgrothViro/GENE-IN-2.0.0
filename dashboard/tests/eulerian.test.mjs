@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { filterEulerianCandidates } from "../js/eulerian.js";
+import { filterEulerianCandidates, renderEulerianReportSection } from "../js/eulerian.js";
 import { advancedNav } from "../js/advanced.js";
 import { parseRoute } from "../js/router.js";
 
@@ -38,9 +38,12 @@ test("eulerian module keeps terminology clean and exposes advanced nav route", (
   assert.equal(parsed.route, "eulerian");
 
   const previous = globalThis.document;
+  const previousNode = globalThis.Node;
+  class FakeNode {}
+  globalThis.Node = FakeNode;
   globalThis.document = {
     createElement(tag) {
-      return {
+      return Object.assign(new FakeNode(), {
         tagName: tag.toUpperCase(),
         attributes: new Map(),
         children: [],
@@ -51,15 +54,31 @@ test("eulerian module keeps terminology clean and exposes advanced nav route", (
         getAttribute(k) { return this.attributes.get(k) || null; },
         addEventListener() {},
         append(...items) { this.children.push(...items); },
-      };
+        replaceChildren(...items) { this.children = [...items]; },
+      });
     },
-    createTextNode(v) { return { nodeType: 3, textContent: String(v) }; },
+    createTextNode(v) { return Object.assign(new FakeNode(), { nodeType: 3, textContent: String(v) }); },
   };
   try {
     const nav = advancedNav("eulerian");
     const hrefs = nav.children.map((node) => node.getAttribute("href"));
     assert.ok(hrefs.includes("#/eulerian"));
+
+    const section = renderEulerianReportSection({
+      provenance: { replicates: 1, base_seed: 20261202 },
+      summary: { total_queries: 2, original_hit_candidates: 1, alert_candidates: 0 },
+      by_length_bin: [],
+      candidates: [
+        { qseqid: "q_hit", query_length: 100, original_best_bitscore: 120.0, max_observed_decoy_bitscore: 25.0, replicates_meeting_or_exceeding_original: 0, replicates: 1, alert: false, alert_message: "Em 0 de 1 réplica." },
+        { qseqid: "q_none", query_length: 40, original_best_bitscore: null, max_observed_decoy_bitscore: 24.0, replicates_meeting_or_exceeding_original: 0, replicates: 1, alert: false, alert_message: "Sem alinhamento original." },
+      ],
+    });
+    const collectText = (node) => [node?.textContent || "", ...(node?.children || []).map(collectText)].join(" ");
+    const rendered = collectText(section);
+    assert.match(rendered, /Sem hit original/);
+    assert.match(rendered, /Acima do decoy/);
   } finally {
     globalThis.document = previous;
+    globalThis.Node = previousNode;
   }
 });

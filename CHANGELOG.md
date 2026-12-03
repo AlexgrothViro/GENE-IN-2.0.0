@@ -1,6 +1,12 @@
 # Histórico de entregas
 
-## Em desenvolvimento (2.2.0 / 2.3.0 — Marcos 2 e 3: Decoy Euleriano, Painéis Competitivos e Remapeamento 1-clique)
+## Em desenvolvimento (2.2.0 — Marcos 2 e 3: Decoy Euleriano, Painéis Competitivos e Remapeamento 1-clique)
+
+- **Endurecimento e calibração empírica (revisão independente e ensaios B1–B3):**
+  - `build_competitive_panel.py` usa códigos curtos de 2 letras nos IDs `GI2_*` (máximo 48 caracteres, evitando o limite de 50 caracteres do `makeblastdb -parse_seqids` inclusive nos oligos longos de `config/panel_recipes.json`), converte `U → T` no RNA antes do Bowtie2 e rejeita gaps (`-`), sequências vazias e leituras `.fa.gz` acima dos limites.
+  - `competitive_panel_manager.py` e `finalize_panel.py` usam caminhos POSIX no manifesto, verificação inversa contra arquivos não declarados no painel/pacote (ex.: índices `.bt2l` injetados), cotas contra bombas `.tar.gz`/`.fa.gz` e entradas duplicadas, limpeza segura de `.staging` sob `SIGTERM` e substituição atômica compatível com Windows. O padrão `GENEIN_PANEL_HOST_MAX_BASES = 50 Mb` foi validado empiricamente em `36,0 s`, pico de `215,2 MiB` RAM e `136,1 MiB` em disco.
+  - `eulerian_decoy.py` e `scripts/evidence/run.sh` agrupam HSPs por cluster com corte padrão `>= 20 pb` (eliminando ruído sub-20 pb de `blastn-short -evalue 1000`), limpam temporários a cada réplica, normalizam RNA `U → T` em consultas e embaralhamento, alinham a execução integrada ao conjunto `candidate_sequences.fa` e extraem apenas `TARGET_VIRUS` ao embaralhar a partir de painel competitivo.
+  - Painel web e APIs: proteção contra *path traversal* em consultas de banco, descarga direta de artefatos eulerianos, precedência de avaliações *post-hoc* em **Resultados**, atualização imediata da lista de painéis prontos em **Nova análise**, aviso com sincronização de 1 clique ao selecionar remapeamento por painel sem competição e correções de estilo/acessibilidade.
 
 - **Marco 3 — Painéis Competitivos sem TSV e Remapeamento 1-clique:**
   - Novo gerenciador `scripts/evidence/competitive_panel_manager.py`, catálogo declarativo `config/panel_recipes.json` e suporte a `.fa.gz` em `build_competitive_panel.py` + `--allow-category-subset` e `blast/panel.db-manifest.json` em `finalize_panel.py`.

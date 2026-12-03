@@ -132,6 +132,9 @@ class EulerianDashboardTests(unittest.TestCase):
                 server.server_close()
                 thread.join()
 
+        with self.assertRaises(ValueError):
+            dash_eulerian._db_fasta_for_name("../../secret", self.root)
+
 
 if __name__ == "__main__":
     unittest.main()

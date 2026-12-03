@@ -1002,9 +1002,12 @@ def build_command(action, params, *, custom_database_prefix=None):
         resolved = resolve_eulerian_inputs(params, get_repo_root())
         eval_id = validate_run_id(params.get("eval_id") or "eulerian-preview")
         out_dir = get_eulerian_root(repo_root=get_repo_root()) / eval_id
-        threads = int(params.get("threads") or 2)
-        if threads < 1:
+        raw_threads = params.get("threads", 2)
+        if isinstance(raw_threads, bool):
             raise ValueError("Número de threads inválido.")
+        threads = int(2 if raw_threads in (None, "") else raw_threads)
+        if not 1 <= threads <= 256:
+            raise ValueError("Número de threads inválido (use de 1 a 256).")
         cmd = [
             sys.executable,
             "scripts/evidence/eulerian_decoy.py",
@@ -1018,9 +1021,12 @@ def build_command(action, params, *, custom_database_prefix=None):
 
     elif action == "build_competitive_panel":
         validated = validate_build_panel_params(params, get_repo_root())
-        threads = int(params.get("threads") or 2)
-        if threads < 1:
+        raw_threads = params.get("threads", 2)
+        if isinstance(raw_threads, bool):
             raise ValueError("Número de threads inválido.")
+        threads = int(2 if raw_threads in (None, "") else raw_threads)
+        if not 1 <= threads <= 256:
+            raise ValueError("Número de threads inválido (use de 1 a 256).")
         cmd = [
             sys.executable,
             "scripts/evidence/competitive_panel_manager.py",
@@ -1296,6 +1302,14 @@ def _run_job(job_id, action, params, leases):
                     "PROCESS_KILLED": "Processo morto por SIGKILL. Pode ter sido encerrado pelo sistema por falta de memória ou por uma ação externa; confira o log do sistema.",
                     "PROCESS_TERMINATED": "Processo interrompido por SIGTERM (sinal de término externo).",
                 }.get(failure_type, f"Processo encerrou com código de erro {rc}")
+                if action in {"eulerian_decoy", "build_competitive_panel"} and failure_type not in {"MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED"}:
+                    tail_lines = [line.strip() for line in output_buf if str(line or "").strip()]
+                    if tail_lines:
+                        failure_message = f"{failure_message} — {tail_lines[-1][:240]}"
+                if action == "eulerian_decoy":
+                    eval_dir = get_eulerian_root(repo_root=get_repo_root()) / validate_run_id(params["eval_id"])
+                    if eval_dir.is_dir() and not (eval_dir / "eulerian_decoy_report.json").is_file():
+                        shutil.rmtree(eval_dir, ignore_errors=True)
                 jobs[job_id].update({
                     "status": "failed",
                     "failure_type": failure_type,

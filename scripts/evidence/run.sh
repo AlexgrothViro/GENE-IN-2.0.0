@@ -418,6 +418,9 @@ fi
   if [[ -n "$PANEL_INDEX" || -n "$PANEL_FASTA" || -n "$R1" || -n "$R2" ]]; then
     PREFLIGHT_ARGS+=(--require-command bowtie2 --require-command bowtie2-inspect --require-command samtools)
   fi
+  if [[ "$EULERIAN_DECOY" == "true" ]]; then
+    PREFLIGHT_ARGS+=(--require-command blastn --require-command makeblastdb)
+  fi
   if ! python3 "$EVIDENCE_DIR/runtime_preflight.py" "${PREFLIGHT_ARGS[@]}" >/dev/null; then
     EVIDENCE_FAILURE_TYPE="DEPENDENCY_MISSING"
     echo "[FATAL] A verificação operacional da camada de evidências falhou; os artefatos anteriores foram preservados." >&2
@@ -623,21 +626,73 @@ if [[ -n "$QUERY_MANIFEST" ]]; then
     --manifest "$QUERY_MANIFEST" --fragments "$OUTDIR/fragment_evidence.tsv" --out-dir "$OUTDIR" \
     "${EXPORT_REFERENCE[@]}"
 fi
-if [[ "$EULERIAN_DECOY" == "true" && "$QUERIES_HAS_SEQUENCES" == "true" ]]; then
-  EFFECTIVE_EULERIAN_REF="${EULERIAN_REFERENCE:-${REF_FASTA:-${PANEL_FASTA:-}}}"
-  if [[ -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ]]; then
-    EULERIAN_DB_SOURCE="${COMPOSITE_DB:-${BLAST_DB:-}}"
-    if [[ -n "$EULERIAN_DB_SOURCE" ]] && command -v blastdbcmd >/dev/null 2>&1; then
-      EFFECTIVE_EULERIAN_REF="$TMPDIR_RUN/eulerian_reference.fa"
-      blastdbcmd -db "$EULERIAN_DB_SOURCE" -entry all -outfmt "%f" -out "$EFFECTIVE_EULERIAN_REF" || EFFECTIVE_EULERIAN_REF=""
+if [[ "$EULERIAN_DECOY" == "true" ]]; then
+  EFFECTIVE_EULERIAN_QUERIES="$QUERIES"
+  EULERIAN_EXTRA_ARGS=()
+  if [[ -n "$QUERY_MANIFEST" && -f "$OUTDIR/candidate_sequences.fa" ]]; then
+    EFFECTIVE_EULERIAN_QUERIES="$OUTDIR/candidate_sequences.fa"
+    EULERIAN_EXTRA_ARGS+=(--allow-empty-queries)
+  else
+    [[ -n "$QUERY_MANIFEST" ]] || EULERIAN_EXTRA_ARGS+=(--no-recover-short-fragments)
+    if [[ "$QUERIES_HAS_SEQUENCES" != "true" ]]; then
+      EULERIAN_EXTRA_ARGS+=(--allow-empty-queries)
     fi
   fi
-  if [[ -n "$EFFECTIVE_EULERIAN_REF" && -s "$EFFECTIVE_EULERIAN_REF" ]]; then
-    run_recording_stderr python3 "$EVIDENCE_DIR/eulerian_decoy.py" \
-      --queries "$QUERIES" --reference "$EFFECTIVE_EULERIAN_REF" --out-dir "$OUTDIR" \
-      --replicates "$EULERIAN_REPLICATES" --seed "$EULERIAN_SEED" --threads "$THREADS" \
-      "${EVIDENCE_POLICY_ARGS[@]}"
+  EFFECTIVE_EULERIAN_REF="${EULERIAN_REFERENCE:-${REF_FASTA:-}}"
+  if [[ ( -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ) && -n "${PANEL_FASTA:-}" && -s "${PANEL_FASTA:-}" ]]; then
+    if [[ -n "${SUBJECT_LABELS:-}" && -s "${SUBJECT_LABELS:-}" ]]; then
+      EFFECTIVE_EULERIAN_REF="$TMPDIR_RUN/eulerian_target_ref.fa"
+      python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from common import read_fasta, read_tsv
+labels = {r["sseqid"]: r["category"] for r in read_tsv(sys.argv[2])}
+seqs = read_fasta(sys.argv[3])
+targets = [(k, v) for k, v in seqs.items() if labels.get(k) == "TARGET_VIRUS"]
+if not targets:
+    targets = list(seqs.items())
+with Path(sys.argv[4]).open("w", encoding="utf-8", newline="\n") as out:
+    for k, v in targets:
+        out.write(f">{k}\n{v}\n")
+' "$EVIDENCE_DIR" "$SUBJECT_LABELS" "$PANEL_FASTA" "$EFFECTIVE_EULERIAN_REF"
+    else
+      EFFECTIVE_EULERIAN_REF="$PANEL_FASTA"
+    fi
   fi
+  if [[ -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ]]; then
+    EULERIAN_DB_SOURCE="${BLAST_DB:-${COMPOSITE_DB:-}}"
+    if [[ -n "$EULERIAN_DB_SOURCE" ]] && command -v blastdbcmd >/dev/null 2>&1; then
+      EFFECTIVE_EULERIAN_REF="$TMPDIR_RUN/eulerian_reference.fa"
+      EULERIAN_DB_QUOTED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from common import blast_db_arg; print(blast_db_arg(sys.argv[2]))' "$EVIDENCE_DIR" "$EULERIAN_DB_SOURCE")"
+      if ! blastdbcmd -db "$EULERIAN_DB_QUOTED" -entry all -outfmt "%f" -out "$EFFECTIVE_EULERIAN_REF"; then
+        EFFECTIVE_EULERIAN_REF=""
+      elif [[ -z "${BLAST_DB:-}" && -n "${SUBJECT_LABELS:-}" && -s "${SUBJECT_LABELS:-}" ]]; then
+        python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from common import read_fasta, read_tsv
+labels = {r["sseqid"]: r["category"] for r in read_tsv(sys.argv[2])}
+seqs = read_fasta(sys.argv[3])
+targets = [(k, v) for k, v in seqs.items() if labels.get(k.removeprefix("lcl|")) == "TARGET_VIRUS"]
+if targets:
+    with Path(sys.argv[3]).open("w", encoding="utf-8", newline="\n") as out:
+        for k, v in targets:
+            out.write(f">{k}\n{v}\n")
+' "$EVIDENCE_DIR" "$SUBJECT_LABELS" "$EFFECTIVE_EULERIAN_REF"
+      fi
+    fi
+  fi
+  if [[ -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ]]; then
+    EVIDENCE_FAILURE_TYPE="INPUT_INVALID"
+    echo "[FATAL] --eulerian-decoy foi solicitado, mas nenhuma referência FASTA pôde ser resolvida." >&2
+    false
+  fi
+  run_recording_stderr python3 "$EVIDENCE_DIR/eulerian_decoy.py" \
+    --queries "$EFFECTIVE_EULERIAN_QUERIES" --reference "$EFFECTIVE_EULERIAN_REF" --out-dir "$OUTDIR" \
+    --replicates "$EULERIAN_REPLICATES" --seed "$EULERIAN_SEED" --threads "$THREADS" \
+    "${EULERIAN_EXTRA_ARGS[@]}" "${EVIDENCE_POLICY_ARGS[@]}"
 fi
 # Astra: um único caminho técnico de conclusão para experimentos e para o
 # público — export/validate/finalize sempre executam; a identidade

@@ -60,42 +60,66 @@ export function renderEulerianReportSection(report, { downloadLinks = [] } = {})
   }
 
   let onlyAlerts = false;
-  const filterCheckbox = h("input", { type: "checkbox" });
-  const countNote = h("small", { text: `Mostrando ${candidates.length} de ${candidates.length} candidatos` });
-  const tableHolder = h("div");
+  let showAllRows = false;
+  const ROW_CAP = 250;
+  const filterId = `eulerian-only-alerts-${Math.random().toString(36).slice(2, 8)}`;
+  const filterCheckbox = h("input", { id: filterId, type: "checkbox" });
+  const countNote = h("small", { text: `Mostrando ${candidates.length} de ${candidates.length} registros avaliados` });
+  const tableHolder = h("div", { class: "stack" });
 
   const redrawCandidates = () => {
-    const visible = filterEulerianCandidates(candidates, onlyAlerts);
-    countNote.textContent = `Mostrando ${visible.length} de ${candidates.length} candidatos`;
+    const visibleAll = filterEulerianCandidates(candidates, onlyAlerts);
+    const ordered = [...visibleAll].sort((a, b) => Number(Boolean(b?.alert)) - Number(Boolean(a?.alert)));
+    const visible = showAllRows || ordered.length <= ROW_CAP ? ordered : ordered.slice(0, ROW_CAP);
+    countNote.textContent = `Mostrando ${visible.length} de ${ordered.length} registros avaliados` + (onlyAlerts ? ` (${candidates.length} totais)` : "");
     if (!visible.length) {
       tableHolder.replaceChildren(statusPanel("empty", "Nenhum candidato corresponde ao filtro selecionado", ""));
       return;
     }
-    tableHolder.replaceChildren(dataTable(
+    const tableNode = dataTable(
       [
         { key: "qseqid", label: "Consulta" },
         { key: "query_length", label: "Comprimento (pb)", numeric: true },
         { key: "original_best_bitscore", label: "Melhor bitscore (original)", numeric: true, render: (row) => (row.original_best_bitscore == null ? "—" : Number(row.original_best_bitscore).toFixed(1)) },
         { key: "max_observed_decoy_bitscore", label: "Maior escore observado no decoy", numeric: true, render: (row) => (row.max_observed_decoy_bitscore == null ? "—" : Number(row.max_observed_decoy_bitscore).toFixed(1)) },
         { key: "replicates_meeting_or_exceeding_original", label: "Réplicas ≥ original", render: (row) => `${row.replicates_meeting_or_exceeding_original ?? 0} de ${row.replicates ?? replicates}` },
-        { key: "alert", label: "Status", render: (row) => (row.alert ? badge("Alerta", "warning") : badge("Acima do decoy", "done")) },
+        {
+          key: "alert",
+          label: "Status",
+          render: (row) => (
+            row.original_best_bitscore == null
+              ? badge("Sem hit original", "not_applicable")
+              : row.alert
+                ? badge("Alerta", "warning")
+                : badge("Acima do decoy", "done")
+          ),
+        },
         { key: "alert_message", label: "Interpretação" },
       ],
       visible,
       "Comparação por consulta contra o maior escore observado no decoy",
-    ));
+    );
+    const items = [tableNode];
+    if (!showAllRows && ordered.length > ROW_CAP) {
+      items.push(button(`Mostrar todas as ${ordered.length} linhas`, () => {
+        showAllRows = true;
+        redrawCandidates();
+      }, "secondary"));
+    }
+    tableHolder.replaceChildren(...items);
   };
 
   filterCheckbox.addEventListener("change", () => {
     onlyAlerts = Boolean(filterCheckbox.checked);
+    showAllRows = false;
     redrawCandidates();
   });
   redrawCandidates();
 
   root.append(
     h("h3", { text: "Candidatos (original vs. maior escore observado no decoy)" }),
-    h("div", { class: "gi-field" }, [
-      h("label", {}, [filterCheckbox, " Mostrar apenas candidatos com alerta"]),
+    h("div", { class: "gi-field gi-field--check" }, [
+      h("label", { for: filterId }, [filterCheckbox, " Mostrar apenas candidatos com alerta"]),
       countNote,
     ]),
     tableHolder,
@@ -126,13 +150,17 @@ export function eulerianTriggerForm({
   if (databases.length) {
     dbSelect = h("select", { id: `eulerian-db-${sourceRunId || "tool"}` }, [
       h("option", { value: "", text: sourceRunId ? "Usar referência desta execução (automático)" : "Selecione um banco preparado" }),
-      ...databases.map((db) => h("option", { value: db.id || db.name || db, text: db.name || db.id || db })),
+      ...databases.map((db) => {
+        const val = db.id || db.name || db;
+        const lbl = db.label ? `${db.label} (${val})` : (db.name || val);
+        return h("option", { value: val, text: lbl });
+      }),
     ]);
     if (defaultDb) dbSelect.value = defaultDb;
   }
-  refPathInput = h("input", { id: `eulerian-ref-${sourceRunId || "tool"}`, type: "text", placeholder: "Opcional: caminho local para FASTA (.fa/.fasta)" });
+  refPathInput = h("input", { id: `eulerian-ref-${sourceRunId || "tool"}`, type: "text", "data-kind": "path", placeholder: "Opcional: caminho local para FASTA (.fa/.fasta)" });
 
-  const statusArea = h("div");
+  const statusArea = h("div", { role: "status", "aria-live": "polite" });
   const submitBtn = button("Gerar controle e comparar", async () => {
     try {
       submitBtn.disabled = true;
@@ -149,8 +177,10 @@ export function eulerianTriggerForm({
       statusArea.replaceChildren(statusPanel("running", "Comparação euleriana em andamento", `Job ${jobId} iniciado. Aguardando conclusão…`));
 
       const poll = async () => {
+        if (!form.isConnected) return;
         try {
           const job = await getJSON(`/api/job/${encodeURIComponent(jobId)}`);
+          if (!form.isConnected) return;
           if (["queued", "starting", "running", "cancelling"].includes(job.status)) {
             window.setTimeout(poll, 1200);
             return;
@@ -161,7 +191,8 @@ export function eulerianTriggerForm({
             statusArea.replaceChildren(statusPanel("done", "Controle euleriano concluído", `Avaliação ${jobId} concluída com sucesso.`));
             if (onCompleted) await onCompleted(jobId);
           } else {
-            const msg = job.failure_message || job.output || "Falha ao executar comparação euleriana.";
+            const tail = Array.isArray(job.output) ? job.output.slice(-6).join("\n") : (job.output || "");
+            const msg = job.failure_message || tail || "Falha ao executar comparação euleriana.";
             statusArea.replaceChildren(statusPanel("error", "Falha no controle euleriano", msg));
           }
         } catch (err) {
@@ -207,7 +238,10 @@ export async function renderEulerianTool(store) {
     body.append(statusPanel("warning", "Dados parciais", err.message));
   }
 
-  const runs = (historyData.runs || []).filter((item) => item.status === "done" || item.status === "done_with_warning");
+  const runs = (historyData.runs || []).filter(
+    (item) => (item.status === "done" || item.status === "done_with_warning")
+      && item.action !== "compare_contigs",
+  );
   const databases = dbsData.databases || dbsData.dbs || [];
   const resultHost = h("div");
 
@@ -238,15 +272,19 @@ export async function renderEulerianTool(store) {
     h("option", { value: "", text: "Usar arquivo FASTA local abaixo" }),
     ...runs.map((r) => h("option", { value: r.run_id, text: `${r.sample || r.run_id} (${r.run_id})` })),
   ]);
-  const queriesInput = h("input", { id: "eulerian-tool-queries", type: "text", placeholder: "Opcional se escolheu execução acima: caminho para queries.fa" });
+  const queriesInput = h("input", { id: "eulerian-tool-queries", type: "text", "data-kind": "path", placeholder: "Opcional se escolheu execução acima: caminho Windows/WSL para queries.fa" });
   const dbSelect = h("select", { id: "eulerian-tool-db" }, [
     h("option", { value: "", text: "Usar FASTA de referência local ou da execução" }),
-    ...databases.map((db) => h("option", { value: db.id || db.name || db, text: db.name || db.id || db })),
+    ...databases.map((db) => {
+      const val = db.id || db.name || db;
+      const lbl = db.label ? `${db.label} (${val})` : (db.name || val);
+      return h("option", { value: val, text: lbl });
+    }),
   ]);
-  const refInput = h("input", { id: "eulerian-tool-ref", type: "text", placeholder: "Opcional: caminho para reference.fa" });
+  const refInput = h("input", { id: "eulerian-tool-ref", type: "text", "data-kind": "path", placeholder: "Opcional: caminho Windows/WSL para reference.fa" });
   const repInput = h("input", { id: "eulerian-tool-replicates", type: "number", min: "1", max: "20", value: "1" });
   const seedInput = h("input", { id: "eulerian-tool-seed", type: "number", min: "0", value: String(EULERIAN_DEFAULTS.eulerianSeed) });
-  const jobArea = h("div");
+  const jobArea = h("div", { role: "status", "aria-live": "polite" });
 
   const startBtn = button("Gerar controle e comparar", async () => {
     try {
@@ -265,8 +303,10 @@ export async function renderEulerianTool(store) {
       jobArea.replaceChildren(statusPanel("running", "Comparação em execução", `Job ${jobId}. Aguardando resultados…`));
 
       const poll = async () => {
+        if (!root.isConnected) return;
         try {
           const job = await getJSON(`/api/job/${encodeURIComponent(jobId)}`);
+          if (!root.isConnected) return;
           if (["queued", "starting", "running", "cancelling"].includes(job.status)) {
             window.setTimeout(poll, 1200);
             return;
@@ -277,7 +317,8 @@ export async function renderEulerianTool(store) {
             jobArea.replaceChildren(statusPanel("done", "Comparação concluída", `Avaliação ${jobId} disponível abaixo.`));
             await loadEvalById(jobId);
           } else {
-            jobArea.replaceChildren(statusPanel("error", "Falha na comparação", job.failure_message || job.output || "Erro inesperado."));
+            const tail = Array.isArray(job.output) ? job.output.slice(-6).join("\n") : (job.output || "");
+            jobArea.replaceChildren(statusPanel("error", "Falha na comparação", job.failure_message || tail || "Erro inesperado."));
           }
         } catch (err) {
           startBtn.disabled = false;

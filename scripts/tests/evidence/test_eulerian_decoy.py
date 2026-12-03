@@ -56,6 +56,15 @@ class EulerianShuffleTests(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertNotEqual(a, c)
 
+    def test_rna_uracil_normalized_and_shuffled(self):
+        rng = random.Random(33)
+        seq = "AUGCUAGCUAGCUAGCUGAUCGAUCGAUCGAUGCAUGC"
+        shuffled = dinucleotide_shuffle(seq, rng)
+        self.assertNotIn("U", shuffled)
+        self.assertEqual(len(shuffled), len(seq))
+        self.assertEqual(_dinucs(shuffled), _dinucs(seq.replace("U", "T")))
+        self.assertNotEqual(shuffled, seq.replace("U", "T"))
+
 
 @unittest.skipUnless(shutil.which("blastn") and shutil.which("makeblastdb"), "BLAST+ tools required")
 class EulerianBlastComparisonTests(unittest.TestCase):
@@ -66,30 +75,29 @@ class EulerianBlastComparisonTests(unittest.TestCase):
         rep1_seed = replicate_seeds(base_seed, 3)[0]
         decoy1_seq = shuffle_fasta_records({"viral_ref": ref_seq}, rep1_seed)[0][1]
 
-        # Construct a 25 bp query whose last 16 bp match the original ref (modest hit)
-        # while all 25 bp match decoy replicate 1 (higher decoy score -> alert=True).
-        #Wait: ensure the first 9 bases differ from ref around pos 200 if needed; taking decoy1_seq[500:525]
-        # and grafting its 17 bp prefix at the end isn't guaranteed in orig; instead pick decoy slice and
-        # splice a 16-bp exact slice of orig at pos 200 so orig has 16/16 and decoy1 has 25/25 if we put 25bp in decoy!
-        # Since decoy1 is fixed for ref_seq, pick decoy_25 = decoy1_seq[400:425], and embed decoy_25[:17] in ref_seq at 100..117?
-        # Changing ref_seq changes decoy1! Instead, simply set ref_seq first and pick a query q_noisy with 17 bp from ref + rest random,
-        # OR notice: find a 22-mer in decoy1_seq whose 15-bp prefix also occurs in ref_seq (or accept 17-mer already in ref_seq):
-        # Here we construct ref_seq randomly; check if decoy_1 gives a higher/equal bitscore for a 22 bp query
-        # built as: 15 bp exact from decoy1_seq[300:315] joined to 10 bp from ref_seq[100:110]? Even better:
-        # Take ref_seq[300:316] (16 bp in orig -> bitscore ~32) + ref_seq[316:325] shuffled? No, we know both ref_seq and decoy1_seq!
-        # Put an exact 16-bp k-mer that appears in BOTH ref_seq (only 16 bp) and extend 9 bp matching decoy1_seq:
-        # wait - find any 12-mer occurring in both ref_seq and decoy1_seq (always many in 2500 bp)!
+        # Construct a 35 bp chimeric query whose first 20 bp match the original ref
+        # (>= 20 bp eligible span) while a 25 bp suffix (sharing a 10-mer bridge)
+        # matches decoy replicate 1 exactly -> higher decoy bitscore and alert=True.
         anchor = None
-        for klen in (12, 10, 8):
-            for i in range(0, len(decoy1_seq) - 25):
-                kmer = decoy1_seq[i : i + klen]
-                pos = ref_seq.find(kmer)
-                if pos != -1 and decoy1_seq[i + klen : i + 25] != ref_seq[pos + klen : pos + 25]:
-                    anchor = decoy1_seq[i : i + 25]
-                    break
-            if anchor is not None:
+        for i in range(0, len(ref_seq) - 20):
+            bridge = ref_seq[i + 10 : i + 20]
+            pos = decoy1_seq.find(bridge)
+            if pos != -1 and pos + 25 <= len(decoy1_seq) and decoy1_seq[pos + 10 : pos + 25] != ref_seq[i + 20 : i + 35]:
+                anchor = ref_seq[i : i + 20] + decoy1_seq[pos + 10 : pos + 25]
                 break
+        if anchor is None:
+            for klen in (8, 7):
+                for i in range(0, len(ref_seq) - 20):
+                    bridge = ref_seq[i + 20 - klen : i + 20]
+                    pos = decoy1_seq.find(bridge)
+                    if pos != -1 and pos + 28 <= len(decoy1_seq):
+                        anchor = ref_seq[i : i + 20] + decoy1_seq[pos + klen : pos + 28]
+                        break
+                if anchor is not None:
+                    break
         self.assertIsNotNone(anchor)
+        self.assertGreaterEqual(len(anchor), 20)
+        self.assertLessEqual(len(anchor), 39)
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             root = Path(tmp_dir)
@@ -160,6 +168,40 @@ class EulerianBlastComparisonTests(unittest.TestCase):
             rendered_with = render(doc, validated=True, run_dir=dir_with)
             self.assertIn("## Controle analítico — Decoy euleriano", rendered_with)
             self.assertIn("1 de 1 candidatos de 20–39 pb (em 3 réplicas)", rendered_with)
+
+    def test_sub_20bp_noise_filtered_and_empty_queries_and_rna_handled(self):
+        rng = random.Random(505)
+        ref_seq = "".join(rng.choice("ACGT") for _ in range(1500))
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+            ref_fa = root / "ref_rna.fa"
+            qry_fa = root / "qry_mixed.fa"
+            ref_fa.write_text(f">rna_ref\n{ref_seq.replace('T', 'U')}\n", encoding="utf-8")
+            # 12-bp seed + mismatch padding (length 30): must be excluded by minimum_aligned_bp=20
+            short_seed = ref_seq[100:112] + ("AAAAACCCCCGGGGGTTT"[:18])
+            # 30-bp RNA exact hit: must be normalized U->T and recovered
+            rna_exact = ref_seq[300:330].replace("T", "U")
+            qry_fa.write_text(f">sub20_seed\n{short_seed}\n>rna_exact\n{rna_exact}\n", encoding="utf-8")
+
+            report = evaluate_eulerian_decoy(qry_fa, ref_fa, root / "out_mixed", replicates=1, threads=1)
+            by_id = {row["qseqid"]: row for row in report["candidates"]}
+            self.assertIsNone(by_id["sub20_seed"]["original_best_bitscore"])
+            self.assertIsNotNone(by_id["rna_exact"]["original_best_bitscore"])
+
+            empty_fa = root / "empty.fa"
+            empty_fa.write_text("", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                evaluate_eulerian_decoy(empty_fa, ref_fa, root / "out_fail", replicates=1, threads=1)
+            empty_report = evaluate_eulerian_decoy(
+                empty_fa, ref_fa, root / "out_empty", replicates=1, threads=1, allow_empty_queries=True,
+            )
+            self.assertEqual(empty_report["summary"]["total_queries"], 0)
+            self.assertIs(empty_report["verdict_modified"], False)
+
+            gap_fa = root / "gap.fa"
+            gap_fa.write_text(">gapped\nACGT--ACGTACGTACGTACGT\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                evaluate_eulerian_decoy(gap_fa, ref_fa, root / "out_gap", replicates=1, threads=1)
 
 
 if __name__ == "__main__":

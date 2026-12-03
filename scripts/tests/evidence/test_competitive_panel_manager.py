@@ -22,6 +22,7 @@ from competitive_panel_manager import (  # noqa: E402
     inspect_sources_and_gate,
     list_panels,
     load_panel_recipes,
+    verify_panel_ready,
 )
 from verify_blast_database_manifest import verify as verify_blast_manifest  # noqa: E402
 
@@ -146,6 +147,51 @@ class RealPanelBuildExportImportTests(unittest.TestCase):
                 tar.add(evil, arcname="../escape.txt")
             with self.assertRaises(ValueError):
                 import_panel_archive(traversal_tar, root / "lab_d")
+
+            # Long IDs (>50 chars) + recipe oligos + RNA U->T must index cleanly without makeblastdb local-id error.
+            long_viral = root / "long_viral.fa"
+            long_adapters = root / "adapters.fa"
+            long_rna_seq = "".join(rng.choice("ACGU") for _ in range(300))
+            long_viral.write_text(
+                f">VERY_LONG_VIRAL_ACCESSION_STRAIN_IDENTIFIER_OVER_60_CHARS_2026\n{long_rna_seq}\n",
+                encoding="utf-8",
+            )
+            recipes_doc = load_panel_recipes(ROOT)
+            tech = next(r for r in recipes_doc["recipes"] if r["recipe_id"] == "technical_controls_v1")
+            long_adapters.write_text(
+                "".join(f">{o['id']}\n{o['inline_sequence']}\n" for o in tech["categories"]["VECTOR_ADAPTER"]),
+                encoding="utf-8",
+            )
+            long_out = root / "lab_long"
+            long_panel = build_panel(
+                "painel_ids_longos_v1",
+                {"TARGET_VIRUS": [long_viral], "VECTOR_ADAPTER": [long_adapters]},
+                long_out,
+                threads=1,
+            )
+            self.assertTrue(long_panel["ready"])
+            panel_fa_text = Path(long_panel["remapping_reference"]).read_text(encoding="utf-8")
+            seq_lines = "".join(line for line in panel_fa_text.splitlines() if not line.startswith(">"))
+            self.assertNotIn("U", seq_lines)
+
+            # Unlisted file (e.g. rogue .bt2l hijack) inside panel dir or archive must fail readiness.
+            rogue_file = Path(long_panel["panel_dir"]) / "bowtie2" / "panel.1.bt2l"
+            rogue_file.write_bytes(b"rogue-bt2l")
+            self.assertFalse(verify_panel_ready(long_panel["panel_dir"])["ready"])
+            rogue_file.unlink()
+
+            # Duplicate member path inside .tar.gz must be rejected by import_panel_archive.
+            dup_tar = root / "dup.tar.gz"
+            with tarfile.open(dup_tar, "w:gz") as tar:
+                with tarfile.open(archive, "r:gz") as src_tar:
+                    for member in src_tar.getmembers():
+                        extracted = src_tar.extractfile(member) if member.isreg() else None
+                        tar.addfile(member, extracted)
+                        if member.name.endswith("labels.tsv"):
+                            extracted2 = src_tar.extractfile(member)
+                            tar.addfile(member, extracted2)
+            with self.assertRaises(ValueError):
+                import_panel_archive(dup_tar, root / "lab_dup")
 
 
 if __name__ == "__main__":

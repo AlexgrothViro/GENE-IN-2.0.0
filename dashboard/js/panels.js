@@ -58,6 +58,9 @@ export async function renderPanelsTool(store) {
   const overviewArea = h("div");
   const loadOverview = async () => {
     const data = await getJSON("/api/panels");
+    if (store?.set) {
+      store.set({ wizard: { readyPanels: (data?.panels || []).filter((item) => item.ready !== false) } });
+    }
     renderOverview(data);
     return data;
   };
@@ -111,14 +114,14 @@ export async function renderPanelsTool(store) {
   const createPanel = panel("Criar painel competitivo (um painel, um nome)", [
     h("p", { text: "Informe um nome único e selecione os arquivos FASTA (.fa ou .fa.gz) por categoria. O sistema gera panel.fa, labels.tsv, índice BLAST e índice Bowtie2 atomicamente." }),
   ]);
-  const idInput = h("input", { id: "panel-create-id", type: "text", placeholder: "Ex.: painel_suino_picorna_v1" });
+  const idInput = h("input", { id: "panel-create-id", type: "text", "data-kind": "id", placeholder: "Ex.: painel_suino_picorna_v1" });
   const textareas = {};
-  const gateArea = h("div");
-  const buildStatus = h("div");
+  const gateArea = h("div", { role: "status", "aria-live": "polite" });
+  const buildStatus = h("div", { role: "status", "aria-live": "polite" });
 
   createPanel.append(field("Nome único do painel", idInput, "Use 3–128 caracteres (letras, números, '.', '_' ou '-')."));
   for (const [cat, label, hint] of CATEGORY_LABELS) {
-    const area = h("textarea", { id: `panel-cat-${cat}`, rows: "2", placeholder: "/dados/referencias/arquivo.fa" });
+    const area = h("textarea", { id: `panel-cat-${cat}`, rows: "2", placeholder: "Caminho Windows ou WSL (ex.: /dados/referencias/arquivo.fa)" });
     textareas[cat] = area;
     createPanel.append(field(label, area, hint));
   }
@@ -134,13 +137,18 @@ export async function renderPanelsTool(store) {
 
   const renderGateResult = (gate) => {
     if (gate.ok) {
-      gateArea.replaceChildren(statusPanel("success", "Bases e espaço conferidos", gate.message || "Pronto para criar o painel."));
+      const warnText = Array.isArray(gate.warnings) && gate.warnings.length ? ` Aviso: ${gate.warnings.join(" ")}` : "";
+      const stateKind = warnText ? "warning" : "success";
+      gateArea.replaceChildren(statusPanel(stateKind, "Bases e espaço conferidos", (gate.message || "Pronto para criar o painel.") + warnText));
       return;
     }
     if (gate.code === "HOST_LIMIT_EXCEEDED") {
       const info = formatHostGateBlock(gate);
-      const reviewBtn = button("Revisar sequências HOST", () => textareas.HOST?.focus?.(), "secondary");
-      const builderLink = linkButton("Abrir Builder para depleção", "#/settings", "secondary");
+      const reviewBtn = button("Revisar sequências HOST", () => {
+        textareas.HOST?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        textareas.HOST?.focus?.();
+      }, "secondary");
+      const builderLink = linkButton("Configurar filtro de hospedeiro", "#/settings", "secondary");
       gateArea.replaceChildren(
         statusPanel("blocked", info.title, info.detail),
         h("div", { class: "gi-btnrow" }, [reviewBtn, builderLink]),
@@ -172,8 +180,10 @@ export async function renderPanelsTool(store) {
       const jobId = started.job_id;
       buildStatus.replaceChildren(statusPanel("running", "Construindo índices BLAST e Bowtie2", `Job ${jobId} em andamento…`));
       const poll = async () => {
+        if (!root.isConnected) return;
         try {
           const job = await getJSON(`/api/job/${encodeURIComponent(jobId)}`);
+          if (!root.isConnected) return;
           if (["queued", "starting", "running", "cancelling"].includes(job.status)) {
             window.setTimeout(poll, 1200);
             return;
@@ -184,7 +194,8 @@ export async function renderPanelsTool(store) {
             buildStatus.replaceChildren(statusPanel("done", "Painel pronto", `Painel '${idInput.value.trim()}' concluído com BLAST e Bowtie2.`));
             await loadOverview();
           } else {
-            buildStatus.replaceChildren(statusPanel("error", "Falha ao criar painel", job.failure_message || job.output || "Erro durante a indexação."));
+            const tail = Array.isArray(job.output) ? job.output.slice(-6).join("\n") : (job.output || "");
+            buildStatus.replaceChildren(statusPanel("error", "Falha ao criar painel", job.failure_message || tail || "Erro durante a indexação."));
           }
         } catch (err) {
           createBtn.disabled = false;
@@ -208,8 +219,8 @@ export async function renderPanelsTool(store) {
   const importPanel = panel("Importar pacote de painel offline (.tar.gz)", [
     h("p", { text: "Importe um pacote .tar.gz exportado por outro laboratório. Todos os hashes SHA-256, tamanhos e manifestos BLAST/Bowtie2 são conferidos antes da ativação." }),
   ]);
-  const importPath = h("input", { id: "panel-import-path", type: "text", placeholder: "/dados/pacotes/painel.tar.gz" });
-  const importStatus = h("div");
+  const importPath = h("input", { id: "panel-import-path", type: "text", "data-kind": "path", placeholder: "Caminho Windows ou WSL para painel.tar.gz" });
+  const importStatus = h("div", { role: "status", "aria-live": "polite" });
   const importBtn = button("Importar pacote .tar.gz", async () => {
     importBtn.disabled = true;
     try {

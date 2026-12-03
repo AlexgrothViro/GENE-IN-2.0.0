@@ -4,6 +4,7 @@ import { jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./a
 import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
 import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence, EULERIAN_DEFAULTS } from "./state.js";
 import { eulerianTriggerForm, renderEulerianReportSection } from "./eulerian.js";
+import { remappingPathsForMode } from "./panels.js";
 
 const WIZARD_STEPS = ["Ambiente", "Banco", "Amostra", "Configuração", "Revisão", "Execução"];
 const CUSTOM_DATABASE = "custom";
@@ -29,6 +30,7 @@ export function optionalEvidenceControls(store) {
     h("p", {}, [linkButton("Gerenciar ou criar painéis competitivos", "#/panels", "secondary")]),
   ]);
   const readyPanels = store.get().wizard?.readyPanels || [];
+  const refreshControlsByKey = {};
   for (const [key, label, fields] of [
     ["competitionEnabled", "Usar comparação competitiva (decoy biológico)", [["competitionDb", "Prefixo do banco competitivo"], ["competitionLabels", "Tabela de rótulos (TSV)"]]],
     ["remappingEnabled", "Remapear reads para conferir suporte", [["remappingReference", "Referência do remapeamento (FASTA)"], ["remappingIndex", "Prefixo do índice de remapeamento"]]],
@@ -51,6 +53,7 @@ export function optionalEvidenceControls(store) {
       effectiveLabel.textContent = `Valor efetivo: ${effective[key] ? "ligado" : "desligado"}. Origem: ${current[key] == null ? "configuração" : "escolha desta execução"}.`;
       for (const [name, control] of controls) control.value = effective[name] || "";
     };
+    refreshControlsByKey[key] = refresh;
     selector.addEventListener("change", () => { store.set({ wizard: { [key]: selector.value === "" ? null : selector.value === "true" } }); refresh(); result.replaceChildren(); });
     root.append(field(label, selector, "Sem alteração, vale a configuração. Para editar, escolha Ligado nesta execução ou use um atalho de 1 clique abaixo."), effectiveLabel);
 
@@ -70,48 +73,74 @@ export function optionalEvidenceControls(store) {
     }
 
     if (key === "remappingEnabled") {
-      const modeStatus = h("div");
+      const modeStatus = h("div", { role: "status", "aria-live": "polite" });
       const modeSelect = h("select", { id: "wizard-remappingMode" }, [
         h("option", { value: "", text: "Escolha um modo de preenchimento (ou use Avançado abaixo)" }),
         h("option", { value: "viral_db", text: "Usar o banco viral desta análise (1 clique)" }),
         ...(readyPanels.length ? [h("option", { value: "panel", text: "Usar um painel competitivo pronto (1 clique)" })] : []),
         h("option", { value: "manual", text: "Avançado: caminhos manuais" }),
       ]);
+      const savedMode = store.get().wizard?.remappingMode || "";
+      if (savedMode && (savedMode !== "panel" || readyPanels.length)) modeSelect.value = savedMode;
       const panelRemapSelect = h("select", { id: "wizard-remapping-panel-select" }, [
         h("option", { value: "", text: "Selecione um painel pronto" }),
         ...readyPanels.map((item) => h("option", { value: item.panel_id, text: `${item.panel_id} (${item.sequence_count || 0} seqs)` })),
       ]);
-      const panelWrap = h("div", { hidden: "hidden" }, [field("Painel para remapeamento", panelRemapSelect)]);
+      const panelWrap = h("div", savedMode === "panel" && readyPanels.length ? {} : { hidden: "hidden" }, [field("Painel para remapeamento", panelRemapSelect)]);
       panelRemapSelect.addEventListener("change", () => {
         const chosen = readyPanels.find((item) => item.panel_id === panelRemapSelect.value);
         if (!chosen) return;
-        store.set({ wizard: { remappingEnabled: true, remappingReference: chosen.remapping_reference, remappingIndex: chosen.remapping_index } });
+        const paths = remappingPathsForMode("panel", { panelItem: chosen });
+        store.set({ wizard: { remappingMode: "panel", remappingEnabled: true, ...paths } });
         refresh();
-        modeStatus.replaceChildren(statusPanel("info", "Painel aplicado ao remapeamento", `FASTA e índice Bowtie2 de '${chosen.panel_id}' preenchidos.`));
+        const currEff = effectiveOptionalEvidence(store.get().wizard);
+        if (!currEff.competitionEnabled || currEff.competitionDb !== chosen.competition_db) {
+          const syncBtn = button("Ativar este painel também na comparação competitiva", () => {
+            store.set({ wizard: { competitionEnabled: true, competitionDb: chosen.competition_db, competitionLabels: chosen.competition_labels } });
+            refreshControlsByKey.competitionEnabled?.();
+            modeStatus.replaceChildren(statusPanel("success", "Painel sincronizado", `Painel '${chosen.panel_id}' ativo tanto na comparação competitiva quanto no remapeamento.`));
+          }, "secondary");
+          modeStatus.replaceChildren(
+            statusPanel("warning", "Ative o mesmo painel na comparação competitiva", "Os identificadores do painel competitivo (GI2_...) diferem dos acessos brutos do banco viral. Para remapear contra este painel sem conflito de IDs, ative-o também em Comparação competitiva."),
+            h("div", { class: "gi-btnrow" }, [syncBtn]),
+          );
+        } else {
+          modeStatus.replaceChildren(statusPanel("info", "Painel aplicado ao remapeamento", `FASTA e índice Bowtie2 de '${chosen.panel_id}' preenchidos.`));
+        }
       });
       modeSelect.addEventListener("change", async () => {
-        if (modeSelect.value === "panel") {
+        const nextMode = modeSelect.value;
+        store.set({ wizard: { remappingMode: nextMode } });
+        if (nextMode === "panel") {
           panelWrap.removeAttribute("hidden");
           return;
         }
         panelWrap.setAttribute("hidden", "hidden");
-        if (modeSelect.value === "viral_db") {
+        if (nextMode === "viral_db") {
           const db = store.get().wizard?.database || "";
           try {
             const info = await getJSON(`/api/panels/remapping-source?db=${encodeURIComponent(db)}`);
+            if ((store.get().wizard?.remappingMode || "") !== "viral_db" || (store.get().wizard?.database || "") !== db) {
+              return;
+            }
             if (!info.ready) {
+              store.set({ wizard: { remappingReference: "", remappingIndex: "" } });
+              refresh();
               modeStatus.replaceChildren(statusPanel("warning", "Banco viral não preparado para remapeamento", info.reason || "Prepare o banco primeiro."));
               return;
             }
-            store.set({ wizard: { remappingEnabled: true, remappingReference: info.reference, remappingIndex: info.index } });
+            const paths = remappingPathsForMode("viral_db", { viralDb: info });
+            store.set({ wizard: { remappingMode: "viral_db", remappingEnabled: true, ...paths } });
             refresh();
             modeStatus.replaceChildren(statusPanel("success", "Banco viral preenchido em 1 clique", `${info.db}: referência e índice Bowtie2 selecionados.`));
           } catch (error) {
             modeStatus.replaceChildren(statusPanel("error", "Erro ao resolver banco viral", error.message));
           }
-        } else if (modeSelect.value === "manual") {
-          store.set({ wizard: { remappingEnabled: true } });
+        } else if (nextMode === "manual") {
+          store.set({ wizard: { remappingMode: "manual", remappingEnabled: true } });
           refresh();
+          modeStatus.replaceChildren();
+        } else {
           modeStatus.replaceChildren();
         }
       });
@@ -377,8 +406,14 @@ export async function renderNewAnalysis(store, rerender) {
     });
     const persistDatabase = () => {
       const custom = select.value === CUSTOM_DATABASE;
+      const patch = { database: select.value, dbQuery: custom ? query.value.trim() : "" };
+      if ((store.get().wizard?.remappingMode || "") === "viral_db") {
+        patch.remappingMode = "";
+        patch.remappingReference = "";
+        patch.remappingIndex = "";
+      }
       store.set({
-        wizard: { database: select.value, dbQuery: custom ? query.value.trim() : "" },
+        wizard: patch,
         context: { database: custom ? databaseSummary({ database: CUSTOM_DATABASE, dbQuery: query.value }) : (select.options[select.selectedIndex]?.text || "Não selecionado") },
       });
     };
@@ -489,7 +524,7 @@ export async function renderNewAnalysis(store, rerender) {
     eulerianSeedInput.addEventListener("change", () => store.set({ wizard: { eulerianSeed: Number(eulerianSeedInput.value || EULERIAN_DEFAULTS.eulerianSeed) } }));
     card.append(panel("Controle nulo local — Decoy euleriano (opcional)", [
       h("p", { text: "Embaralha o FASTA do banco preservando dinucleotídeos (Altschul–Erickson) e compara os escores em paralelo ao veredito principal." }),
-      h("div", { class: "gi-field" }, [h("label", {}, [eulerianCheckbox, " Avaliar com decoy euleriano (controle nulo local)"])]),
+      h("div", { class: "gi-field gi-field--check" }, [h("label", { for: "wizard-eulerian-decoy" }, [eulerianCheckbox, " Avaliar com decoy euleriano (controle nulo local)"])]),
       field("Réplicas de embaralhamento (1–20)", eulerianRepInput),
       field("Semente base determinística", eulerianSeedInput),
     ]));
@@ -669,6 +704,10 @@ function reviewRerun(store, run) {
   const p = run.params || {};
   store.set({ wizard: { loaded: false, step: 3, visited: {}, sample: p.sample || run.sample,
     ...optionalEvidenceWizard(p),
+    eulerianDecoy: Boolean(p.eulerian_decoy),
+    eulerianReplicates: Number(p.eulerian_replicates || EULERIAN_DEFAULTS.eulerianReplicates),
+    eulerianSeed: Number(p.eulerian_seed ?? EULERIAN_DEFAULTS.eulerianSeed),
+    remappingMode: "",
     database: p.db || "", dbQuery: p.db_query || "", assembler: p.assembler || store.get().wizard.assembler,
     kmer: p.kmer || store.get().wizard.kmer, hostMode: p.host_filter_mode || "none",
     hostName: p.host_name || "", hostIndexPrefix: p.host_index_prefix || "",
@@ -738,9 +777,12 @@ export async function renderResults(store, selectedRunId = "") {
           }),
         ]));
         const eulerianHost = h("div");
-        const loadEulerianIntoHost = async () => {
+        const loadEulerianIntoHost = async (evalId = "") => {
           try {
-            const payload = await getJSON(`/api/eulerian-decoy/result?run=${encodeURIComponent(run.id)}`);
+            const url = evalId
+              ? `/api/eulerian-decoy/result?id=${encodeURIComponent(evalId)}`
+              : `/api/eulerian-decoy/result?run=${encodeURIComponent(run.id)}`;
+            const payload = await getJSON(url);
             if (payload?.found && payload.report) {
               const downloadLinks = payload.source === "run"
                 ? [
@@ -758,7 +800,14 @@ export async function renderResults(store, selectedRunId = "") {
           } catch (_) {}
         };
         await loadEulerianIntoHost();
-        root.append(eulerianHost, eulerianTriggerForm({ sourceRunId: run.id, onCompleted: loadEulerianIntoHost }));
+        if (available.has("candidate_fasta")) {
+          root.append(eulerianHost, eulerianTriggerForm({ sourceRunId: run.id, onCompleted: loadEulerianIntoHost }));
+        } else {
+          root.append(
+            eulerianHost,
+            statusPanel("empty", "Controle euleriano pós-execução indisponível", "Esta execução não recuperou sequências candidatas para comparar contra o decoy euleriano."),
+          );
+        }
       }
     } catch (error) {
       root.append(statusPanel("not_evaluable", "Resultados indisponíveis para interpretação", error.payload?.error || error.message));
