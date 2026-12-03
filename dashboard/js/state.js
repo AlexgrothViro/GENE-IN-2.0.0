@@ -44,6 +44,13 @@ export function optionalEvidenceIssues(wizard) {
   const effective = effectiveOptionalEvidence(wizard), issues = [];
   if (effective.competitionEnabled && (!effective.competitionDb || !effective.competitionLabels)) issues.push("banco competitivo e tabela de rótulos");
   if (effective.remappingEnabled && (!effective.remappingReference || !effective.remappingIndex)) issues.push("referência e índice de remapeamento");
+  const panel = effective.remappingEnabled && (wizard.readyPanels || []).find((item) =>
+    item.remapping_reference === effective.remappingReference || item.remapping_index === effective.remappingIndex);
+  if (panel && (!effective.competitionEnabled || panel.competition_db !== effective.competitionDb
+      || panel.competition_labels !== effective.competitionLabels || panel.remapping_reference !== effective.remappingReference
+      || panel.remapping_index !== effective.remappingIndex)) {
+    issues.push(`use o mesmo painel '${panel.panel_id}' na comparação competitiva e no remapeamento`);
+  }
   return issues;
 }
 

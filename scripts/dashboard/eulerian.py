@@ -9,6 +9,8 @@ import re
 
 from input_validation import validate_run_id
 from evidence_dashboard import atomic_json
+from common import sha256_file
+from eulerian_decoy import COVERAGE_SCOPE, QUERIES_SNAPSHOT, REFERENCE_SNAPSHOT
 
 from dashboard import config
 from dashboard.evidence_options import local_path
@@ -186,10 +188,43 @@ def resolve_reference_fasta(params: dict, root: Path, *, source_run_id: str = ""
 def resolve_eulerian_inputs(params: dict, root: Path) -> dict:
     if not isinstance(params, dict):
         raise ValueError("Parâmetros inválidos para comparação com decoy euleriano.")
-    queries_fasta, source_run_id = resolve_queries_fasta(params, root)
-    reference_fasta, db_name = resolve_reference_fasta(params, root, source_run_id=source_run_id)
+    source_run_id = str(params.get("source_run_id") or "").strip()
+    explicit_input = any(str(params.get(key) or "").strip() for key in ("queries_fasta", "reference_fasta", "db"))
+    replay_path = None
+    replay_sha256 = None
+    original = {}
+    mode = "alternative" if source_run_id and explicit_input else "standalone"
+    if source_run_id and not explicit_input:
+        source_run_id = validate_run_id(source_run_id)
+        ev_dir = _evidence_runs_root(repo_root=root) / source_run_id
+        integrated = ev_dir / ARTIFACT_FILES["json"]
+        if (ev_dir / "SUCCESS.json").is_file() and integrated.is_file():
+            report = _read_json_if_valid(integrated)
+            original = report.get("provenance", {}) if _is_valid_eulerian_report(report) else {}
+            if not isinstance(original, dict):
+                original = {}
+            snapshots = original.get("input_snapshots") or {}
+            query_name = snapshots.get("queries") if isinstance(snapshots, dict) else None
+            if (query_name not in {"candidate_sequences.fa", QUERIES_SNAPSHOT}
+                    or snapshots.get("reference") != REFERENCE_SNAPSHOT
+                    or original.get("coverage_scope") != COVERAGE_SCOPE
+                    or not original.get("routing_config")):
+                raise ValueError("O controle integrado não tem insumos e parâmetros preservados para reprodução. Use uma avaliação avulsa com referência explícita.")
+            queries_fasta, reference_fasta = ev_dir / query_name, ev_dir / REFERENCE_SNAPSHOT
+            if not all(path.is_file() and not path.is_symlink() for path in (queries_fasta, reference_fasta)):
+                raise ValueError("Os FASTA preservados do controle integrado não estão disponíveis.")
+            replay_path = integrated
+            replay_sha256 = sha256_file(integrated)
+            db_name = ""
+            mode = "replay"
+        else:
+            mode = "catalog"
+    if replay_path is None:
+        queries_fasta, source_run_id = resolve_queries_fasta(params, root)
+        reference_fasta, db_name = resolve_reference_fasta(params, root, source_run_id=source_run_id)
     replicates = validate_replicates(params.get("replicates"))
-    seed = validate_seed(params.get("seed"))
+    seed_value = params.get("seed")
+    seed = validate_seed(original.get("base_seed") if seed_value in (None, "") else seed_value)
     return {
         "queries_fasta": queries_fasta,
         "reference_fasta": reference_fasta,
@@ -197,6 +232,9 @@ def resolve_eulerian_inputs(params: dict, root: Path) -> dict:
         "seed": seed,
         "source_run_id": source_run_id,
         "db": db_name,
+        "evaluation_mode": mode,
+        "replay_path": replay_path,
+        "replay_sha256": replay_sha256,
     }
 
 
@@ -212,6 +250,8 @@ def _evaluation_summary(eval_dir: Path, meta: dict, report: dict) -> dict:
         "eval_id": eval_dir.name,
         "source_run_id": meta.get("source_run_id", ""),
         "db": meta.get("db", ""),
+        "evaluation_mode": meta.get("evaluation_mode", ""),
+        "replay_sha256": meta.get("replay_sha256"),
         "created_at": meta.get("created_at") or prov.get("timestamp_utc") or "",
         "replicates": int(prov.get("replicates") or meta.get("replicates") or 1),
         "seed": int(prov.get("base_seed") if prov.get("base_seed") is not None else meta.get("seed", DEFAULT_SEED)),
@@ -268,13 +308,18 @@ def load_eulerian_result(*, eval_id: str = "", run_id: str = "", repo_root: Path
         }
     if run_id:
         safe_run = validate_run_id(run_id)
-        matches = list_eulerian_evaluations(source_run_id=safe_run, repo_root=root)
-        if matches:
-            return load_eulerian_result(eval_id=matches[0]["eval_id"], repo_root=root)
         ev_dir = _evidence_runs_root(repo_root=root) / safe_run
+        matches = list_eulerian_evaluations(source_run_id=safe_run, repo_root=root)
         if (ev_dir / "SUCCESS.json").is_file():
-            in_run_report = _read_json_if_valid(ev_dir / "eulerian_decoy_report.json")
+            integrated = ev_dir / ARTIFACT_FILES["json"]
+            in_run_report = _read_json_if_valid(integrated)
             if _is_valid_eulerian_report(in_run_report):
+                integrated_sha256 = sha256_file(integrated)
+                for match in matches:
+                    if match["evaluation_mode"] == "replay" and match["replay_sha256"] == integrated_sha256:
+                        result = load_eulerian_result(eval_id=match["eval_id"], repo_root=root)
+                        if result["found"]:
+                            return result
                 return {
                     "found": True,
                     "eval_id": "",
@@ -283,6 +328,10 @@ def load_eulerian_result(*, eval_id: str = "", run_id: str = "", repo_root: Path
                     "metadata": {"source_run_id": safe_run},
                     "report": in_run_report,
                 }
+        for match in matches:
+            result = load_eulerian_result(eval_id=match["eval_id"], repo_root=root)
+            if result["found"]:
+                return result
     return {"found": False}
 
 

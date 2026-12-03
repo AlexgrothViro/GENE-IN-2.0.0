@@ -23,6 +23,16 @@ O módulo `scripts/evidence/eulerian_decoy.py` implementa o embaralhamento euler
 - **Interpretação e alertas:** para cada consulta e faixa de comprimento, o relatório compara o bitscore original contra o **maior escore observado no decoy** e registra quantas réplicas atingiram ou superaram o escore original (*"Em X de N réplicas, o decoy igualou ou superou o escore original."*), além do filtro visual **"Mostrar apenas candidatos com alerta"** na interface (consultas sem hit original aparecem como `Sem hit original`).
 - **Onde acionar no painel:** em **Nova análise → Configuração** (checkbox opcional), diretamente na tela de **Resultados** de uma execução concluída (botão **Gerar controle e comparar**), ou de forma avulsa em **Ferramentas → Decoy euleriano** (`#/eulerian`).
 
+Em **Resultados**, a reavaliação do controle integrado reutiliza os FASTA preservados, verifica o SHA-256 de cada insumo e usa a configuração de roteamento e de cobertura registrada. Manter a semente em branco preserva a semente original. A versão do BLAST também é conferida quando há consultas. Controles integrados antigos podem ser consultados e baixados. A reprodução exata exige os insumos e parâmetros preservados. Para escolher outra referência, use **Ferramentas → Decoy euleriano**.
+
+A cobertura soma posições por referência para a coorte de consultas com hit original elegível. Empates entre posições ficam fora da cobertura da busca correspondente. O alerta continua usando o melhor escore de cada lado. Os números de cobertura dos ensaios anteriores a essa regra precisam de recálculo.
+
+### Escopo dos ensaios preliminares
+
+- **B1.** O limite inicial de 50 Mb foi dimensionado em uma máquina WSL2 com fundo Markoviano. Os tempos, a RAM e o disco medidos descrevem esse ensaio. O pico de espaço temporário e o desempenho em máquinas com 8 GiB ficaram fora da medição.
+- **B2.** Com cinco réplicas, o controle sinalizou 9 dos 27 negativos com hit original elegível, de 250 negativos no total. Entre as 650 consultas virais, 562 tiveram hit original elegível e nenhuma delas gerou alerta. O ensaio não calibra um limiar de bitscore para escolher o número de réplicas.
+- **B3.** `00 → 10` isola a competição. `10 → 11` liga remapeamento e decoy juntos. O efeito da competição foi observado em controles que incluíam sequências já representadas no painel. A cobertura de alinhamento de 7.109/7.117 pb no controle S4 continua pendente de rastreio pelos loci e intervalos originais. O veredito da amostra, a cobertura por alinhamento e o suporte de reads devem ser reportados com suas próprias métricas.
+
 Na comparação competitiva e no remapeamento abaixo, as opções podem ser selecionadas pelo nome no assistente (**Ferramentas → Painéis competitivos** / `#/panels`) ou preenchidas em **1 clique** na etapa **Configuração**, sem editar tabelas TSV manualmente.
 
 ## Assistente de Painel Competitivo, pacotes offline e remapeamento em 1 clique (2.2.0)

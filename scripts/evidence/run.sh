@@ -400,6 +400,13 @@ elif [[ -n "$R1" || -n "$R2" ]]; then
   [[ -n "$R1" && -n "$R2" ]] || { EVIDENCE_FAILURE_TYPE="INPUT_INVALID"; echo "[FATAL] both --r1 and --r2 are required" >&2; false; }
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastq "$R1" --mate "$R2" >/dev/null
 fi
+if [[ -n "$PANEL_FASTA" && -n "$PANEL_INDEX" ]]; then
+  if ! python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from validate_mapping_reference import validate_managed_panel_pair; validate_managed_panel_pair(*sys.argv[2:])' \
+    "$EVIDENCE_DIR" "$PANEL_FASTA" "$PANEL_INDEX" "$COMPOSITE_DB" "$SUBJECT_LABELS"; then
+    EVIDENCE_FAILURE_TYPE="INPUT_INVALID"
+    false
+  fi
+fi
   TMPDIR_RUN="$(mktemp -d "${OUTDIR}/work.XXXXXX")"
   PREFLIGHT_ARGS=("${STATE_POLICY_ARGS[@]}" --assembler none --umi-mode "$UMI_MODE" \
     --json-out "$OUTDIR/runtime_preflight.json")
@@ -628,7 +635,7 @@ if [[ -n "$QUERY_MANIFEST" ]]; then
 fi
 if [[ "$EULERIAN_DECOY" == "true" ]]; then
   EFFECTIVE_EULERIAN_QUERIES="$QUERIES"
-  EULERIAN_EXTRA_ARGS=()
+  EULERIAN_EXTRA_ARGS=(--snapshot-inputs)
   if [[ -n "$QUERY_MANIFEST" && -f "$OUTDIR/candidate_sequences.fa" ]]; then
     EFFECTIVE_EULERIAN_QUERIES="$OUTDIR/candidate_sequences.fa"
     EULERIAN_EXTRA_ARGS+=(--allow-empty-queries)
@@ -639,6 +646,11 @@ if [[ "$EULERIAN_DECOY" == "true" ]]; then
     fi
   fi
   EFFECTIVE_EULERIAN_REF="${EULERIAN_REFERENCE:-${REF_FASTA:-}}"
+  if [[ -n "$EULERIAN_REFERENCE" && ! -s "$EULERIAN_REFERENCE" ]]; then
+    EVIDENCE_FAILURE_TYPE="INPUT_INVALID"
+    echo "[FATAL] A referência FASTA indicada para o decoy está ausente ou vazia." >&2
+    false
+  fi
   if [[ ( -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ) && -n "${PANEL_FASTA:-}" && -s "${PANEL_FASTA:-}" ]]; then
     if [[ -n "${SUBJECT_LABELS:-}" && -s "${SUBJECT_LABELS:-}" ]]; then
       EFFECTIVE_EULERIAN_REF="$TMPDIR_RUN/eulerian_target_ref.fa"

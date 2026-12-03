@@ -71,6 +71,50 @@ class EulerianDashboardTests(unittest.TestCase):
                     self.assertEqual(env["EVIDENCE_EULERIAN_REPLICATES"], "3")
                     self.assertEqual(env["EVIDENCE_EULERIAN_SEED"], "999")
 
+    def test_replay_uses_sealed_reference_seed_and_routing_record(self):
+        run_id = "run-sealed-1"
+        run_dir = self.root / "results/evidence/runs" / run_id
+        reference = run_dir / dash_eulerian.REFERENCE_SNAPSHOT
+        reference.write_text(">saved\nACGTACGT\n", encoding="utf-8")
+        integrated = run_dir / "eulerian_decoy_report.json"
+        report = {"schema": "genein.eulerian_decoy.v1", "verdict_modified": False}
+        integrated.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "insumos e parâmetros preservados"):
+            dash_eulerian.resolve_eulerian_inputs({"source_run_id": run_id}, self.root)
+
+        report["provenance"] = {
+            "base_seed": 73,
+            "coverage_scope": dash_eulerian.COVERAGE_SCOPE,
+            "routing_config": {"blast": {"short_max_bp": 45}},
+            "input_snapshots": {"queries": "candidate_sequences.fa", "reference": reference.name},
+        }
+        integrated.write_text(json.dumps(report), encoding="utf-8")
+        params = {"source_run_id": run_id, "replicates": 5}
+        resolved = dash_eulerian.resolve_eulerian_inputs(params, self.root)
+        self.assertEqual(resolved["reference_fasta"], reference)
+        self.assertEqual(resolved["seed"], 73)
+        self.assertEqual(resolved["evaluation_mode"], "replay")
+        with patch("dashboard.jobs.get_repo_root", return_value=self.root):
+            cmd, _ = build_command("eulerian_decoy", params)
+        self.assertEqual(cmd[cmd.index("--replay-report") + 1], str(integrated))
+        self.assertEqual(cmd[cmd.index("--replay-sha256") + 1], resolved["replay_sha256"])
+
+        alternative = dash_eulerian.resolve_eulerian_inputs({**params, "db": "ptv"}, self.root)
+        self.assertEqual(alternative["evaluation_mode"], "alternative")
+        self.assertNotEqual(alternative["reference_fasta"], reference)
+        self.assertIsNone(alternative["replay_path"])
+
+        eval_dir = self.root / "results/eulerian_decoy/alternative-1"
+        dash_eulerian.write_eulerian_metadata(eval_dir, {"source_run_id": run_id, "evaluation_mode": "alternative"})
+        (eval_dir / integrated.name).write_text(json.dumps(report), encoding="utf-8")
+        displayed = dash_eulerian.load_eulerian_result(run_id=run_id, repo_root=self.root)
+        self.assertEqual(displayed["source"], "run")
+        dash_eulerian.write_eulerian_metadata(eval_dir, {
+            "source_run_id": run_id, "evaluation_mode": "replay", "replay_sha256": resolved["replay_sha256"],
+        })
+        displayed = dash_eulerian.load_eulerian_result(run_id=run_id, repo_root=self.root)
+        self.assertEqual(displayed["source"], "posthoc")
+
     def test_posthoc_storage_and_get_endpoints_do_not_mutate_sealed_run(self):
         eval_dir = self.root / "results/eulerian_decoy/eval-abc"
         eval_dir.mkdir(parents=True)

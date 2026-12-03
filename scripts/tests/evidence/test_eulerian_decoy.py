@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/evidence"))
@@ -64,6 +65,61 @@ class EulerianShuffleTests(unittest.TestCase):
         self.assertEqual(len(shuffled), len(seq))
         self.assertEqual(_dinucs(shuffled), _dinucs(seq.replace("U", "T")))
         self.assertNotEqual(shuffled, seq.replace("U", "T"))
+
+
+class EulerianReportingTests(unittest.TestCase):
+    def test_coverage_uses_original_hit_cohort_and_excludes_tied_loci(self):
+        def row(query, start, score):
+            return "\t".join(map(str, (query, "ref", 100, 25, 0, 0, 1, 25, start, start + 24,
+                                       0.1, score, 25, 100, "A" * 25, "A" * 25)))
+
+        original = [row("q1", 1, 40), row("q1", 51, 40), row("q2", 1, 40)]
+        decoy = [row("q1", 1, 50), row("only_decoy", 51, 50)]
+
+        def router(_query, database, _config, _threads, short, _conventional, _combined, **_kwargs):
+            rows = original if Path(database).parent.name == "orig_db" else decoy
+            short.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            return {}
+
+        with tempfile.TemporaryDirectory() as temp, patch("eulerian_decoy._make_blast_db"), patch("eulerian_decoy.run_router", side_effect=router):
+            root = Path(temp)
+            queries = root / "queries.fa"
+            ref = root / "ref.fa"
+            queries.write_text("".join(f">{name}\n{'A' * 25}\n" for name in ("q1", "q2", "only_decoy")), encoding="utf-8")
+            ref.write_text(f">ref\n{'A' * 100}\n", encoding="utf-8")
+            first = evaluate_eulerian_decoy(queries, ref, root / "first")
+            original.reverse()
+            second = evaluate_eulerian_decoy(queries, ref, root / "second")
+
+        self.assertEqual(first["summary"], second["summary"])
+        self.assertEqual(first["candidates"], second["candidates"])
+        self.assertEqual(first["summary"]["original_covered_ref_bp"], 25)
+        self.assertEqual(first["summary"]["decoy_max_observed_covered_ref_bp"], 25)
+        self.assertEqual(first["summary"]["original_hit_candidates"], 2)
+        self.assertEqual(first["summary"]["alert_candidates"], 1)
+
+    def test_replay_uses_preserved_inputs_parameters_and_hashes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            ref = root / "ref.fa"
+            queries = root / "queries.fa"
+            ref.write_text(">s\nACGTACGT\n", encoding="utf-8")
+            queries.touch()
+            out = root / "original"
+            original = evaluate_eulerian_decoy(queries, ref, out, base_seed=73, allow_empty_queries=True, snapshot_inputs=True,
+                                                recover_short_fragments=False, minimum_aligned_bp=24, minimum_qcov=0.6)
+            provenance = original["provenance"]
+            snapshots = provenance["input_snapshots"]
+            snapshot_queries, snapshot_ref = out / snapshots["queries"], out / snapshots["reference"]
+            ref.write_text(">s\nTTTTCCCC\n", encoding="utf-8")
+            replay = evaluate_eulerian_decoy(snapshot_queries, snapshot_ref, root / "replay", replicates=5,
+                                              replay_provenance=provenance)
+            for field in ("base_seed", "input_queries_sha256", "input_reference_sha256", "coverage_criterion", "routing_config",
+                          "recover_short_fragments", "blast_parameters"):
+                self.assertEqual(replay["provenance"][field], provenance[field])
+            self.assertEqual(replay["provenance"]["replicates"], 5)
+            with self.assertRaisesRegex(ValueError, "diferem dos hashes"):
+                evaluate_eulerian_decoy(snapshot_queries, ref, root / "invalid", replay_provenance=provenance)
 
 
 @unittest.skipUnless(shutil.which("blastn") and shutil.which("makeblastdb"), "BLAST+ tools required")

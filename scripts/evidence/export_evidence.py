@@ -105,6 +105,11 @@ def render(
             summ = eulerian.get("summary") or {}
             reps = int(prov.get("replicates") or 1)
             rep_word = "réplica" if reps == 1 else "réplicas"
+            coverage_note = (
+                "A cobertura usa as consultas com hit original elegível nas duas buscas. Empates entre posições ficam fora da cobertura."
+                if prov.get("coverage_scope") == "original_hit_queries_unambiguous_clusters"
+                else "A cobertura registrada nesta versão do controle pode somar consultas diferentes em cada busca."
+            )
             bin_rows = "\n".join(
                 f"| {row.get('label', '')} | {row.get('summary_text', '')} | "
                 f"{row.get('original_covered_ref_bp', 0)} | {row.get('decoy_max_observed_covered_ref_bp', 0)} |"
@@ -115,6 +120,7 @@ def render(
 - Controle paralelo ao veredito principal (`DETECTED` / `REVIEW` / `NO_SIGNAL` inalterado).
 - Método: `{prov.get('method', '')}` | Semente: `{prov.get('base_seed', '')}` | Réplicas: `{reps}` | SHA-256 da referência: `{prov.get('input_reference_sha256', '')}`
 - Alertas contra o maior escore observado no decoy: {summ.get('alert_candidates', 0)} de {summ.get('original_hit_candidates', 0)} candidato(s) com hit original.
+- {coverage_note}
 
 | Faixa | Candidatos com alerta / total (em {reps} {rep_word}) | Cobertura original (pb) | Maior cobertura observada no decoy (pb) |
 |---|---|---|---|

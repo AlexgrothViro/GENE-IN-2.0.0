@@ -3,7 +3,7 @@
 [![Engineering tests](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL2-lightgrey)
-![Version](https://img.shields.io/badge/version-2.1.0-informational)
+![Version](https://img.shields.io/badge/version-2.2.0-informational)
 
 [Português](README.pt-BR.md) · [Documentation (PT)](docs/README.md) · [Citation](#citation)
 
@@ -163,9 +163,9 @@ Details: [docs/validacao.md](docs/validacao.md) (PT).
 
 ## Citation
 
-> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.1.0, 2026. https://github.com/AlexgrothViro/Gene-In
+> Groth, A. *Gene-In: recovery and review of candidate viral sequences from sequencing reads.* Version 2.2.0, 2026. https://github.com/AlexgrothViro/Gene-In
 
-Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. In a ZIP without the `.git` folder, the commit is the first line of `SOURCE_COMMIT`, written by `scripts/ops/build_release.py`. The program version is 2.1.0 (`pyproject.toml`, `RELEASE.json`); the `VERSION` file (`2.0.0-alpha.2`) names the Evidence results contract, not the program. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
+Include the exact commit you used (`bash bundle/run.sh genein --version`), the databases and the parameters. In a ZIP without the `.git` folder, the commit is the first line of `SOURCE_COMMIT`, written by `scripts/ops/build_release.py`. The program version is 2.2.0 (`pyproject.toml`, `RELEASE.json`); the `VERSION` file (`2.0.0-alpha.2`) names the Evidence results contract, not the program. Structured metadata: [CITATION.cff](CITATION.cff). Suggested Methods text: [docs/citacao.md](docs/citacao.md) (PT). Cite the third-party tools (fastp, SPAdes, Velvet, BLAST+, Bowtie2, samtools) as well.
 
 ## Issues
 

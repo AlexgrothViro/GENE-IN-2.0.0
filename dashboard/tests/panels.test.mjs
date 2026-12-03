@@ -8,9 +8,24 @@ import { fileURLToPath } from "node:url";
 import { formatHostGateBlock, remappingPathsForMode } from "../js/panels.js";
 import { advancedNav } from "../js/advanced.js";
 import { parseRoute } from "../js/router.js";
+import { optionalEvidenceIssues } from "../js/state.js";
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JS_DIR = path.join(TEST_DIR, "..", "js");
+
+test("a ready remapping panel remains paired when competition changes", () => {
+  const panel = { panel_id: "a", remapping_reference: "/a/panel.fa", remapping_index: "/a/bowtie2/panel",
+    competition_db: "/a/blast/panel", competition_labels: "/a/labels.tsv" };
+  const wizard = {
+    readyPanels: [panel], remappingEnabled: true, competitionEnabled: true,
+    remappingReference: panel.remapping_reference, remappingIndex: panel.remapping_index,
+    competitionDb: panel.competition_db, competitionLabels: panel.competition_labels,
+  };
+  assert.deepEqual(optionalEvidenceIssues(wizard), []);
+  assert.match(optionalEvidenceIssues({ ...wizard, competitionDb: "/b/blast/panel" })[0], /mesmo painel 'a'/);
+  assert.match(optionalEvidenceIssues({ ...wizard, competitionEnabled: false })[0], /mesmo painel 'a'/);
+  assert.deepEqual(optionalEvidenceIssues({ ...wizard, remappingEnabled: false, competitionDb: "/b/blast/panel" }), []);
+});
 
 test("remappingPathsForMode maps viral_db, panel, and manual cleanly", () => {
   assert.deepEqual(

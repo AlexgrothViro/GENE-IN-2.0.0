@@ -735,7 +735,7 @@ def assembly_command_args(params):
     return ["--assembler", selected, "--analysis-profile", profile]
 
 
-def build_command(action, params, *, custom_database_prefix=None):
+def build_command(action, params, *, custom_database_prefix=None, eulerian_inputs=None):
     cmd = []
     env = {}
 
@@ -999,7 +999,7 @@ def build_command(action, params, *, custom_database_prefix=None):
             cmd.extend(["--ncbi-db", str(params["ncbi_db"]).strip()])
 
     elif action == "eulerian_decoy":
-        resolved = resolve_eulerian_inputs(params, get_repo_root())
+        resolved = eulerian_inputs if eulerian_inputs is not None else resolve_eulerian_inputs(params, get_repo_root())
         eval_id = validate_run_id(params.get("eval_id") or "eulerian-preview")
         out_dir = get_eulerian_root(repo_root=get_repo_root()) / eval_id
         raw_threads = params.get("threads", 2)
@@ -1018,6 +1018,8 @@ def build_command(action, params, *, custom_database_prefix=None):
             "--seed", str(resolved["seed"]),
             "--threads", str(threads),
         ]
+        if resolved["replay_path"] is not None:
+            cmd.extend(["--replay-report", str(resolved["replay_path"]), "--replay-sha256", resolved["replay_sha256"]])
 
     elif action == "build_competitive_panel":
         validated = validate_build_panel_params(params, get_repo_root())
@@ -1086,23 +1088,6 @@ def _run_job(job_id, action, params, leases):
         for k, v in p_details.items():
             env[k] = str(v)
 
-    if action == "eulerian_decoy":
-        resolved_eulerian = resolve_eulerian_inputs(params, get_repo_root())
-        eval_id = validate_run_id(params["eval_id"])
-        write_eulerian_metadata(
-            get_eulerian_root(repo_root=get_repo_root()) / eval_id,
-            {
-                "eval_id": eval_id,
-                "source_run_id": resolved_eulerian["source_run_id"],
-                "db": resolved_eulerian["db"],
-                "queries_fasta": str(resolved_eulerian["queries_fasta"]),
-                "reference_fasta": str(resolved_eulerian["reference_fasta"]),
-                "replicates": resolved_eulerian["replicates"],
-                "seed": resolved_eulerian["seed"],
-                "created_at": iso_now(),
-            },
-        )
-
     try:
         custom_prefix = None
         if action in {"pipeline", "evidence_pipeline", "evidence_batch"} and selected_database(params) == "custom":
@@ -1115,8 +1100,22 @@ def _run_job(job_id, action, params, leases):
                 raise ValueError("O índice customizado está em atualização. Aguarde a preparação do banco e tente novamente.") from error
             except OSError as error:
                 raise ValueError("Não foi possível reservar o índice customizado para a análise.") from error
-        cmd, extra_env = (build_command(action, params) if custom_prefix is None
-                          else build_command(action, params, custom_database_prefix=custom_prefix))
+        if action == "eulerian_decoy":
+            root = get_repo_root()
+            resolved = resolve_eulerian_inputs(params, root)
+            cmd, extra_env = build_command(action, params, eulerian_inputs=resolved)
+            eval_id = validate_run_id(params["eval_id"])
+            public_fields = ("source_run_id", "db", "replicates", "seed", "evaluation_mode", "replay_sha256")
+            write_eulerian_metadata(get_eulerian_root(repo_root=root) / eval_id, {
+                **{key: resolved[key] for key in public_fields},
+                "eval_id": eval_id,
+                "queries_fasta": str(resolved["queries_fasta"]),
+                "reference_fasta": str(resolved["reference_fasta"]),
+                "created_at": iso_now(),
+            })
+        else:
+            cmd, extra_env = (build_command(action, params) if custom_prefix is None
+                              else build_command(action, params, custom_database_prefix=custom_prefix))
         with jobs_lock:
             admitted_manifest = jobs[job_id].get("database_manifest_sha256")
         if admitted_manifest and extra_env.get("GENEIN_EXPECTED_BLAST_MANIFEST_SHA256") != admitted_manifest:
@@ -1124,7 +1123,7 @@ def _run_job(job_id, action, params, leases):
         env.update(extra_env)
         if extra_env.get("GENEIN_WORK_ROOT"):
             Path(extra_env["GENEIN_WORK_ROOT"]).mkdir(parents=True, exist_ok=False)
-    except (ValueError, KeyError) as e:
+    except (ValueError, KeyError, OSError) as e:
         with jobs_lock:
             if jobs[job_id].get("status") == "cancelled":
                 return

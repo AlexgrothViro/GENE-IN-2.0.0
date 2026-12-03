@@ -9,7 +9,7 @@ export function filterEulerianCandidates(candidates, onlyAlerts = false) {
   return onlyAlerts ? list.filter((item) => item?.alert === true) : list;
 }
 
-export function renderEulerianReportSection(report, { downloadLinks = [] } = {}) {
+export function renderEulerianReportSection(report, { downloadLinks = [], mode = "" } = {}) {
   const prov = report?.provenance || {};
   const summary = report?.summary || {};
   const bins = Array.isArray(report?.by_length_bin) ? report.by_length_bin : [];
@@ -24,6 +24,15 @@ export function renderEulerianReportSection(report, { downloadLinks = [] } = {})
       "As buscas contra as sequências embaralhadas (Altschul–Erickson preservando dinucleotídeos) usam exatamente os mesmos parâmetros de BLAST e cobertura da referência original. O veredito DETECTED / REVIEW / NO_SIGNAL segue inalterado.",
     ),
   );
+  const modeText = {
+    replay: "Reavaliação com os FASTA e parâmetros do controle integrado.",
+    alternative: "Avaliação avulsa com insumos escolhidos para esta comparação.",
+    catalog: "Avaliação pós-execução com a referência atual do catálogo.",
+  }[mode];
+  if (modeText) root.append(h("p", { text: modeText }));
+  root.append(h("p", { text: prov.coverage_scope === "original_hit_queries_unambiguous_clusters"
+    ? "A cobertura usa as consultas com hit original elegível. Empates entre posições ficam fora da cobertura."
+    : "Cobertura calculada na versão anterior. Cada busca podia somar consultas diferentes." }));
 
   root.append(h("div", { class: "gi-metrics" }, [
     metric("Consultas avaliadas", String(summary.total_queries ?? candidates.length)),
@@ -143,11 +152,11 @@ export function eulerianTriggerForm({
     [h("p", { text: "Gera réplicas locais preservando dinucleotídeos (Altschul–Erickson) a partir do FASTA de referência e executa buscas pareadas idênticas. O veredito principal não é alterado." })],
   );
   const replicatesInput = h("input", { id: `eulerian-rep-${sourceRunId || "tool"}`, type: "number", min: "1", max: "20", value: String(EULERIAN_DEFAULTS.eulerianReplicates) });
-  const seedInput = h("input", { id: `eulerian-seed-${sourceRunId || "tool"}`, type: "number", min: "0", value: String(EULERIAN_DEFAULTS.eulerianSeed) });
+  const seedInput = h("input", { id: `eulerian-seed-${sourceRunId || "tool"}`, type: "number", min: "0", value: sourceRunId ? "" : String(EULERIAN_DEFAULTS.eulerianSeed) });
 
   let dbSelect = null;
   let refPathInput = null;
-  if (databases.length) {
+  if (!sourceRunId && databases.length) {
     dbSelect = h("select", { id: `eulerian-db-${sourceRunId || "tool"}` }, [
       h("option", { value: "", text: sourceRunId ? "Usar referência desta execução (automático)" : "Selecione um banco preparado" }),
       ...databases.map((db) => {
@@ -158,7 +167,7 @@ export function eulerianTriggerForm({
     ]);
     if (defaultDb) dbSelect.value = defaultDb;
   }
-  refPathInput = h("input", { id: `eulerian-ref-${sourceRunId || "tool"}`, type: "text", "data-kind": "path", placeholder: "Opcional: caminho local para FASTA (.fa/.fasta)" });
+  if (!sourceRunId) refPathInput = h("input", { id: "eulerian-ref-tool", type: "text", "data-kind": "path", placeholder: "Opcional: caminho local para FASTA (.fa/.fasta)" });
 
   const statusArea = h("div", { role: "status", "aria-live": "polite" });
   const submitBtn = button("Gerar controle e comparar", async () => {
@@ -166,8 +175,8 @@ export function eulerianTriggerForm({
       submitBtn.disabled = true;
       const params = {
         replicates: Number(replicatesInput.value || 1),
-        seed: Number(seedInput.value || EULERIAN_DEFAULTS.eulerianSeed),
       };
+      if (seedInput.value !== "") params.seed = Number(seedInput.value);
       if (sourceRunId) params.source_run_id = sourceRunId;
       if (dbSelect?.value) params.db = dbSelect.value;
       if (refPathInput?.value.trim()) params.reference_fasta = refPathInput.value.trim();
@@ -210,9 +219,10 @@ export function eulerianTriggerForm({
 
   form.append(
     field("Réplicas de embaralhamento (1–20)", replicatesInput, "Padrão: 1 réplica (rápido). Valores maiores medem a frequência em múltiplos embaralhamentos."),
-    field("Semente base determinística", seedInput, "Registrada no relatório para reprodutibilidade."),
+    field("Semente base determinística", seedInput, sourceRunId ? "Em branco, usa a semente do controle integrado, quando disponível." : "Registrada no relatório para reprodutibilidade."),
     dbSelect ? field("Banco preparado (opcional)", dbSelect) : null,
-    field("Arquivo FASTA de referência local (opcional)", refPathInput, "Sobrepõe o banco selecionado quando informado."),
+    refPathInput ? field("Arquivo FASTA de referência local (opcional)", refPathInput, "Sobrepõe o banco selecionado quando informado.")
+      : linkButton("Avaliar com outra referência", "#/eulerian", "secondary"),
     h("div", { class: "gi-btnrow" }, [submitBtn]),
     statusArea,
   );
@@ -258,7 +268,7 @@ export async function renderEulerianTool(store) {
         ["Baixar Markdown", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(evalId)}&type=md`],
         ["Baixar tabela (TSV)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(evalId)}&type=tsv`],
       ];
-      resultHost.replaceChildren(renderEulerianReportSection(payload.report, { downloadLinks: links }));
+      resultHost.replaceChildren(renderEulerianReportSection(payload.report, { downloadLinks: links, mode: payload.metadata?.evaluation_mode }));
     } catch (err) {
       resultHost.replaceChildren(statusPanel("error", "Erro ao carregar relatório", err.message));
     }
@@ -283,7 +293,7 @@ export async function renderEulerianTool(store) {
   ]);
   const refInput = h("input", { id: "eulerian-tool-ref", type: "text", "data-kind": "path", placeholder: "Opcional: caminho Windows/WSL para reference.fa" });
   const repInput = h("input", { id: "eulerian-tool-replicates", type: "number", min: "1", max: "20", value: "1" });
-  const seedInput = h("input", { id: "eulerian-tool-seed", type: "number", min: "0", value: String(EULERIAN_DEFAULTS.eulerianSeed) });
+  const seedInput = h("input", { id: "eulerian-tool-seed", type: "number", min: "0" });
   const jobArea = h("div", { role: "status", "aria-live": "polite" });
 
   const startBtn = button("Gerar controle e comparar", async () => {
@@ -291,8 +301,8 @@ export async function renderEulerianTool(store) {
       startBtn.disabled = true;
       const params = {
         replicates: Number(repInput.value || 1),
-        seed: Number(seedInput.value || EULERIAN_DEFAULTS.eulerianSeed),
       };
+      if (seedInput.value !== "") params.seed = Number(seedInput.value);
       if (runSelect.value) params.source_run_id = runSelect.value;
       if (queriesInput.value.trim()) params.queries_fasta = queriesInput.value.trim();
       if (dbSelect.value) params.db = dbSelect.value;

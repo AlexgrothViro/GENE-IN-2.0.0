@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts/lib"), str(ROOT / "scripts/pipeline"), str(ROOT / "scripts/evidence")]
 
 from common import sha256_file, write_json_atomic  # noqa: E402
+from dashboard.evidence_options import optional_evidence_inputs  # noqa: E402
 from dashboard.handler import DashboardHandler  # noqa: E402
 from dashboard.jobs import build_command  # noqa: E402
 from dashboard.panels import PanelGateError, resolve_database_remapping_source  # noqa: E402
@@ -91,6 +92,26 @@ class PanelsDashboardTests(unittest.TestCase):
                 "manifest_sha256": sha256_file(panel_dir / "panel_manifest.json"),
             },
         )
+
+    def test_preflight_rejects_ready_panel_mismatch_before_index_checks(self):
+        panel = self.root / "ref/evidence_panels/panels/painel_pronto"
+        other = self.root / "ref/evidence_panels/panels/other"
+        effective = {
+            "competition_enabled": True, "competition_db": str(other / "blast/panel"),
+            "competition_labels": str(other / "labels.tsv"),
+            "remapping_enabled": True, "remapping_reference": str(panel / "panel.fa"),
+            "remapping_index": str(panel / "bowtie2/panel"), "library_mode": "shotgun",
+        }
+        with patch("dashboard.evidence_options.resolve_optional_inputs", return_value=({}, {"effective": effective})), \
+             patch("dashboard.evidence_options.verify_database") as verify, \
+             patch("dashboard.evidence_options.validate_mapping_reference") as inspect:
+            with self.assertRaisesRegex(ValueError, "mesmo painel 'painel_pronto'"):
+                optional_evidence_inputs({}, root=self.root)
+            effective["competition_enabled"] = False
+            with self.assertRaisesRegex(ValueError, "mesmo painel 'painel_pronto'"):
+                optional_evidence_inputs({}, root=self.root)
+        verify.assert_not_called()
+        inspect.assert_not_called()
 
     def test_build_command_panel_gate_and_remapping_source(self):
         rem = resolve_database_remapping_source("teschovirus_a", self.root)

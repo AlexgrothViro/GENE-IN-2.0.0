@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from collections.abc import Set
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 from pathlib import Path
 import random
@@ -57,6 +59,9 @@ DEFAULT_SEED = 20261202
 DEFAULT_REPLICATES = 1
 MAX_REPLICATES = 20
 DEFAULT_MINIMUM_ALIGNED_BP = 20
+REFERENCE_SNAPSHOT = "eulerian_decoy_reference.fa"
+QUERIES_SNAPSHOT = "eulerian_decoy_input.fa"
+COVERAGE_SCOPE = "original_hit_queries_unambiguous_clusters"
 
 _ACGT_SPLIT_RE = re.compile(r"([ACGT]+)")
 
@@ -279,23 +284,35 @@ def _summarize_task_tsvs(
                     "qcov": qcov,
                     "q_covered_bp": q_covered,
                     "s_intervals": s_intervals,
+                    "ambiguous_locus": False,
                 }
                 hit_count_by_query[qseqid] += 1
                 prev = best_by_query.get(qseqid)
                 cand_rank = (cluster_best["bitscore"], cluster_best["qcov"], -cluster_best["evalue"])
-                if prev is None or cand_rank > (prev["bitscore"], prev["qcov"], -prev["evalue"]):
+                if prev is None:
                     best_by_query[qseqid] = cluster_best
+                    continue
+                prev_rank = (prev["bitscore"], prev["qcov"], -prev["evalue"])
+                if cand_rank > prev_rank:
+                    best_by_query[qseqid] = cluster_best
+                elif cand_rank == prev_rank:
+                    locus = (cluster_best["sseqid"], cluster_best["s_intervals"])
+                    prev_locus = (prev["sseqid"], prev["s_intervals"])
+                    if locus != prev_locus:
+                        chosen = min((prev_locus, prev), (locus, cluster_best), key=lambda item: item[0])[1]
+                        chosen["ambiguous_locus"] = True
+                        best_by_query[qseqid] = chosen
     total_cov = _covered_bp_for_queries(best_by_query)
     return best_by_query, hit_count_by_query, total_cov
 
 
 def _covered_bp_for_queries(
     best_by_query: dict[str, dict],
-    query_ids: set[str] | None = None,
+    query_ids: Set[str] | None = None,
 ) -> int:
     by_subject: dict[str, list[tuple[int, int]]] = defaultdict(list)
     for qseqid, best in best_by_query.items():
-        if query_ids is not None and qseqid not in query_ids:
+        if best["ambiguous_locus"] or (query_ids is not None and qseqid not in query_ids):
             continue
         by_subject[best["sseqid"]].extend(best["s_intervals"])
     return sum(interval_size(intervals) for intervals in by_subject.values())
@@ -351,6 +368,9 @@ def render_eulerian_report_md(report: dict) -> str:
         "",
         "## Resumo comparativo",
         "",
+        "A cobertura soma posições nas referências usando as consultas com hit original elegível em ambas as buscas. "
+        "Alinhamentos empatados em posições distintas ficam fora da cobertura na busca correspondente.",
+        "",
         "| Métrica | Valor |",
         "|---|---|",
         f"| Consultas avaliadas | {summary['total_queries']} |",
@@ -403,7 +423,7 @@ def evaluate_eulerian_decoy(
     out_dir: str | Path,
     *,
     replicates: int = DEFAULT_REPLICATES,
-    base_seed: int = DEFAULT_SEED,
+    base_seed: int | None = None,
     threads: int = 2,
     minimum_qcov: float = 0.0,
     minimum_aligned_bp: int = DEFAULT_MINIMUM_ALIGNED_BP,
@@ -412,8 +432,20 @@ def evaluate_eulerian_decoy(
     profiles_path: str | Path | None = None,
     recover_short_fragments: bool = True,
     allow_empty_queries: bool = False,
+    snapshot_inputs: bool = False,
+    replay_provenance: dict | None = None,
 ) -> dict:
     """Run paired BLAST comparisons against reference FASTA and Eulerian decoys."""
+    if replay_provenance is not None:
+        criterion = replay_provenance["coverage_criterion"]
+        minimum_qcov = criterion["minimum_qcov"]
+        minimum_aligned_bp = criterion["minimum_aligned_bp"]
+        recover_short_fragments = replay_provenance["recover_short_fragments"]
+        allow_empty_queries = True
+        if base_seed is None:
+            base_seed = replay_provenance["base_seed"]
+    if base_seed is None:
+        base_seed = DEFAULT_SEED
     if isinstance(replicates, bool) or not isinstance(replicates, int) or not 1 <= replicates <= MAX_REPLICATES:
         raise ValueError(f"replicates must be an integer between 1 and {MAX_REPLICATES}")
     if isinstance(base_seed, bool) or not isinstance(base_seed, int) or base_seed < 0:
@@ -430,6 +462,30 @@ def evaluate_eulerian_decoy(
     out_path = Path(out_dir).resolve()
     out_path.mkdir(parents=True, exist_ok=True)
 
+    inputs = {}
+    if snapshot_inputs:
+        for kind, source, filename in (
+            ("reference", reference_path, REFERENCE_SNAPSHOT),
+            ("queries", queries_path, QUERIES_SNAPSHOT),
+        ):
+            if kind == "queries" and source == out_path / "candidate_sequences.fa":
+                inputs[kind] = source.name
+                continue
+            destination = out_path / filename
+            if source != destination:
+                shutil.copyfile(source, destination)
+            inputs[kind] = filename
+        queries_path = out_path / inputs["queries"]
+        reference_path = out_path / inputs["reference"]
+
+    queries_hash = sha256_file(queries_path)
+    reference_hash = sha256_file(reference_path)
+    if replay_provenance is not None and (
+        replay_provenance["input_queries_sha256"] != queries_hash
+        or replay_provenance["input_reference_sha256"] != reference_hash
+    ):
+        raise ValueError("Os arquivos do decoy diferem dos hashes da avaliação original.")
+
     queries_raw = read_fasta(queries_path)
     references_raw = read_fasta(reference_path)
     if not queries_raw and not allow_empty_queries:
@@ -441,16 +497,20 @@ def evaluate_eulerian_decoy(
     normalized_refs = _normalize_sequences_no_gaps(references_raw, "reference")
     qlen_by_id = {qseqid: len(seq) for qseqid, seq in queries.items()}
 
-    if experimental_activation_policy:
+    if replay_provenance is not None:
+        routing_config = replay_provenance["routing_config"]
+    elif experimental_activation_policy:
         policy = load_experimental_activation_policy(
             str(experimental_activation_policy),
             profiles_path=str(profiles_path) if profiles_path else None,
         )
+        routing_config = {"blast": policy["thresholds"]["blast"]}
     else:
         policy = load_public_activation_policy(
             str(activation_policy) if activation_policy else None,
             profiles_path=str(profiles_path) if profiles_path else None,
         )
+        routing_config = {"blast": policy["thresholds"]["blast"]}
     rep_seeds = replicate_seeds(base_seed, replicates)
     min_qcov = float(minimum_qcov)
 
@@ -475,7 +535,7 @@ def evaluate_eulerian_decoy(
             orig_routing = run_router(
                 str(norm_queries_path),
                 str(orig_db),
-                policy["thresholds"],
+                routing_config,
                 threads,
                 orig_short,
                 orig_conv,
@@ -488,6 +548,11 @@ def evaluate_eulerian_decoy(
                 minimum_qcov=min_qcov,
                 minimum_aligned_bp=minimum_aligned_bp,
             )
+            if replay_provenance is not None and any(
+                orig_routing.get(current) != replay_provenance[recorded]
+                for current, recorded in (("profiles", "blast_parameters"), ("blastn_version", "blastn_version"))
+            ):
+                raise ValueError("A versão ou os parâmetros do BLAST diferem da avaliação original.")
             orig_short.unlink(missing_ok=True)
             orig_conv.unlink(missing_ok=True)
             shutil.rmtree(orig_db.parent, ignore_errors=True)
@@ -509,21 +574,21 @@ def evaluate_eulerian_decoy(
                 run_router(
                     str(norm_queries_path),
                     str(decoy_db),
-                    policy["thresholds"],
+                    routing_config,
                     threads,
                     decoy_short,
                     decoy_conv,
                     None,
                     recover_short_fragments=recover_short_fragments,
                 )
-                rep_best_map, _, rep_cov = _summarize_task_tsvs(
+                rep_best_map, _, _ = _summarize_task_tsvs(
                     [("blastn-short", decoy_short), ("blastn", decoy_conv)],
                     qlen_by_id,
                     minimum_qcov=min_qcov,
                     minimum_aligned_bp=minimum_aligned_bp,
                 )
                 replicate_bests.append(rep_best_map)
-                replicate_covered_bp.append(rep_cov)
+                replicate_covered_bp.append(_covered_bp_for_queries(rep_best_map, orig_bests.keys()))
                 # Free per-replicate temp FASTA, BLAST DB, and hit TSVs before next replicate.
                 decoy_short.unlink(missing_ok=True)
                 decoy_conv.unlink(missing_ok=True)
@@ -592,7 +657,7 @@ def evaluate_eulerian_decoy(
         rows_in_bin = by_bin_queries.get(bin_id, [])
         if bin_id == "lt20" and not rows_in_bin:
             continue
-        qids_in_bin = {row["qseqid"] for row in rows_in_bin}
+        qids_in_bin = {row["qseqid"] for row in rows_in_bin if row["qseqid"] in orig_bests}
         orig_hit_count = sum(1 for row in rows_in_bin if row["original_best_bitscore"] is not None)
         alert_count = sum(1 for row in rows_in_bin if row["alert"])
         orig_cov = _covered_bp_for_queries(orig_bests, qids_in_bin)
@@ -636,13 +701,16 @@ def evaluate_eulerian_decoy(
             "non_acgt_preserved": True,
             "recover_short_fragments": recover_short_fragments,
             "coverage_criterion": {"minimum_qcov": min_qcov, "minimum_aligned_bp": minimum_aligned_bp},
-            "input_queries_sha256": sha256_file(queries_path),
-            "input_reference_sha256": sha256_file(reference_path),
+            "input_queries_sha256": queries_hash,
+            "input_reference_sha256": reference_hash,
+            "input_snapshots": inputs,
+            "routing_config": routing_config,
+            "coverage_scope": COVERAGE_SCOPE,
             "reference_sequence_count": len(normalized_refs),
             "reference_total_bp": sum(len(v) for v in normalized_refs.values()),
             "decoy_fastas_sha256": decoy_hashes,
             "blastn_version": orig_routing.get("blastn_version", "UNKNOWN"),
-            "blast_parameters": orig_routing.get("profiles", profile_parameters(policy["thresholds"])),
+            "blast_parameters": orig_routing.get("profiles", profile_parameters(routing_config)),
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         },
         "summary": {
@@ -658,10 +726,10 @@ def evaluate_eulerian_decoy(
         "candidates": candidates,
     }
 
-    write_json_atomic(out_path / "eulerian_decoy_report.json", report)
     write_text_atomic(out_path / "eulerian_decoy_report.md", render_eulerian_report_md(report))
     tsv_rows = [{field: row[field] for field in TSV_FIELDS} for row in candidates]
     write_tsv_atomic(out_path / "eulerian_decoy_queries.tsv", tsv_rows, TSV_FIELDS)
+    write_json_atomic(out_path / "eulerian_decoy_report.json", report)
     return report
 
 
@@ -671,7 +739,7 @@ def main() -> None:
     parser.add_argument("--reference", required=True, help="Reference FASTA to shuffle preserving dinucleotides")
     parser.add_argument("--out-dir", required=True, help="Output directory for JSON/MD/TSV decoy reports")
     parser.add_argument("--replicates", type=int, default=DEFAULT_REPLICATES)
-    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--seed", type=int)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--minimum-qcov", type=float, default=0.0)
     parser.add_argument("--minimum-aligned-bp", type=int, default=DEFAULT_MINIMUM_ALIGNED_BP)
@@ -681,7 +749,18 @@ def main() -> None:
     policy_group.add_argument("--experimental-activation-policy")
     parser.add_argument("--no-recover-short-fragments", action="store_true")
     parser.add_argument("--allow-empty-queries", action="store_true")
+    parser.add_argument("--snapshot-inputs", action="store_true")
+    parser.add_argument("--replay-report", type=Path)
+    parser.add_argument("--replay-sha256")
     args = parser.parse_args()
+    replay = None
+    if args.replay_report is not None:
+        report_bytes = args.replay_report.read_bytes()
+        if args.replay_sha256 and hashlib.sha256(report_bytes).hexdigest() != args.replay_sha256:
+            raise ValueError("O relatório integrado mudou antes da reavaliação.")
+        replay = json.loads(report_bytes)["provenance"]
+    elif args.replay_sha256:
+        parser.error("--replay-sha256 requires --replay-report")
     evaluate_eulerian_decoy(
         args.queries,
         args.reference,
@@ -696,6 +775,8 @@ def main() -> None:
         profiles_path=args.profiles,
         recover_short_fragments=not args.no_recover_short_fragments,
         allow_empty_queries=args.allow_empty_queries,
+        snapshot_inputs=args.snapshot_inputs,
+        replay_provenance=replay,
     )
 
 

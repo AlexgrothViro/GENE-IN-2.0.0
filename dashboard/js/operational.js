@@ -67,7 +67,10 @@ export function optionalEvidenceControls(store) {
         if (!chosen) return;
         store.set({ wizard: { competitionEnabled: true, competitionDb: chosen.competition_db, competitionLabels: chosen.competition_labels } });
         refresh();
-        result.replaceChildren(statusPanel("info", "Painel selecionado", `Painel '${chosen.panel_id}' preenchido automaticamente. Clique em Conferir arquivos opcionais para validar.`));
+        const issues = optionalEvidenceIssues(store.get().wizard);
+        result.replaceChildren(issues.length
+          ? statusPanel("blocked", "Revise as verificações adicionais", issues.join("; "))
+          : statusPanel("info", "Painel selecionado", `Painel '${chosen.panel_id}' preenchido automaticamente. Clique em Conferir arquivos opcionais para validar.`));
       });
       root.append(field("Atalho: painel competitivo pronto", quickCompPanel));
     }
@@ -795,7 +798,10 @@ export async function renderResults(store, selectedRunId = "") {
                     ["Baixar decoy (Markdown)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=md`],
                     ["Baixar decoy (TSV)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=tsv`],
                   ];
-              eulerianHost.replaceChildren(renderEulerianReportSection(payload.report, { downloadLinks }));
+              if (payload.source === "posthoc" && available.has("eulerian_decoy_report")) {
+                downloadLinks.push(["Baixar controle integrado (JSON)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_report`]);
+              }
+              eulerianHost.replaceChildren(renderEulerianReportSection(payload.report, { downloadLinks, mode: payload.metadata?.evaluation_mode }));
             }
           } catch (_) {}
         };

@@ -2,6 +2,8 @@
 
 ## Em desenvolvimento (2.2.0 — Marcos 2 e 3: Decoy Euleriano, Painéis Competitivos e Remapeamento 1-clique)
 
+- **Reprodutibilidade e validação de entradas:** reavaliações usam os FASTA preservados, os hashes e os parâmetros do controle integrado. A cobertura compara a mesma coorte de consultas com hit original elegível e exclui empates entre posições. Painéis gerenciados precisam coincidir na competição e no remapeamento antes da busca.
+
 - **Endurecimento e calibração empírica (revisão independente e ensaios B1–B3):**
   - `build_competitive_panel.py` usa códigos curtos de 2 letras nos IDs `GI2_*` (máximo 48 caracteres, evitando o limite de 50 caracteres do `makeblastdb -parse_seqids` inclusive nos oligos longos de `config/panel_recipes.json`), converte `U → T` no RNA antes do Bowtie2 e rejeita gaps (`-`), sequências vazias e leituras `.fa.gz` acima dos limites.
   - `competitive_panel_manager.py` e `finalize_panel.py` usam caminhos POSIX no manifesto, verificação inversa contra arquivos não declarados no painel/pacote (ex.: índices `.bt2l` injetados), cotas contra bombas `.tar.gz`/`.fa.gz` e entradas duplicadas, limpeza segura de `.staging` sob `SIGTERM` e substituição atômica compatível com Windows. O padrão `GENEIN_PANEL_HOST_MAX_BASES = 50 Mb` foi validado empiricamente em `36,0 s`, pico de `215,2 MiB` RAM e `136,1 MiB` em disco.
