@@ -1,0 +1,211 @@
+{
+  "protocol": "protocolo-validacao-2026-12 / T1",
+  "scope": "in silico decision layer; NOT biological validation",
+  "seed": 20261203,
+  "grid": {
+    "divergences": [
+      0.0,
+      0.03,
+      0.08,
+      0.15
+    ],
+    "lengths": [
+      120,
+      300,
+      800
+    ],
+    "negatives": 4
+  },
+  "confusion_sample_level": {
+    "TP": 12,
+    "FN": 0,
+    "TN": 4,
+    "FP": 0
+  },
+  "sensitivity_all_positives": 1.0,
+  "sensitivity_favorable_regime": 1.0,
+  "specificity_hard_negatives": 1.0,
+  "criteria_violations": [],
+  "rows": [
+    {
+      "case": "pos_d00_L120",
+      "truth": "present",
+      "divergence": 0.0,
+      "length": 120,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 120,
+      "favorable": false
+    },
+    {
+      "case": "pos_d00_L300",
+      "truth": "present",
+      "divergence": 0.0,
+      "length": 300,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 300,
+      "favorable": true
+    },
+    {
+      "case": "pos_d00_L800",
+      "truth": "present",
+      "divergence": 0.0,
+      "length": 800,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 800,
+      "favorable": true
+    },
+    {
+      "case": "pos_d03_L120",
+      "truth": "present",
+      "divergence": 0.03,
+      "length": 120,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 120,
+      "favorable": false
+    },
+    {
+      "case": "pos_d03_L300",
+      "truth": "present",
+      "divergence": 0.03,
+      "length": 300,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 298,
+      "favorable": true
+    },
+    {
+      "case": "pos_d03_L800",
+      "truth": "present",
+      "divergence": 0.03,
+      "length": 800,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 800,
+      "favorable": true
+    },
+    {
+      "case": "pos_d08_L120",
+      "truth": "present",
+      "divergence": 0.08,
+      "length": 120,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 120,
+      "favorable": false
+    },
+    {
+      "case": "pos_d08_L300",
+      "truth": "present",
+      "divergence": 0.08,
+      "length": 300,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 298,
+      "favorable": true
+    },
+    {
+      "case": "pos_d08_L800",
+      "truth": "present",
+      "divergence": 0.08,
+      "length": 800,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 800,
+      "favorable": true
+    },
+    {
+      "case": "pos_d15_L120",
+      "truth": "present",
+      "divergence": 0.15,
+      "length": 120,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 118,
+      "favorable": false
+    },
+    {
+      "case": "pos_d15_L300",
+      "truth": "present",
+      "divergence": 0.15,
+      "length": 300,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 299,
+      "favorable": false
+    },
+    {
+      "case": "pos_d15_L800",
+      "truth": "present",
+      "divergence": 0.15,
+      "length": 800,
+      "outcome": "CANDIDATES_FOR_REVIEW",
+      "level": "REVIEW",
+      "flagged": true,
+      "target_specific": true,
+      "main_coverage_bp": 800,
+      "favorable": false
+    },
+    {
+      "case": "neg_hard_0",
+      "truth": "absent",
+      "outcome": "NO_EVIDENCE_RECOVERED",
+      "level": "NO_SIGNAL",
+      "flagged": false,
+      "neighbour_specific": false,
+      "main_coverage_bp": 0
+    },
+    {
+      "case": "neg_hard_1",
+      "truth": "absent",
+      "outcome": "NO_EVIDENCE_RECOVERED",
+      "level": "NO_SIGNAL",
+      "flagged": false,
+      "neighbour_specific": false,
+      "main_coverage_bp": 0
+    },
+    {
+      "case": "neg_hard_2",
+      "truth": "absent",
+      "outcome": "NO_EVIDENCE_RECOVERED",
+      "level": "NO_SIGNAL",
+      "flagged": false,
+      "neighbour_specific": false,
+      "main_coverage_bp": 0
+    },
+    {
+      "case": "neg_hard_3",
+      "truth": "absent",
+      "outcome": "NO_EVIDENCE_RECOVERED",
+      "level": "NO_SIGNAL",
+      "flagged": false,
+      "neighbour_specific": false,
+      "main_coverage_bp": 0
+    }
+  ]
+}
