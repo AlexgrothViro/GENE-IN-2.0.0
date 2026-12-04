@@ -40,7 +40,15 @@ from run_state import (
 from analysis_profiles import load_profiles, resolve_profile
 from common import fsync_directory, sha256_file
 from .custom_database import custom_blast_prefix, custom_database_env
-from .evidence_options import optional_evidence_inputs
+from .evidence_options import local_path as _local_option_path, optional_evidence_inputs
+from .eulerian import (
+    get_eulerian_root,
+    resolve_eulerian_inputs,
+    validate_replicates as validate_eulerian_replicates,
+    validate_seed as validate_eulerian_seed,
+    write_eulerian_metadata,
+)
+from .panels import validate_build_panel_params
 from contig_comparison import (
     finalize_contig_comparison_cancellation, list_comparisons, resolve_source,
     safe_id, safe_name,
@@ -727,7 +735,7 @@ def assembly_command_args(params):
     return ["--assembler", selected, "--analysis-profile", profile]
 
 
-def build_command(action, params, *, custom_database_prefix=None):
+def build_command(action, params, *, custom_database_prefix=None, eulerian_inputs=None):
     cmd = []
     env = {}
 
@@ -859,6 +867,13 @@ def build_command(action, params, *, custom_database_prefix=None):
             cmd.extend(["--kmer", str(params["kmer"])])
         if token:
             env["EVIDENCE_RESERVATION_TOKEN"] = token
+        if _truthy_flag(params.get("eulerian_decoy")):
+            env["EVIDENCE_EULERIAN_DECOY"] = "true"
+            env["EVIDENCE_EULERIAN_REPLICATES"] = str(validate_eulerian_replicates(params.get("eulerian_replicates")))
+            env["EVIDENCE_EULERIAN_SEED"] = str(validate_eulerian_seed(params.get("eulerian_seed")))
+            raw_ref = str(params.get("eulerian_reference") or "").strip()
+            if raw_ref:
+                env["EVIDENCE_EULERIAN_REFERENCE"] = str(_local_option_path(raw_ref, get_repo_root(), "a referência euleriana"))
 
     elif action == "evidence_batch":
         manifest_id = validate_sample_id(params["manifest_id"])
@@ -983,6 +998,49 @@ def build_command(action, params, *, custom_database_prefix=None):
         if params.get("ncbi_db"):
             cmd.extend(["--ncbi-db", str(params["ncbi_db"]).strip()])
 
+    elif action == "eulerian_decoy":
+        resolved = eulerian_inputs if eulerian_inputs is not None else resolve_eulerian_inputs(params, get_repo_root())
+        eval_id = validate_run_id(params.get("eval_id") or "eulerian-preview")
+        out_dir = get_eulerian_root(repo_root=get_repo_root()) / eval_id
+        raw_threads = params.get("threads", 2)
+        if isinstance(raw_threads, bool):
+            raise ValueError("Número de threads inválido.")
+        threads = int(2 if raw_threads in (None, "") else raw_threads)
+        if not 1 <= threads <= 256:
+            raise ValueError("Número de threads inválido (use de 1 a 256).")
+        cmd = [
+            sys.executable,
+            "scripts/evidence/eulerian_decoy.py",
+            "--queries", str(resolved["queries_fasta"]),
+            "--reference", str(resolved["reference_fasta"]),
+            "--out-dir", str(out_dir),
+            "--replicates", str(resolved["replicates"]),
+            "--seed", str(resolved["seed"]),
+            "--threads", str(threads),
+        ]
+        if resolved["replay_path"] is not None:
+            cmd.extend(["--replay-report", str(resolved["replay_path"]), "--replay-sha256", resolved["replay_sha256"]])
+
+    elif action == "build_competitive_panel":
+        validated = validate_build_panel_params(params, get_repo_root())
+        raw_threads = params.get("threads", 2)
+        if isinstance(raw_threads, bool):
+            raise ValueError("Número de threads inválido.")
+        threads = int(2 if raw_threads in (None, "") else raw_threads)
+        if not 1 <= threads <= 256:
+            raise ValueError("Número de threads inválido (use de 1 a 256).")
+        cmd = [
+            sys.executable,
+            "scripts/evidence/competitive_panel_manager.py",
+            "build",
+            "--panel-id", validated["panel_id"],
+            "--out-root", str(validated["panels_root"]),
+            "--threads", str(threads),
+        ]
+        for category, paths in validated["sources"].items():
+            for item in paths:
+                cmd.extend(["--source", f"{category}={item}"])
+
     else:
         raise ValueError(f"Acao desconhecida: {action}")
 
@@ -1042,8 +1100,22 @@ def _run_job(job_id, action, params, leases):
                 raise ValueError("O índice customizado está em atualização. Aguarde a preparação do banco e tente novamente.") from error
             except OSError as error:
                 raise ValueError("Não foi possível reservar o índice customizado para a análise.") from error
-        cmd, extra_env = (build_command(action, params) if custom_prefix is None
-                          else build_command(action, params, custom_database_prefix=custom_prefix))
+        if action == "eulerian_decoy":
+            root = get_repo_root()
+            resolved = resolve_eulerian_inputs(params, root)
+            cmd, extra_env = build_command(action, params, eulerian_inputs=resolved)
+            eval_id = validate_run_id(params["eval_id"])
+            public_fields = ("source_run_id", "db", "replicates", "seed", "evaluation_mode", "replay_sha256")
+            write_eulerian_metadata(get_eulerian_root(repo_root=root) / eval_id, {
+                **{key: resolved[key] for key in public_fields},
+                "eval_id": eval_id,
+                "queries_fasta": str(resolved["queries_fasta"]),
+                "reference_fasta": str(resolved["reference_fasta"]),
+                "created_at": iso_now(),
+            })
+        else:
+            cmd, extra_env = (build_command(action, params) if custom_prefix is None
+                              else build_command(action, params, custom_database_prefix=custom_prefix))
         with jobs_lock:
             admitted_manifest = jobs[job_id].get("database_manifest_sha256")
         if admitted_manifest and extra_env.get("GENEIN_EXPECTED_BLAST_MANIFEST_SHA256") != admitted_manifest:
@@ -1051,7 +1123,7 @@ def _run_job(job_id, action, params, leases):
         env.update(extra_env)
         if extra_env.get("GENEIN_WORK_ROOT"):
             Path(extra_env["GENEIN_WORK_ROOT"]).mkdir(parents=True, exist_ok=False)
-    except (ValueError, KeyError) as e:
+    except (ValueError, KeyError, OSError) as e:
         with jobs_lock:
             if jobs[job_id].get("status") == "cancelled":
                 return
@@ -1211,6 +1283,17 @@ def _run_job(job_id, action, params, leases):
                     if comparison is None:
                         raise RuntimeError("comparacao concluiu sem artefato promovido valido")
                     jobs[job_id]["run"] = comparison
+                elif action == "eulerian_decoy":
+                    jobs[job_id]["run"] = {
+                        "eval_id": params["eval_id"],
+                        "source_run_id": str(params.get("source_run_id") or ""),
+                        "action": "eulerian_decoy",
+                    }
+                elif action == "build_competitive_panel":
+                    jobs[job_id]["run"] = {
+                        "panel_id": str(params.get("panel_id") or ""),
+                        "action": "build_competitive_panel",
+                    }
             else:
                 failure_type = classify_evidence_failure(output_buf, rc)
                 failure_message = {
@@ -1218,6 +1301,14 @@ def _run_job(job_id, action, params, leases):
                     "PROCESS_KILLED": "Processo morto por SIGKILL. Pode ter sido encerrado pelo sistema por falta de memória ou por uma ação externa; confira o log do sistema.",
                     "PROCESS_TERMINATED": "Processo interrompido por SIGTERM (sinal de término externo).",
                 }.get(failure_type, f"Processo encerrou com código de erro {rc}")
+                if action in {"eulerian_decoy", "build_competitive_panel"} and failure_type not in {"MEMORY_EXHAUSTED", "PROCESS_KILLED", "PROCESS_TERMINATED"}:
+                    tail_lines = [line.strip() for line in output_buf if str(line or "").strip()]
+                    if tail_lines:
+                        failure_message = f"{failure_message} — {tail_lines[-1][:240]}"
+                if action == "eulerian_decoy":
+                    eval_dir = get_eulerian_root(repo_root=get_repo_root()) / validate_run_id(params["eval_id"])
+                    if eval_dir.is_dir() and not (eval_dir / "eulerian_decoy_report.json").is_file():
+                        shutil.rmtree(eval_dir, ignore_errors=True)
                 jobs[job_id].update({
                     "status": "failed",
                     "failure_type": failure_type,

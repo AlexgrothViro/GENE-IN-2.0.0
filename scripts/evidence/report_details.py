@@ -123,7 +123,7 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         for candidate in candidates:
             lines.append(f"| `{candidate.get('locus_id', '')}` | {candidate.get('taxon') or 'não informado'} | {candidate.get('taxonomic_status', 'NOT_EVALUATED')} |")
         lines.extend(["", "PANEL_TAXON_PREFERRED indica preferência entre os hits taxonômicos reportados no painel; não confirma espécie. AMBIGUOUS mantém a atribuição em revisão."])
-    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. Cobertura de query = bases cobertas na query / comprimento da query. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: cobertas/tamanho | Cobertura da query | Especificidade | Suporte | Cobertura reads | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
+    lines.extend(["", "## Detalhe por candidato/locus", "", "Identidade e comprimento vêm dos HSPs elegíveis associados ao locus. Cobertura de query = bases cobertas na query / comprimento da query. O candidato continua disponível para avaliação; a classe não é uma seleção final.", "", "| Locus | Query(s) | Referência/accession | Classe | Identidade % | Alinhamento máx. (bp) | Query: cobertas/tamanho | Cobertura da query | Especificidade | Suporte (templates únicos) | Cobertura por reads a 1× | Concordância de montagem |", "|---|---|---|---|---:|---:|---|---:|---|---|---|---|"])
     for candidate in candidates:
         locus_id = candidate.get("locus_id", "")
         best = best_by_locus.get(locus_id, {})
@@ -133,8 +133,19 @@ def render_details(run_dir: str | Path, data: dict) -> str:
         qlen = int(matched_query.get("qlen") or 0)
         qcovered = int(matched_query.get("query_covered_bp") or 0)
         qcov = qcovered / qlen if qlen else 0.0
+        sup = candidate.get("support") or {}
+        sup_status = sup.get("status", "NOT_EVALUATED")
+        sup_cell = f"{sup_status} ({sup.get('unique_templates', 0)})" if sup_status == "SUPPORT_AVAILABLE" else sup_status
+        cov = candidate.get("coverage") or {}
+        cov_status = cov.get("status", "NOT_EVALUATED")
+        if cov_status == "AVAILABLE":
+            pct = max(0.0, float(cov.get("breadth_1x") or 0.0) * 100.0)
+            pct_txt = f"{int(round(pct))}%" if abs(pct - round(pct)) < 1e-6 else f"{pct:.1f}%".replace(".", ",")
+            cov_cell = f"{cov_status} ({pct_txt})"
+        else:
+            cov_cell = cov_status
         lines.append(
-            f"| `{locus_id}` | `{';'.join(candidate.get('query_ids', []))}` | `{candidate.get('reference_id', '')}` | {candidate.get('candidate_class', 'NOT_EVALUATED')} | {best.get('identity_pct', 'NA')} | {best.get('alignment_length', 'NA')} | {qcovered}/{qlen or 'NA'} | {qcov:.3f} | {candidate.get('specificity_status', 'NOT_EVALUATED')} | {candidate.get('support', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('coverage', {}).get('status', 'NOT_EVALUATED')} | {candidate.get('assembly_support', {}).get('status', 'NOT_EVALUATED')} |"
+            f"| `{locus_id}` | `{';'.join(candidate.get('query_ids', []))}` | `{candidate.get('reference_id', '')}` | {candidate.get('candidate_class', 'NOT_EVALUATED')} | {best.get('identity_pct', 'NA')} | {best.get('alignment_length', 'NA')} | {qcovered}/{qlen or 'NA'} | {qcov:.3f} | {candidate.get('specificity_status', 'NOT_EVALUATED')} | {sup_cell} | {cov_cell} | {candidate.get('assembly_support', {}).get('status', 'NOT_EVALUATED')} |"
         )
     if (root / "candidate_queries.json").is_file():
         lines.extend(["", "Sequências candidatas para revisão: `candidate_sequences.fa`; alinhamentos e comprimentos: `candidate_sequences.tsv`; origens e hashes: `candidate_queries.json`.",

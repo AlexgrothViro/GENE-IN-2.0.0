@@ -34,6 +34,23 @@ def operand(path: str) -> str:
     return f'./{path}' if path.startswith('-') else path
 
 
+def validate_managed_panel_pair(reference, index, competition_db, competition_labels):
+    """A generated panel uses one identifier namespace for both indexes."""
+    reference = Path(reference).resolve()
+    index = Path(index).resolve()
+    for panel in (reference.parent, index.parent.parent):
+        expected_reference = panel / "panel.fa"
+        expected_index = panel / "bowtie2" / "panel"
+        if not (panel / "panel_manifest.json").is_file():
+            continue
+        if reference != expected_reference and index != expected_index:
+            continue
+        if (reference != expected_reference or index != expected_index
+                or not competition_db or Path(competition_db).resolve() != panel / "blast" / "panel"
+                or not competition_labels or Path(competition_labels).resolve() != panel / "labels.tsv"):
+            raise ValueError(f"Use o mesmo painel '{panel.name}' na comparação competitiva e no remapeamento.")
+
+
 def validate(index: str, reference: str, loci_path: str | None) -> dict:
     size = Path(reference).stat().st_size
     if size > MAX_REFERENCE_BYTES:

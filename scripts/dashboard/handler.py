@@ -52,7 +52,15 @@ from dashboard.config import (
 from dashboard.experimental import (
     direct_map_artifact, direct_map_run, list_direct_map_runs,
 )
-from dashboard.evidence_options import optional_evidence_inputs, optional_evidence_defaults
+from dashboard.eulerian import (
+    list_eulerian_evaluations, load_eulerian_result, resolve_eulerian_artifact,
+)
+from dashboard.panels import (
+    PanelGateError, get_panels_root, panels_overview,
+    preflight_panel_build, resolve_database_remapping_source,
+)
+from competitive_panel_manager import export_panel_archive, import_panel_archive, validate_panel_id
+from dashboard.evidence_options import local_path as _panel_local_path, optional_evidence_inputs, optional_evidence_defaults
 from dashboard import session
 from contig_comparison import (
     comparison_artifact, finalize_contig_comparison_cancellation,
@@ -154,22 +162,29 @@ def serve_file(handler, filepath, content_type, download=False):
         handler.send_error(HTTPStatus.NOT_FOUND, "Arquivo não encontrado")
         return
     try:
-        body = filepath.read_bytes()
+        file_size = filepath.stat().st_size
+        handle = filepath.open("rb")
     except OSError as exc:
         logger.error("Erro ao ler arquivo estático %s: %s", filepath, exc)
         handler.send_error(HTTPStatus.INTERNAL_SERVER_ERROR, "Erro ao ler arquivo")
         return
-    handler.send_response(HTTPStatus.OK)
-    handler.send_header("Content-Type", content_type)
-    handler.send_header("Content-Length", str(len(body)))
-    if download:
-        handler.send_header("Content-Disposition", f'attachment; filename="{filepath.name}"')
-    if content_type.split(";")[0].strip() in CACHE_BYPASS_CONTENT_TYPES:
-        handler.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        handler.send_header("Pragma", "no-cache")
-        handler.send_header("Expires", "0")
-    handler.end_headers()
-    handler.wfile.write(body)
+    try:
+        handler.send_response(HTTPStatus.OK)
+        handler.send_header("Content-Type", content_type)
+        handler.send_header("Content-Length", str(file_size))
+        if download:
+            handler.send_header("Content-Disposition", f'attachment; filename="{filepath.name}"')
+        if content_type.split(";")[0].strip() in CACHE_BYPASS_CONTENT_TYPES:
+            handler.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            handler.send_header("Pragma", "no-cache")
+            handler.send_header("Expires", "0")
+        handler.end_headers()
+        if file_size <= 4 * 1024 * 1024:
+            handler.wfile.write(handle.read())
+        else:
+            shutil.copyfileobj(handle, handler.wfile, 1024 * 1024)
+    finally:
+        handle.close()
 
 
 def _sha256_bytes(data):
@@ -205,6 +220,18 @@ def cleanup_temp_files():
                     item.unlink()
                 elif item.is_dir():
                     shutil.rmtree(item)
+            except Exception as exc:
+                errors.append(f"Erro ao remover {item.name}: {exc}")
+    export_dir = get_panels_root(repo_root=REPO_ROOT) / ".exports"
+    if export_dir.is_dir():
+        for item in export_dir.iterdir():
+            try:
+                if item.is_file() or item.name.startswith("."):
+                    freed += item.stat().st_size if item.is_file() else 0
+                    if item.is_file():
+                        item.unlink()
+                    elif item.is_dir():
+                        shutil.rmtree(item)
             except Exception as exc:
                 errors.append(f"Erro ao remover {item.name}: {exc}")
     return {"freed_bytes": freed, "errors": errors, "success": len(errors) == 0}
@@ -507,6 +534,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 ctype = "text/plain; charset=utf-8"
             return serve_file(self, target, ctype, download=query_one(query, "type") in {
                 "candidate_fasta", "candidate_sequences", "candidate_queries",
+                "eulerian_decoy_report", "eulerian_decoy_markdown", "eulerian_decoy_queries",
             })
         # P&D experimental (mapeamento direto): descoberta somente-leitura,
         # separada do fluxo canonico Evidence V2 / Alpha.2.
@@ -526,6 +554,63 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 else "text/plain; charset=utf-8"
             )
             return serve_file(self, target, ctype)
+        if parsed.path == "/api/eulerian-decoy/runs":
+            try:
+                source_run = query_one(query, "source_run")
+                return json_response(self, HTTPStatus.OK, {
+                    "evaluations": list_eulerian_evaluations(source_run or None, repo_root=REPO_ROOT),
+                })
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        if parsed.path == "/api/eulerian-decoy/result":
+            try:
+                return json_response(self, HTTPStatus.OK, load_eulerian_result(
+                    eval_id=query_one(query, "id"),
+                    run_id=query_one(query, "run"),
+                    repo_root=REPO_ROOT,
+                ))
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        if parsed.path == "/api/eulerian-decoy/artifact":
+            try:
+                target = resolve_eulerian_artifact(
+                    query_one(query, "id"),
+                    query_one(query, "type"),
+                    repo_root=REPO_ROOT,
+                )
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            except FileNotFoundError:
+                return self.send_error(HTTPStatus.NOT_FOUND, "Artefato euleriano não encontrado")
+            ctype = (
+                "application/json; charset=utf-8" if target.suffix == ".json"
+                else "text/tab-separated-values; charset=utf-8" if target.suffix == ".tsv"
+                else "text/markdown; charset=utf-8"
+            )
+            return serve_file(self, target, ctype, download=True)
+        if parsed.path == "/api/panels":
+            return json_response(self, HTTPStatus.OK, panels_overview(REPO_ROOT))
+        if parsed.path == "/api/panels/remapping-source":
+            try:
+                db_name = query_one(query, "db")
+                return json_response(self, HTTPStatus.OK, resolve_database_remapping_source(db_name, REPO_ROOT))
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+        if parsed.path == "/api/panels/export":
+            try:
+                panel_id = validate_panel_id(query_one(query, "id"))
+                panels_root = get_panels_root(repo_root=REPO_ROOT)
+                from competitive_panel_manager import get_panel
+                info = get_panel(panel_id, panels_root)
+                manifest_hash = str(info.get("manifest_sha256") or "")[:16] or "current"
+                export_dir = panels_root / ".exports"
+                cached = export_dir / f"{panel_id}-{manifest_hash}.tar.gz"
+                archive = cached if cached.is_file() and cached.stat().st_size > 0 else export_panel_archive(panel_id, panels_root, cached)
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            except FileNotFoundError:
+                return self.send_error(HTTPStatus.NOT_FOUND, "Painel competitivo não encontrado")
+            return serve_file(self, archive, "application/gzip", download=True)
         if parsed.path == "/api/evidence/options":
             try:
                 return json_response(self, HTTPStatus.OK, optional_evidence_defaults(root=REPO_ROOT))
@@ -658,6 +743,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
             except ValueError as error:
                 return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error), "valid": False})
             return json_response(self, HTTPStatus.OK, {"valid": True, "options": details})
+        if parsed.path == "/api/panels/preflight":
+            try:
+                gate = preflight_panel_build(payload, REPO_ROOT)
+                return json_response(self, HTTPStatus.OK, gate)
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(error)})
+        if parsed.path == "/api/panels/import":
+            archive_path = _panel_local_path(payload.get("archive_path"), REPO_ROOT, "o pacote do painel (.tar.gz)")
+            if not str(archive_path.name).lower().endswith((".tar.gz", ".tgz")):
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": "Informe um pacote com extensão .tar.gz ou .tgz."})
+            try:
+                imported = import_panel_archive(archive_path, get_panels_root(repo_root=REPO_ROOT))
+            except FileExistsError as error:
+                return json_response(self, HTTPStatus.CONFLICT, {"error": str(error)})
+            except ValueError as error:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            return json_response(self, HTTPStatus.OK, {"imported": imported})
 
         if parsed.path == "/api/config/env":
             prevalidated_updates = payload.get("config", {})
@@ -911,7 +1013,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def start_job(self, action, params):
         cleanup_old_jobs()
-        if action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch"}:
+        if action not in {"check_env", "demo", "import_sample", "build_db", "pipeline", "rebuild_env", "advanced_analysis", "assembly_only", "compare_contigs", "evidence_pipeline", "evidence_batch", "eulerian_decoy", "build_competitive_panel"}:
             logger.warning("Tentativa de ação inválida: '%s'", action)
             return text_response(self, HTTPStatus.BAD_REQUEST, "Ação inválida")
         params = params or {}
@@ -941,6 +1043,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if action == "compare_contigs":
             params["comparison_id"] = job_id
             build_command(action, params)
+        if action == "eulerian_decoy":
+            params["eval_id"] = job_id
+            try:
+                build_command(action, params)
+            except ValueError as exc:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+        if action == "build_competitive_panel":
+            try:
+                build_command(action, params)
+            except PanelGateError as exc:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(exc), **exc.gate})
+            except ValueError as exc:
+                return json_response(self, HTTPStatus.BAD_REQUEST, {"error": str(exc)})
         if action in {"evidence_pipeline", "evidence_batch"}:
             params["run_id"] = job_id
             build_command(action, params)
@@ -982,9 +1097,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 for item in jobs.values()
             ):
                 return json_response(self, HTTPStatus.CONFLICT, {"error": "Este manifesto ja possui uma execucao Evidence V2 em andamento"})
+            if action == "build_competitive_panel" and any(
+                item.get("action") == "build_competitive_panel"
+                and item.get("panel_id") == params.get("panel_id")
+                and item.get("status") in ACTIVE_JOB_STATES
+                for item in jobs.values()
+            ):
+                return json_response(self, HTTPStatus.CONFLICT, {"error": f"O painel '{params.get('panel_id')}' já está sendo construído."})
             jobs[job_id] = {
                 "status": "queued", "created_at": datetime.now().astimezone().isoformat(), "action": action,
                 "sample": sample, "manifest_id": params.get("manifest_id"),
+                "panel_id": params.get("panel_id"),
                 "output": [], "returncode": None,
             }
             if database_manifest_sha256 is not None:

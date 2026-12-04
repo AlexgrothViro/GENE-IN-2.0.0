@@ -8,7 +8,7 @@ import { sampleImportCard } from "./operational.js";
 export function advancedNav(current = "advanced") {
   const links = [
     ["advanced", "Ferramentas"], ["analytics", "Explorar resultados"], ["compare", "Comparar execuções"],
-    ["research", "Consultar mapeamentos"], ["contigs", "Comparar contigs"], ["settings", "Configuração"],
+    ["research", "Consultar mapeamentos"], ["contigs", "Comparar contigs"], ["eulerian", "Decoy euleriano"], ["panels", "Painéis competitivos"], ["settings", "Configuração"],
   ];
   return h("nav", { class: "gi-advanced__nav", "aria-label": "Ferramentas do Gene-In" }, links.map(([route, label]) => h("a", { href: `#/${route}`, "aria-current": current === route ? "page" : null, text: label })));
 }
@@ -45,6 +45,8 @@ export async function renderAdvanced(store) {
       moduleRoute("Comparação de execuções", "Duas a quatro execuções, com compatibilidade explícita.", "#/compare"),
       moduleRoute("Consultar mapeamentos", "Consulta e download de resultados já produzidos.", "#/research"),
       moduleRoute("Comparação de contigs", "Homologia local sem remontagem.", "#/contigs"),
+      moduleRoute("Decoy euleriano", "Controle nulo local preservando dinucleotídeos.", "#/eulerian"),
+      moduleRoute("Painéis competitivos", "Crie painéis sem TSV e exporte/importe pacotes.", "#/panels"),
       moduleRoute("Configuração e lotes", "Ambiente, amostras e execução de manifestos.", "#/settings"),
     ]),
   );

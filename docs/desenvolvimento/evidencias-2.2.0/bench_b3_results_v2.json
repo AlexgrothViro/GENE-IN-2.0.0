@@ -1,0 +1,1039 @@
+{
+  "commit": "70d1add",
+  "panel": {
+    "panel_id": "painel_suino_benchmark_v1",
+    "sequence_count": 13,
+    "total_bases": 77538,
+    "categories": [
+      "HOST",
+      "KNOWN_CONTAMINANT",
+      "NEAR_NON_TARGET_VIRUS",
+      "TARGET_VIRUS",
+      "VECTOR_ADAPTER"
+    ],
+    "archive_bytes": 479784,
+    "archive_mb": 0.46,
+    "ready_after_import": true
+  },
+  "runs": [
+    {
+      "scenario": "S1_divergent_field_teschovirus",
+      "mode": "00",
+      "competition": false,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 26.71,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 10
+      },
+      "candidate_count": 10,
+      "exploratory_count": 77,
+      "qualifying_loci": 6,
+      "total_nonredundant_ref_bp": 7107,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_4f4342ea0d04",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7074,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_793a7d5a9a0b",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 26,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_2832c4625bc5",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7107,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_9febaa8ab83e",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 794,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_148ccfcbe460",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 1736,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S1_divergent_field_teschovirus",
+      "mode": "10",
+      "competition": true,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 96.74,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "TARGET_SPECIFIC": 7,
+        "NOT_EVALUATED": 1
+      },
+      "candidate_count": 8,
+      "exploratory_count": 81,
+      "qualifying_loci": 6,
+      "total_nonredundant_ref_bp": 7105,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_d6b445f2ca03",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 7074,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_4e798b8a2e65",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 26,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "PANEL_TAXON_PREFERRED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_35e14516ed06",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 7101,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "AMBIGUOUS",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_824a798f99b8",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 794,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_64897e187159",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 1736,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S1_divergent_field_teschovirus",
+      "mode": "01",
+      "competition": false,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 26.43,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 10
+      },
+      "candidate_count": 10,
+      "exploratory_count": 77,
+      "qualifying_loci": 6,
+      "total_nonredundant_ref_bp": 7107,
+      "unique_templates_max": 152,
+      "breadth_1x_max": 1.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_4f4342ea0d04",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7074,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 152,
+          "breadth_1x": 0.82824427
+        },
+        {
+          "candidate_id": "LOCUS_793a7d5a9a0b",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 26,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_2832c4625bc5",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7107,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 152,
+          "breadth_1x": 0.82439848
+        },
+        {
+          "candidate_id": "LOCUS_9febaa8ab83e",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 794,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 14,
+          "breadth_1x": 0.89924433
+        },
+        {
+          "candidate_id": "LOCUS_148ccfcbe460",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 1736,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 82,
+          "breadth_1x": 0.8640553
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S1_divergent_field_teschovirus",
+      "mode": "11",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 98.15,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "TARGET_SPECIFIC": 7,
+        "NOT_EVALUATED": 1
+      },
+      "candidate_count": 8,
+      "exploratory_count": 81,
+      "qualifying_loci": 6,
+      "total_nonredundant_ref_bp": 7105,
+      "unique_templates_max": 152,
+      "breadth_1x_max": 0.89924433,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_d6b445f2ca03",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 7074,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 152,
+          "breadth_1x": 0.82824427
+        },
+        {
+          "candidate_id": "LOCUS_4e798b8a2e65",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 26,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "PANEL_TAXON_PREFERRED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_35e14516ed06",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 7101,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "AMBIGUOUS",
+          "unique_templates": 152,
+          "breadth_1x": 0.82495423
+        },
+        {
+          "candidate_id": "LOCUS_824a798f99b8",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 794,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 14,
+          "breadth_1x": 0.89924433
+        },
+        {
+          "candidate_id": "LOCUS_64897e187159",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 1736,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 82,
+          "breadth_1x": 0.8640553
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S1_divergent_field_teschovirus",
+      "mode": "11_decoy",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": true,
+      "wall_s": 106.24,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "TARGET_SPECIFIC": 7,
+        "NOT_EVALUATED": 1
+      },
+      "candidate_count": 8,
+      "exploratory_count": 81,
+      "qualifying_loci": 6,
+      "total_nonredundant_ref_bp": 7105,
+      "unique_templates_max": 152,
+      "breadth_1x_max": 0.89924433,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_d6b445f2ca03",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 7074,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 152,
+          "breadth_1x": 0.82824427
+        },
+        {
+          "candidate_id": "LOCUS_4e798b8a2e65",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 26,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "PANEL_TAXON_PREFERRED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_35e14516ed06",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 7101,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "AMBIGUOUS",
+          "unique_templates": 152,
+          "breadth_1x": 0.82495423
+        },
+        {
+          "candidate_id": "LOCUS_824a798f99b8",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 794,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 14,
+          "breadth_1x": 0.89924433
+        },
+        {
+          "candidate_id": "LOCUS_64897e187159",
+          "reference_id": "GI2_TV_c5e467adf393_NC_003985.1",
+          "covered_bp": 1736,
+          "specificity": "TARGET_SPECIFIC",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 82,
+          "breadth_1x": 0.8640553
+        }
+      ],
+      "eulerian_summary": {
+        "alert_candidates": 6,
+        "decoy_max_observed_covered_ref_bp": 705,
+        "decoy_mean_covered_ref_bp": 680.33,
+        "original_covered_ref_bp": 7082,
+        "original_hit_candidates": 457,
+        "replicates": 3,
+        "total_queries": 574
+      },
+      "alerts": []
+    },
+    {
+      "scenario": "S2_near_neighbor_evg_psv",
+      "mode": "00",
+      "competition": false,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 28.44,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 14
+      },
+      "candidate_count": 14,
+      "exploratory_count": 51,
+      "qualifying_loci": 6,
+      "total_nonredundant_ref_bp": 7105,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_3eca81d240ab",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 97,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_38855d445c63",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 24,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_951744b93105",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 59,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_bf14277f7cee",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 72,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_5de9c4a34e66",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 36,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S2_near_neighbor_evg_psv",
+      "mode": "10",
+      "competition": true,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 118.46,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 98,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S2_near_neighbor_evg_psv",
+      "mode": "01",
+      "competition": false,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 27.74,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 14
+      },
+      "candidate_count": 14,
+      "exploratory_count": 51,
+      "qualifying_loci": 6,
+      "total_nonredundant_ref_bp": 7105,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_3eca81d240ab",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 97,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_38855d445c63",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 24,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_951744b93105",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 59,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_bf14277f7cee",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 72,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_5de9c4a34e66",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 36,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S2_near_neighbor_evg_psv",
+      "mode": "11",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 118.67,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 98,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S2_near_neighbor_evg_psv",
+      "mode": "11_decoy",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": true,
+      "wall_s": 127.21,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 98,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": {
+        "alert_candidates": 54,
+        "decoy_max_observed_covered_ref_bp": 525,
+        "decoy_mean_covered_ref_bp": 419.0,
+        "original_covered_ref_bp": 1501,
+        "original_hit_candidates": 179,
+        "replicates": 3,
+        "total_queries": 712
+      },
+      "alerts": []
+    },
+    {
+      "scenario": "S3_artifact_phix_adapter_chimera",
+      "mode": "00",
+      "competition": false,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 19.21,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 5
+      },
+      "candidate_count": 5,
+      "exploratory_count": 61,
+      "qualifying_loci": 2,
+      "total_nonredundant_ref_bp": 7077,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_35d312f1fde3",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 38,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_4153816c6665",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7069,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_5d4012108a7c",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7074,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_e9c368ee2d05",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 42,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_9753af49b217",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 21,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S3_artifact_phix_adapter_chimera",
+      "mode": "10",
+      "competition": true,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 58.11,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 82,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S3_artifact_phix_adapter_chimera",
+      "mode": "01",
+      "competition": false,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 20.13,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 5
+      },
+      "candidate_count": 5,
+      "exploratory_count": 61,
+      "qualifying_loci": 2,
+      "total_nonredundant_ref_bp": 7077,
+      "unique_templates_max": 1,
+      "breadth_1x_max": 1.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_35d312f1fde3",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 38,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 1,
+          "breadth_1x": 1.0
+        },
+        {
+          "candidate_id": "LOCUS_4153816c6665",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7069,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 1,
+          "breadth_1x": 0.00537558
+        },
+        {
+          "candidate_id": "LOCUS_5d4012108a7c",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7074,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 1,
+          "breadth_1x": 0.00537178
+        },
+        {
+          "candidate_id": "LOCUS_e9c368ee2d05",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 42,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_9753af49b217",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 21,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S3_artifact_phix_adapter_chimera",
+      "mode": "11",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 58.7,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 82,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S3_artifact_phix_adapter_chimera",
+      "mode": "11_decoy",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": true,
+      "wall_s": 64.07,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 82,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": {
+        "alert_candidates": 14,
+        "decoy_max_observed_covered_ref_bp": 162,
+        "decoy_mean_covered_ref_bp": 135.33,
+        "original_covered_ref_bp": 497,
+        "original_hit_candidates": 51,
+        "replicates": 3,
+        "total_queries": 333
+      },
+      "alerts": []
+    },
+    {
+      "scenario": "S4_negative_host_control",
+      "mode": "00",
+      "competition": false,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 23.14,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 7
+      },
+      "candidate_count": 7,
+      "exploratory_count": 80,
+      "qualifying_loci": 2,
+      "total_nonredundant_ref_bp": 7109,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_091bf3bd4631",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 33,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_0a16058ec5e0",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7108,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_6214743369e1",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 71,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_363455565519",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 44,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_32d0844b9509",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7109,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S4_negative_host_control",
+      "mode": "10",
+      "competition": true,
+      "remapping": false,
+      "eulerian_decoy": false,
+      "wall_s": 91.37,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 98,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S4_negative_host_control",
+      "mode": "01",
+      "competition": false,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 24.38,
+      "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+      "evidence_level": "REVIEW",
+      "reported_conclusion": "CANDIDATES_FOR_REVIEW",
+      "specificity_status": "NOT_EVALUATED",
+      "candidate_specificity_counts": {
+        "NOT_EVALUATED": 7
+      },
+      "candidate_count": 7,
+      "exploratory_count": 80,
+      "qualifying_loci": 2,
+      "total_nonredundant_ref_bp": 7109,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [
+        {
+          "candidate_id": "LOCUS_091bf3bd4631",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 33,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_0a16058ec5e0",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7108,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_6214743369e1",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 71,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_363455565519",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 44,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        },
+        {
+          "candidate_id": "LOCUS_32d0844b9509",
+          "reference_id": "NC_003985.1",
+          "covered_bp": 7109,
+          "specificity": "NOT_EVALUATED",
+          "taxonomic_status": "NOT_EVALUATED",
+          "unique_templates": 0,
+          "breadth_1x": 0.0
+        }
+      ],
+      "eulerian_summary": null,
+      "alerts": [
+        "COMPETITION_NOT_TESTED"
+      ]
+    },
+    {
+      "scenario": "S4_negative_host_control",
+      "mode": "11",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": false,
+      "wall_s": 91.57,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 98,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": null,
+      "alerts": []
+    },
+    {
+      "scenario": "S4_negative_host_control",
+      "mode": "11_decoy",
+      "competition": true,
+      "remapping": true,
+      "eulerian_decoy": true,
+      "wall_s": 99.0,
+      "analysis_outcome": "NO_EVIDENCE_RECOVERED",
+      "evidence_level": "NO_SIGNAL",
+      "reported_conclusion": "NO_EVIDENCE_RECOVERED",
+      "specificity_status": "NON_TARGET_BEST",
+      "candidate_specificity_counts": {},
+      "candidate_count": 0,
+      "exploratory_count": 98,
+      "qualifying_loci": 0,
+      "total_nonredundant_ref_bp": 0,
+      "unique_templates_max": 0,
+      "breadth_1x_max": 0.0,
+      "top_candidates": [],
+      "eulerian_summary": {
+        "alert_candidates": 33,
+        "decoy_max_observed_covered_ref_bp": 362,
+        "decoy_mean_covered_ref_bp": 348.33,
+        "original_covered_ref_bp": 1110,
+        "original_hit_candidates": 114,
+        "replicates": 3,
+        "total_queries": 561
+      },
+      "alerts": []
+    }
+  ]
+}

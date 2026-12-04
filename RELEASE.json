@@ -1,9 +1,9 @@
 {
-  "delivery_id": "genein-revisao-20261202",
-  "delivery_date": "2026-12-02",
+  "delivery_id": "genein-revisao-2.2.0-20261203",
+  "delivery_date": "2026-12-03",
   "repository": "https://github.com/AlexgrothViro/Gene-In",
-  "software_version": "2.1.0",
-  "distribution_note": "Corrige a decisão científica apontada pela revisão pré-lançamento de 02/12/2026: especificidade competitiva com regra de cobertura unilateral e banco com fundo; loci separados por classe; veredito com regra da amostra, nível REVIEW e controle validado; perfil open-analysis 3.1 (2 templates). O formato do contrato Evidence (2.0.0-alpha.2) é estendido sem quebrar execuções antigas. Sem validação biológica nova.",
+  "software_version": "2.2.0",
+  "distribution_note": "Candidata de revisão com painel competitivo, conferência de remapeamento e controle euleriano com insumos e parâmetros preservados. A decisão científica usa a revisão scientific_review_20261202_v1. Validação biológica adicional pendente.",
   "distribution_channel": "research-release",
   "candidate_version": "2.0.0rc1",
   "candidate_version_note": "Nome histórico da rc1. O commit em que essa candidata foi preparada ficou na cópia local do autor e não está neste repositório público. Não é a versão de software. A versão de software é software_version.",
