@@ -243,6 +243,33 @@ def reference_coverage(candidates):
     return output
 
 
+def _format_bp(value: int) -> str:
+    return f"{int(value):,}".replace(",", ".")
+
+
+def _format_breadth_pct(value: float) -> str:
+    pct = max(0.0, float(value) * 100.0)
+    if abs(pct - round(pct)) < 1e-6:
+        return f"{int(round(pct))}%"
+    return f"{pct:.1f}%".replace(".", ",")
+
+
+def _aligned_bp_for_candidates(items: list[dict]) -> int:
+    if not items:
+        return 0
+    grouped: dict[tuple[str, str], list[dict]] = {}
+    for item in items:
+        grouped.setdefault((str(item.get("reference_id") or ""), str(item.get("segment") or "unsegmented")), []).append(item)
+    total = 0
+    for group in grouped.values():
+        intervals = [iv for c in group for iv in parse_intervals(c.get("reference_intervals", ""))]
+        if intervals:
+            total += interval_size(intervals)
+        else:
+            total += max((as_int(c.get("covered_reference_bp")) for c in group), default=0)
+    return total
+
+
 def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str, str]],
              read_support: list[dict[str, str]], coverage: list[dict[str, str]],
              control_status: str, library_mode: str, shadow: bool = False,
@@ -471,6 +498,42 @@ def classify(sample: str, loci: list[dict[str, str]], competitive: list[dict[str
                 "A especificidade competitiva não foi testada: não houve painel competitivo, ou o banco não tem "
                 "hospedeiro, contaminante, vírus próximo nem vetor rotulados. Um hit no alvo não exclui essas origens."
             ),
+        })
+    zero_support_untested = [
+        item for item in candidates
+        if as_int(item.get("covered_reference_bp")) > 0
+        and item.get("specificity_status") == "NOT_EVALUATED"
+        and (item.get("support") or {}).get("status") == "SUPPORT_AVAILABLE"
+        and as_int((item.get("support") or {}).get("unique_templates")) == 0
+    ]
+    if zero_support_untested:
+        zero_bp = _aligned_bp_for_candidates(zero_support_untested)
+        zero_cov_items = [
+            item["coverage"] for item in zero_support_untested
+            if (item.get("coverage") or {}).get("status") == "AVAILABLE"
+        ]
+        if zero_cov_items:
+            max_zero_breadth = max(as_float(cov.get("breadth_1x")) for cov in zero_cov_items)
+            cov_clause = f" e {_format_breadth_pct(max_zero_breadth)} de cobertura por reads a 1×"
+        else:
+            cov_clause = " (cobertura por reads a 1× não avaliada)"
+        if len(zero_support_untested) == len(candidates):
+            message = (
+                f"Foram alinhados {_format_bp(zero_bp)} pb à referência por similaridade. "
+                f"O remapeamento registrou 0 templates únicos{cov_clause}. "
+                "A especificidade competitiva não foi avaliada."
+            )
+        else:
+            locus_list = ", ".join(str(item.get("locus_id") or "") for item in zero_support_untested)
+            message = (
+                f"No(s) locus(i) {locus_list}, foram alinhados {_format_bp(zero_bp)} pb à referência por similaridade. "
+                f"O remapeamento registrou 0 templates únicos{cov_clause}. "
+                "A especificidade competitiva não foi avaliada."
+            )
+        alerts.append({
+            "code": "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION",
+            "locus_ids": [str(item.get("locus_id") or "") for item in zero_support_untested],
+            "message": message,
         })
     if exploratory:
         caveats.append(

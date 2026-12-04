@@ -720,6 +720,177 @@ function reviewRerun(store, run) {
   location.hash = "#/new";
 }
 
+function formatBpPtBr(value) {
+  return String(Math.max(0, Math.trunc(Number(value) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function formatBreadthPct(value) {
+  const pct = Math.max(0, Number(value || 0) * 100);
+  if (Math.abs(pct - Math.round(pct)) < 1e-6) return `${Math.round(pct)}%`;
+  return `${pct.toFixed(1).replace(".", ",")}%`;
+}
+
+function unionCandidateAlignedBp(items = []) {
+  const byRef = new Map();
+  for (const item of items) {
+    const key = `${item.reference_id || ""}::${item.segment || "unsegmented"}`;
+    if (!byRef.has(key)) byRef.set(key, []);
+    byRef.get(key).push(item);
+  }
+  let total = 0;
+  for (const group of byRef.values()) {
+    const intervals = [];
+    for (const item of group) {
+      for (const part of String(item.reference_intervals || "").split(";")) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const [a, b] = trimmed.split("-").map((n) => Number.parseInt(n, 10));
+        if (Number.isFinite(a) && Number.isFinite(b) && b >= a) intervals.push([a, b]);
+      }
+    }
+    if (intervals.length) {
+      intervals.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+      let [curStart, curEnd] = intervals[0];
+      for (let i = 1; i < intervals.length; i += 1) {
+        const [s, e] = intervals[i];
+        if (s <= curEnd + 1) curEnd = Math.max(curEnd, e);
+        else { total += curEnd - curStart + 1; curStart = s; curEnd = e; }
+      }
+      total += curEnd - curStart + 1;
+    } else {
+      total += Math.max(0, ...group.map((item) => Number(item.covered_reference_bp || 0)));
+    }
+  }
+  return total;
+}
+
+export function renderReadSupportOverview(summary = {}, evidence = null) {
+  const source = evidence && typeof evidence === "object" ? evidence : {};
+  const candidates = Array.isArray(source.candidates) && source.candidates.length
+    ? source.candidates
+    : (Array.isArray(summary.candidates) ? summary.candidates : []);
+  const exploratory = Array.isArray(source.exploratory_candidates)
+    ? source.exploratory_candidates
+    : (Array.isArray(summary.exploratory_candidates) ? summary.exploratory_candidates : []);
+  const metrics = (source.metrics && typeof source.metrics === "object" ? source.metrics : summary.metrics) || {};
+  const covObj = (source.coverage && typeof source.coverage === "object" ? source.coverage : summary.coverage) || {};
+  const covStatus = String(source.coverage_status || covObj.status || "").toUpperCase();
+  const evidenceLevel = String(source.evidence_level || summary.metadata?.evidence_level || (candidates.length ? "REVIEW" : "NO_SIGNAL"));
+  const specStatus = String(source.specificity?.status || source.specificity_status || summary.specificity?.status || "");
+  const rawAlerts = Array.isArray(source.alerts) ? source.alerts : (Array.isArray(summary.alerts) ? summary.alerts : []);
+  const alerts = rawAlerts.map((item) => ({ ...item }));
+
+  const measuredSupport = candidates.filter((c) => c?.support?.status === "SUPPORT_AVAILABLE");
+  const measuredCoverage = candidates.filter((c) => c?.coverage?.status === "AVAILABLE");
+  const zeroUntested = candidates.filter((c) => (
+    Number(c?.covered_reference_bp || 0) > 0
+    && (c?.specificity_status || "NOT_EVALUATED") === "NOT_EVALUATED"
+    && c?.support?.status === "SUPPORT_AVAILABLE"
+    && Number(c?.support?.unique_templates || 0) === 0
+  ));
+  const zeroUntestedIds = new Set(zeroUntested.map((c) => String(c.locus_id || c.candidate_id || "")));
+
+  let alignedBp = metrics.total_nonredundant_reference_bp;
+  if (alignedBp == null && metrics.reference_coverage_status !== "NOT_EVALUATED" && candidates.length) {
+    const computed = unionCandidateAlignedBp(candidates);
+    if (computed > 0) alignedBp = computed;
+  }
+
+  const hasAlignedBp = alignedBp != null && metrics.reference_coverage_status !== "NOT_EVALUATED";
+  const alignedText = !candidates.length
+    ? (metrics.reference_coverage_status === "NOT_EVALUATED" ? "Não avaliado" : `${formatBpPtBr(alignedBp || 0)} pb`)
+    : (hasAlignedBp ? `${formatBpPtBr(alignedBp)} pb` : "Não avaliado");
+
+  const templatesText = measuredSupport.length
+    ? String(Math.max(...measuredSupport.map((c) => Number(c.support.unique_templates || 0))))
+    : "Não avaliado";
+  const breadthText = measuredCoverage.length
+    ? formatBreadthPct(Math.max(...measuredCoverage.map((c) => Number(c.coverage.breadth_1x || 0))))
+    : "Não avaliado";
+
+  if (zeroUntested.length && !alerts.some((item) => item?.code === "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION")) {
+    const zeroBp = unionCandidateAlignedBp(zeroUntested);
+    const zeroCovs = zeroUntested.filter((c) => c?.coverage?.status === "AVAILABLE");
+    const covClause = zeroCovs.length
+      ? ` e ${formatBreadthPct(Math.max(...zeroCovs.map((c) => Number(c.coverage.breadth_1x || 0))))} de cobertura por reads a 1×`
+      : " (cobertura por reads a 1× não avaliada)";
+    const message = zeroUntested.length === candidates.length
+      ? `Foram alinhados ${formatBpPtBr(zeroBp)} pb à referência por similaridade. O remapeamento registrou 0 templates únicos${covClause}. A especificidade competitiva não foi avaliada.`
+      : `No(s) locus(i) ${zeroUntested.map((c) => c.locus_id || c.candidate_id).join(", ")}, foram alinhados ${formatBpPtBr(zeroBp)} pb à referência por similaridade. O remapeamento registrou 0 templates únicos${covClause}. A especificidade competitiva não foi avaliada.`;
+    alerts.push({ code: "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION", locus_ids: [...zeroUntestedIds], message });
+  }
+  if (candidates.length && candidates.every((c) => (c?.specificity_status || "NOT_EVALUATED") === "NOT_EVALUATED")
+    && !alerts.some((item) => item?.code === "COMPETITION_NOT_TESTED")) {
+    alerts.push({
+      code: "COMPETITION_NOT_TESTED",
+      message: "A especificidade competitiva não foi testada: não houve painel competitivo ou fundo rotulado. Um hit no alvo não exclui hospedeiro, contaminante nem vírus próximo.",
+    });
+  }
+
+  let summaryMessage = "";
+  if (!candidates.length) {
+    const expMeasured = exploratory.some((item) => item?.support?.status === "SUPPORT_AVAILABLE" || item?.coverage?.status === "AVAILABLE");
+    const remapExecuted = expMeasured || covStatus === "COVERAGE_AVAILABLE" || covStatus === "INSUFFICIENT_COVERAGE";
+    const remapState = remapExecuted ? "Remapeamento executado sem candidatos principais." : "Suporte por reads não avaliado.";
+    summaryMessage = `Nenhum candidato principal recuperado (nível ${evidenceLevel}). ${remapState}`;
+  } else if (!measuredSupport.length) {
+    summaryMessage = hasAlignedBp
+      ? `Foram alinhados ${formatBpPtBr(alignedBp)} pb à referência por similaridade. Suporte por reads não avaliado.`
+      : "Suporte por reads não avaliado.";
+  } else if (zeroUntested.length === candidates.length) {
+    summaryMessage = alerts.find((a) => a.code === "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION")?.message
+      || `Foram alinhados ${formatBpPtBr(alignedBp || 0)} pb à referência por similaridade. O remapeamento registrou 0 templates únicos e ${breadthText} de cobertura por reads a 1×. A especificidade competitiva não foi avaliada.`;
+  } else {
+    const alignedPrefix = hasAlignedBp ? `Foram alinhados ${formatBpPtBr(alignedBp)} pb à referência por similaridade. ` : "";
+    summaryMessage = `${alignedPrefix}Templates únicos no remapeamento: ${templatesText}; cobertura por reads a 1× no locus: ${breadthText}.`;
+  }
+
+  const children = [];
+  for (const alert of alerts) {
+    if (!alert?.message) continue;
+    children.push(statusPanel("warning", `Atenção — ${alert.code || "AVISO"}`, alert.message));
+  }
+  children.push(
+    h("p", { text: summaryMessage }),
+    h("section", { class: "gi-metrics", "aria-label": "Alinhamento e suporte por reads" }, [
+      metric("Bases alinhadas à referência por similaridade", alignedText),
+      metric("Templates únicos no remapeamento", templatesText, measuredSupport.length && measuredSupport.length < candidates.length ? `Medido em ${measuredSupport.length} de ${candidates.length} locus(i)` : ""),
+      metric("Cobertura por reads a 1× no locus", breadthText, measuredCoverage.length && measuredCoverage.length < candidates.length ? `Medido em ${measuredCoverage.length} de ${candidates.length} locus(i)` : ""),
+    ]),
+  );
+
+  if (candidates.length) {
+    children.push(dataTable(
+      [
+        { key: "locus", label: "Locus" },
+        { key: "reference", label: "Referência" },
+        { key: "aligned", label: "Bases alinhadas à referência por similaridade", numeric: true },
+        { key: "specificity", label: "Especificidade" },
+        { key: "templates", label: "Templates únicos no remapeamento", numeric: true },
+        { key: "breadth", label: "Cobertura por reads a 1× no locus", numeric: true },
+        { key: "note", label: "Observação do locus" },
+      ],
+      candidates.map((item) => {
+        const locusKey = String(item.locus_id || item.candidate_id || "");
+        const hasSup = item?.support?.status === "SUPPORT_AVAILABLE";
+        const hasCov = item?.coverage?.status === "AVAILABLE";
+        const isZeroUntested = zeroUntestedIds.has(locusKey);
+        return {
+          locus: locusKey || "—",
+          reference: item.reference_id || "—",
+          aligned: Number(item.covered_reference_bp || 0) > 0 ? `${formatBpPtBr(item.covered_reference_bp)} pb` : "Não avaliado",
+          specificity: item.specificity_status || specStatus || "NOT_EVALUATED",
+          templates: hasSup ? String(Number(item.support.unique_templates || 0)) : "Não avaliado",
+          breadth: hasCov ? formatBreadthPct(item.coverage.breadth_1x) : "Não avaliado",
+          note: isZeroUntested ? "0 templates únicos no remapeamento sem competição avaliada" : (hasSup ? "Suporte medido" : "Suporte por reads não avaliado"),
+        };
+      }),
+      "Alinhamento por similaridade e suporte por remapeamento por locus",
+    ));
+  }
+  return panel("Alinhamento por similaridade e suporte por reads", children);
+}
+
 export async function renderResults(store, selectedRunId = "") {
   const root = h("div", { class: "stack" }, [pageHeader("Operação", "Resultados", "Conclusões e artefatos da análise com sua rastreabilidade técnica.")]);
   const history = await getJSON("/api/history").catch(() => ({ runs: [] }));
@@ -763,6 +934,7 @@ export async function renderResults(store, selectedRunId = "") {
       } else {
         root.append(outcomePanel(summary.metadata.analysis_outcome));
         const result = await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}`);
+        root.append(renderReadSupportOverview(summary, result?.evidence_v2 || null));
         const available = new Set(result.artifacts || []);
         const recoveryActions = h("div", { class: "gi-btnrow" });
         [["candidate_fasta", "Sequências candidatas (FASTA)"], ["candidate_sequences", "Tabela de candidatos"], ["candidate_queries", "Origens e rastreabilidade"]].forEach(([type, label]) => {

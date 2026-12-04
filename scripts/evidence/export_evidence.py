@@ -11,15 +11,226 @@ try:
         load_experimental_activation_policy,
         load_public_activation_policy,
     )
-    from .common import write_text_atomic
+    from .common import as_float, as_int, interval_size, parse_intervals, write_text_atomic
     from .evidence_contract import evidence_label, promote_for_public_output, public_review_label
 except ImportError:
     from activation_policy import (
         load_experimental_activation_policy,
         load_public_activation_policy,
     )
-    from common import write_text_atomic
+    from common import as_float, as_int, interval_size, parse_intervals, write_text_atomic
     from evidence_contract import evidence_label, promote_for_public_output, public_review_label
+
+
+def _format_bp(value: int) -> str:
+    return f"{int(value):,}".replace(",", ".")
+
+
+def _format_breadth_pct(value: float) -> str:
+    pct = max(0.0, float(value) * 100.0)
+    if abs(pct - round(pct)) < 1e-6:
+        return f"{int(round(pct))}%"
+    return f"{pct:.1f}%".replace(".", ",")
+
+
+def _aligned_bp_for_candidates(items: list[dict]) -> int | None:
+    if not items:
+        return None
+    grouped: dict[tuple[str, str], list[dict]] = {}
+    for item in items:
+        grouped.setdefault((str(item.get("reference_id") or ""), str(item.get("segment") or "unsegmented")), []).append(item)
+    total = 0
+    measured = False
+    for group in grouped.values():
+        intervals = [iv for c in group for iv in parse_intervals(c.get("reference_intervals", ""))]
+        if intervals:
+            total += interval_size(intervals)
+            measured = True
+        else:
+            fallback = max((as_int(c.get("covered_reference_bp")) for c in group), default=0)
+            if fallback > 0:
+                total += fallback
+                measured = True
+    return total if measured else None
+
+
+def _zero_support_untested_loci(candidates: list[dict]) -> list[dict]:
+    return [
+        item for item in candidates
+        if as_int(item.get("covered_reference_bp")) > 0
+        and (item.get("specificity_status") or "NOT_EVALUATED") == "NOT_EVALUATED"
+        and (item.get("support") or {}).get("status") == "SUPPORT_AVAILABLE"
+        and as_int((item.get("support") or {}).get("unique_templates")) == 0
+    ]
+
+
+def _render_candidate_support_line(item: dict) -> str:
+    support = item.get("support") if isinstance(item.get("support"), dict) else {}
+    coverage = item.get("coverage") if isinstance(item.get("coverage"), dict) else {}
+    aligned_bp = as_int(item.get("covered_reference_bp"))
+    aligned_txt = f"{_format_bp(aligned_bp)} pb" if aligned_bp > 0 else "não avaliado"
+    tpl_txt = (
+        str(as_int(support.get("unique_templates")))
+        if support.get("status") == "SUPPORT_AVAILABLE"
+        else "não avaliado"
+    )
+    cov_txt = (
+        _format_breadth_pct(as_float(coverage.get("breadth_1x")))
+        if coverage.get("status") == "AVAILABLE"
+        else "não avaliado"
+    )
+    line = (
+        f"- `{item.get('candidate_id', '')}` — referência `{item.get('reference_id', '')}`, "
+        f"categoria `{item.get('category', '')}`, locus `{item.get('locus_id', '')}`, "
+        f"classe `{item.get('candidate_class', 'NOT_EVALUATED')}`, "
+        f"Bases alinhadas à referência por similaridade: {aligned_txt}, "
+        f"Templates únicos no remapeamento: {tpl_txt}, "
+        f"Cobertura por reads a 1× no locus: {cov_txt}"
+    )
+    if (
+        aligned_bp > 0
+        and (item.get("specificity_status") or "NOT_EVALUATED") == "NOT_EVALUATED"
+        and support.get("status") == "SUPPORT_AVAILABLE"
+        and as_int(support.get("unique_templates")) == 0
+    ):
+        line += " *(aviso: 0 templates únicos no remapeamento e especificidade competitiva não avaliada)*"
+    return line
+
+
+def _support_overview(data: dict) -> tuple[str, str, str, str, list[dict]]:
+    candidates = data.get("candidates", [])
+    exploratory = data.get("exploratory_candidates") or []
+    metrics = data.get("metrics") or {}
+    coverage = data.get("coverage") if isinstance(data.get("coverage"), dict) else {}
+    coverage_status = coverage.get("status", "NOT_EVALUATED")
+    alerts = [dict(item) for item in (data.get("alerts") or []) if isinstance(item, dict)]
+
+    # Aligned reference bases (similarity alignment union)
+    total_aligned_bp = metrics.get("total_nonredundant_reference_bp")
+    ref_cov_status = metrics.get("reference_coverage_status")
+    if total_aligned_bp is None and ref_cov_status != "NOT_EVALUATED":
+        total_aligned_bp = _aligned_bp_for_candidates(candidates)
+    if not candidates:
+        aligned_cell = "0 pb" if ref_cov_status in {None, "NO_ELIGIBLE_REFERENCE"} else f"{_format_bp(total_aligned_bp or 0)} pb"
+    elif total_aligned_bp is None or ref_cov_status == "NOT_EVALUATED":
+        aligned_cell = "Não avaliado"
+    else:
+        aligned_cell = f"{_format_bp(total_aligned_bp)} pb"
+
+    # Remapping support and breadth_1x (strictly from status, never from zeros alone)
+    measured_support = [
+        c.get("support") or {}
+        for c in candidates
+        if isinstance(c.get("support"), dict) and c["support"].get("status") == "SUPPORT_AVAILABLE"
+    ]
+    measured_coverage = [
+        c.get("coverage") or {}
+        for c in candidates
+        if isinstance(c.get("coverage"), dict) and c["coverage"].get("status") == "AVAILABLE"
+    ]
+    if measured_support:
+        max_templates = max(as_int(item.get("unique_templates")) for item in measured_support)
+        templates_cell = (
+            f"{max_templates} (medido em {len(measured_support)} de {len(candidates)} locus(i))"
+            if len(measured_support) < len(candidates)
+            else f"{max_templates}"
+        )
+    else:
+        templates_cell = "Não avaliado"
+
+    if measured_coverage:
+        max_breadth = max(as_float(item.get("breadth_1x")) for item in measured_coverage)
+        breadth_pct_txt = _format_breadth_pct(max_breadth)
+        breadth_cell = (
+            f"{breadth_pct_txt} (medido em {len(measured_coverage)} de {len(candidates)} locus(i))"
+            if len(measured_coverage) < len(candidates)
+            else breadth_pct_txt
+        )
+    else:
+        breadth_cell = "Não avaliado"
+
+    zero_untested = _zero_support_untested_loci(candidates)
+    existing_codes = {item.get("code") for item in alerts}
+    if zero_untested and "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION" not in existing_codes:
+        zero_bp = _aligned_bp_for_candidates(zero_untested) or 0
+        zero_covs = [
+            c["coverage"] for c in zero_untested
+            if isinstance(c.get("coverage"), dict) and c["coverage"].get("status") == "AVAILABLE"
+        ]
+        cov_clause = (
+            f" e {_format_breadth_pct(max(as_float(cov.get('breadth_1x')) for cov in zero_covs))} de cobertura por reads a 1×"
+            if zero_covs
+            else " (cobertura por reads a 1× não avaliada)"
+        )
+        if len(zero_untested) == len(candidates):
+            msg = (
+                f"Foram alinhados {_format_bp(zero_bp)} pb à referência por similaridade. "
+                f"O remapeamento registrou 0 templates únicos{cov_clause}. "
+                "A especificidade competitiva não foi avaliada."
+            )
+        else:
+            loci_txt = ", ".join(str(c.get("locus_id") or "") for c in zero_untested)
+            msg = (
+                f"No(s) locus(i) {loci_txt}, foram alinhados {_format_bp(zero_bp)} pb à referência por similaridade. "
+                f"O remapeamento registrou 0 templates únicos{cov_clause}. "
+                "A especificidade competitiva não foi avaliada."
+            )
+        alerts.append({
+            "code": "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION",
+            "locus_ids": [str(c.get("locus_id") or "") for c in zero_untested],
+            "message": msg,
+        })
+
+    if not candidates:
+        exp_measured = any(
+            (isinstance(item.get("support"), dict) and item["support"].get("status") == "SUPPORT_AVAILABLE")
+            or (isinstance(item.get("coverage"), dict) and item["coverage"].get("status") == "AVAILABLE")
+            for item in exploratory
+        )
+        remap_executed = exp_measured or coverage_status in {"COVERAGE_AVAILABLE", "INSUFFICIENT_COVERAGE"}
+        remap_note = (
+            "Remapeamento executado sem candidatos principais."
+            if remap_executed
+            else "Suporte por reads não avaliado."
+        )
+        summary_text = (
+            f"Nenhum candidato principal recuperado (nível de evidência: `{data.get('evidence_level', 'NO_SIGNAL')}`). "
+            f"{remap_note}"
+        )
+    elif not measured_support:
+        if total_aligned_bp is not None and ref_cov_status != "NOT_EVALUATED":
+            summary_text = (
+                f"Foram alinhados {_format_bp(total_aligned_bp)} pb à referência por similaridade. "
+                "Suporte por reads não avaliado."
+            )
+        else:
+            summary_text = "Suporte por reads não avaliado."
+    elif len(zero_untested) == len(candidates):
+        zero_msg = next(
+            (item.get("message", "") for item in alerts if item.get("code") == "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION"),
+            "",
+        )
+        summary_text = zero_msg or (
+            f"Foram alinhados {_format_bp(total_aligned_bp or 0)} pb à referência por similaridade. "
+            f"O remapeamento registrou 0 templates únicos e {breadth_cell} de cobertura por reads a 1×. "
+            "A especificidade competitiva não foi avaliada."
+        )
+    else:
+        max_templates = max(as_int(item.get("unique_templates")) for item in measured_support)
+        aligned_prefix = (
+            f"Foram alinhados {_format_bp(total_aligned_bp)} pb à referência por similaridade. "
+            if total_aligned_bp is not None and ref_cov_status != "NOT_EVALUATED"
+            else ""
+        )
+        summary_text = (
+            f"{aligned_prefix}Templates únicos no remapeamento: {max_templates}; "
+            f"cobertura por reads a 1× no locus: {breadth_cell}."
+        )
+        if zero_untested:
+            loci_txt = ", ".join(str(c.get("locus_id") or "") for c in zero_untested)
+            summary_text += f" Aviso de zero templates sem competição restrito ao(s) locus(i): {loci_txt}."
+
+    return aligned_cell, templates_cell, breadth_cell, summary_text, alerts
 
 
 def _load_policy(args: argparse.Namespace) -> dict | None:
@@ -63,12 +274,10 @@ def render(
     caveats = list(data["caveats"])
     if candidates:
         caveats.insert(0, "As sequências estão disponíveis para triagem humana; recuperação não confirma origem viral nem espécie.")
+    aligned_cell, templates_cell, breadth_cell, support_summary_text, effective_alerts = _support_overview(data)
     caveat_lines = "\n".join(f"- {item}" for item in dict.fromkeys(caveats)) or "- Nenhuma."
     candidate_lines = "\n".join(
-        f"- `{item.get('candidate_id', '')}` — referência `{item.get('reference_id', '')}`, "
-        f"categoria `{item.get('category', '')}`, locus `{item.get('locus_id', '')}`, "
-        f"classe `{item.get('candidate_class', 'NOT_EVALUATED')}`"
-        for item in candidates
+        _render_candidate_support_line(item) for item in candidates
     ) or "- Nenhum candidato recuperado nas condições avaliadas."
     if exploratory:
         candidate_lines += (
@@ -81,7 +290,7 @@ def render(
     )
     alert_lines = "".join(
         f"\n>\n> **Atenção — {item.get('code', '')}:** {item.get('message', '')}"
-        for item in data.get("alerts") or []
+        for item in effective_alerts
     )
     details = ""
     detailed_artifacts = False
@@ -150,7 +359,12 @@ def render(
 | Qualificação da amostra | `{qualification}` |
 | Especificidade no painel | `{specificity}` |
 | Cobertura | `{coverage}` |
+| Bases alinhadas à referência por similaridade | {aligned_cell} |
+| Templates únicos no remapeamento | {templates_cell} |
+| Cobertura por reads a 1× no locus | {breadth_cell} |
 | Controles | `{controls}` |
+
+**Alinhamento e suporte por reads:** {support_summary_text}
 
 {candidate_section}
 
