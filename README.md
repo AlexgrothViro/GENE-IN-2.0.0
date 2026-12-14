@@ -1,5 +1,7 @@
 # Gene-In
 
+> A partir da [v2.1.0](https://github.com/AlexgrothViro/Gene-In/releases/tag/v2.1.0), o repositório oficial é [AlexgrothViro/Gene-In](https://github.com/AlexgrothViro/Gene-In).
+
 [![Engineering tests](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml/badge.svg)](https://github.com/AlexgrothViro/Gene-In/actions/workflows/engineering-tests.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20WSL2-lightgrey)
