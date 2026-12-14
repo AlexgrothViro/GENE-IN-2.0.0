@@ -23,6 +23,7 @@ try:
     from .build_template_lineage import FIELDS as LINEAGE_FIELDS
     from .common import configure_csv_field_limit, sha256_file, sha256_text, read_fasta, iter_tsv, validate_artifact_manifest
     from .competitive_hits import FIELDS as COMPETITIVE_FIELDS
+    from .eulerian_decoy import TSV_FIELDS as EULERIAN_FIELDS
     from .evidence_contract import PIPELINE_VERSION, promote_for_public_output, validate_document
     from .evaluate_controls import FIELDS as CONTROL_FIELDS
     from .summarize_coverage import FIELDS as COVERAGE_FIELDS
@@ -41,6 +42,7 @@ except ImportError:
     from build_template_lineage import FIELDS as LINEAGE_FIELDS
     from common import configure_csv_field_limit, sha256_file, sha256_text, read_fasta, iter_tsv, validate_artifact_manifest
     from competitive_hits import FIELDS as COMPETITIVE_FIELDS
+    from eulerian_decoy import TSV_FIELDS as EULERIAN_FIELDS
     from evidence_contract import PIPELINE_VERSION, promote_for_public_output, validate_document
     from evaluate_controls import FIELDS as CONTROL_FIELDS
     from summarize_coverage import FIELDS as COVERAGE_FIELDS
@@ -69,9 +71,9 @@ HISTORICAL_REQUIRED_TSV = {
     "read_support.tsv",
     "coverage.tsv",
 }
-OPTIONAL_TSV = {"assembly_concordance.tsv"}
+OPTIONAL_TSV = {"assembly_concordance.tsv", "eulerian_decoy_queries.tsv"}
 REQUIRED_JSON = {"sample_evidence.json", "provenance.json", "runtime_preflight.json"}
-OPTIONAL_JSON = {"assembly_concordance.json"}
+OPTIONAL_JSON = {"assembly_concordance.json", "eulerian_decoy_report.json"}
 REQUIRED_TEXT = {"evidence_report.md"}
 BATCH_REQUIRED_TSV = {"batch_manifest.tsv", "control_status.tsv"}
 BATCH_REQUIRED_JSON = {"batch_evidence.json", "provenance.json", "run_state.json"}
@@ -86,6 +88,7 @@ REQUIRED_HEADERS: dict[str, list[str] | set[str]] = {
     "read_support.tsv": set(READ_SUPPORT_FIELDS),
     "coverage.tsv": set(COVERAGE_FIELDS),
     "assembly_concordance.tsv": set(CONCORDANCE_TSV_FIELDS),
+    "eulerian_decoy_queries.tsv": list(EULERIAN_FIELDS),
     "hsp_evidence.tsv": list(HSP_FIELDS),
     "template_lineage.tsv": list(LINEAGE_FIELDS),
 }
@@ -259,6 +262,15 @@ def validate_json(
             raise ValueError("assembly concordance schema is invalid")
         if value.get("evidence_authority") != "ANALYSIS":
             raise ValueError("assembly concordance evidence_authority is invalid")
+    elif path.name == "eulerian_decoy_report.json":
+        if (
+            not isinstance(value, dict)
+            or value.get("schema") != "genein.eulerian_decoy.v1"
+            or value.get("verdict_modified") is not False
+            or not isinstance(value.get("provenance"), dict)
+            or not isinstance(value.get("candidates"), list)
+        ):
+            raise ValueError("eulerian decoy report schema is invalid")
 
 
 def validate_commit_metadata(

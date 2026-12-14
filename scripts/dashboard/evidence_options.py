@@ -11,7 +11,7 @@ from . import config
 from aggregate_hsps import load_labels
 from common import sha256_file
 from evidence_dashboard import LIBRARY_MODES
-from validate_mapping_reference import validate as validate_mapping_reference
+from validate_mapping_reference import validate as validate_mapping_reference, validate_managed_panel_pair
 from verify_blast_database_manifest import verify as verify_database
 from check_competitive_labels import check_subject_labels
 from resolve_config import TIER_A_FIELDS, TIER_B_FIELDS, resolve_pipeline_config
@@ -81,6 +81,7 @@ def local_path(value, root, label):
     raw = str(value or "").strip().strip('"').strip("'")
     segments = re.split(r"[\\/]", raw)
     if (not raw or raw.startswith(("//", "\\"))
+            or re.match(r"^[A-Za-z]:(?![\\/])", raw)
             or any(ord(character) < 32 for character in raw)
             or any(part == ".." or part.startswith("~") for part in segments)):
         raise ValueError(f"Informe um caminho local válido para {label}.")
@@ -107,9 +108,15 @@ def optional_evidence_inputs(params, *, root=None):
     effective = details["effective"]
     details.update({key: effective[key] for key in OPTION_FIELDS})
     try:
+        prefix = labels_path = None
         if details["competition_enabled"]:
             prefix = local_path(effective["competition_db"], root, "o banco competitivo")
             labels_path = local_path(effective["competition_labels"], root, "a tabela de rótulos")
+        if details["remapping_enabled"]:
+            reference = local_path(effective["remapping_reference"], root, "a referência de remapeamento")
+            index = local_path(effective["remapping_index"], root, "o índice de remapeamento")
+            validate_managed_panel_pair(reference, index, prefix, labels_path)
+        if prefix is not None:
             manifest = local_path(str(prefix) + ".db-manifest.json", root, "o manifesto do banco")
             if not manifest.is_file() or not labels_path.is_file():
                 raise ValueError("Manifesto do banco competitivo ou tabela de rótulos não encontrado.")
@@ -117,12 +124,11 @@ def optional_evidence_inputs(params, *, root=None):
             labels = load_labels(str(labels_path))
             identifiers = check_subject_labels(prefix, labels)
             categories = {row["category"] for row in labels.values()}
-            if "TARGET_VIRUS" not in categories or not categories - {"TARGET_VIRUS", "UNLABELED"}:
+            background_categories = {"HOST", "KNOWN_CONTAMINANT", "NEAR_NON_TARGET_VIRUS", "VECTOR_ADAPTER"}
+            if "TARGET_VIRUS" not in categories or not (categories & background_categories):
                 raise ValueError("Os rótulos precisam identificar alvo e pelo menos uma referência competidora.")
             details["competition"] = {"database": str(prefix), "index_files": count, "labels": str(labels_path), "labels_sha256": sha256_file(labels_path), **identifiers}
         if details["remapping_enabled"]:
-            reference = local_path(effective["remapping_reference"], root, "a referência de remapeamento")
-            index = local_path(effective["remapping_index"], root, "o índice de remapeamento")
             if not reference.is_file():
                 raise ValueError("Referência de remapeamento não encontrada.")
             mode = str(effective["library_mode"] or "unknown")

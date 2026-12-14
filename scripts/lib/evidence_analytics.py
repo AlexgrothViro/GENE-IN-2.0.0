@@ -105,6 +105,9 @@ class EvidenceAnalyticsService:
                 }
         candidates = []
         caveats = []
+        alerts = []
+        specificity = {"status": "NOT_EVALUATED"}
+        coverage = {"status": "NOT_EVALUATED", "by_candidate": []}
         provenance = None
         control_status = None
         reported_conclusion = None
@@ -122,6 +125,11 @@ class EvidenceAnalyticsService:
                 or state.get("status")
             )
             caveats = evidence.get("caveats") if isinstance(evidence.get("caveats"), list) else []
+            alerts = evidence.get("alerts") if isinstance(evidence.get("alerts"), list) else []
+            if isinstance(evidence.get("specificity"), dict):
+                specificity = evidence["specificity"]
+            if isinstance(evidence.get("coverage"), dict):
+                coverage = evidence["coverage"]
             provenance = evidence.get("provenance") if isinstance(evidence.get("provenance"), dict) else {}
             for candidate in evidence.get("candidates") or []:
                 if not isinstance(candidate, dict):
@@ -129,6 +137,7 @@ class EvidenceAnalyticsService:
                 candidates.append({
                     "candidate_id": candidate.get("candidate_id"),
                     "reference_id": candidate.get("reference_id"),
+                    "segment": candidate.get("segment", "unsegmented"),
                     "locus_id": candidate.get("locus_id"),
                     "candidate_class": candidate.get("candidate_class"),
                     "promotion_status": candidate.get("promotion_status"),
@@ -138,7 +147,10 @@ class EvidenceAnalyticsService:
                     "specificity_status": candidate.get("specificity_status", "NOT_EVALUATED"),
                     "taxon": candidate.get("taxon", ""),
                     "taxonomic_status": candidate.get("taxonomic_status", "NOT_EVALUATED"),
+                    "covered_reference_bp": candidate.get("covered_reference_bp"),
+                    "reference_intervals": candidate.get("reference_intervals", ""),
                     "support": candidate.get("support", {}),
+                    "coverage": candidate.get("coverage", {}),
                 })
         available = sum(item.get("promotion_status") == "AVAILABLE" for item in candidates)
         # Availability is not a result of a scientific qualification gate.
@@ -177,6 +189,9 @@ class EvidenceAnalyticsService:
                 "explanation": STATUS_EXPLANATIONS.get(control_status) if control_status else None,
             },
             "caveats": caveats,
+            "alerts": alerts,
+            "specificity": specificity,
+            "coverage": coverage,
             "provenance": provenance,
             "candidates": candidates,
             "promotion_summary": {

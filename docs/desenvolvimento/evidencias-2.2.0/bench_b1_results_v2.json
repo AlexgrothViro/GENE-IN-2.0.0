@@ -1,0 +1,337 @@
+{
+  "commit": "70d1add",
+  "system": {
+    "cpu_count": 16,
+    "MemTotal": 22016.2,
+    "MemAvailable": 21382.4
+  },
+  "target_genome": "NC_003985.1",
+  "target_bp": 7117,
+  "threads": 2,
+  "runs": [
+    {
+      "host_bp": 1000000,
+      "host_mb": 1.0,
+      "total_bp": 1007117,
+      "input_host_fasta_bytes": 1012820,
+      "steps": {
+        "build_competitive_panel": {
+          "wall_s": 0.299,
+          "peak_rss_mb": 20.62,
+          "peak_disk_bytes": {
+            "case_total": 2034128,
+            "staging": 1021308
+          }
+        },
+        "makeblastdb": {
+          "wall_s": 0.061,
+          "peak_rss_mb": 47.25,
+          "peak_disk_bytes": {
+            "case_total": 2345169,
+            "staging": 1332349
+          }
+        },
+        "bowtie2_build": {
+          "wall_s": 0.681,
+          "peak_rss_mb": 98.42,
+          "peak_disk_bytes": {
+            "case_total": 12154922,
+            "staging": 11142102
+          }
+        },
+        "finalize_panel": {
+          "wall_s": 0.505,
+          "peak_rss_mb": 45.5,
+          "peak_disk_bytes": {
+            "case_total": 12160004,
+            "staging": 11143466
+          }
+        }
+      },
+      "peak_rss_mb": 98.42,
+      "total_wall_s": 1.546,
+      "disk_bytes": {
+        "panel_fa": 1020239,
+        "blast": 304921,
+        "bowtie2": 9817237,
+        "total": 11147184
+      },
+      "disk_mb": 10.63,
+      "bytes_per_base": 11.07,
+      "peak_staging_bytes": 11143466,
+      "peak_staging_mb": 10.63,
+      "peak_temp_disk_bytes": 12160004,
+      "peak_temp_disk_mb": 11.6
+    },
+    {
+      "host_bp": 5000000,
+      "host_mb": 5.0,
+      "total_bp": 5007117,
+      "input_host_fasta_bytes": 5064100,
+      "steps": {
+        "build_competitive_panel": {
+          "wall_s": 0.355,
+          "peak_rss_mb": 31.5,
+          "peak_disk_bytes": {
+            "case_total": 10141288,
+            "staging": 5077188
+          }
+        },
+        "makeblastdb": {
+          "wall_s": 0.082,
+          "peak_rss_mb": 47.25,
+          "peak_disk_bytes": {
+            "case_total": 11460119,
+            "staging": 6396019
+          }
+        },
+        "bowtie2_build": {
+          "wall_s": 2.66,
+          "peak_rss_mb": 105.48,
+          "peak_disk_bytes": {
+            "case_total": 26949540,
+            "staging": 21885440
+          }
+        },
+        "finalize_panel": {
+          "wall_s": 0.597,
+          "peak_rss_mb": 45.38,
+          "peak_disk_bytes": {
+            "case_total": 26954635,
+            "staging": 21886809
+          }
+        }
+      },
+      "peak_rss_mb": 105.48,
+      "total_wall_s": 3.694,
+      "disk_bytes": {
+        "panel_fa": 5072239,
+        "blast": 1320200,
+        "bowtie2": 15489421,
+        "total": 21890535
+      },
+      "disk_mb": 20.88,
+      "bytes_per_base": 4.37,
+      "peak_staging_bytes": 21886809,
+      "peak_staging_mb": 20.87,
+      "peak_temp_disk_bytes": 26954635,
+      "peak_temp_disk_mb": 25.71
+    },
+    {
+      "host_bp": 10000000,
+      "host_mb": 10.0,
+      "total_bp": 10007117,
+      "input_host_fasta_bytes": 10128200,
+      "steps": {
+        "build_competitive_panel": {
+          "wall_s": 0.448,
+          "peak_rss_mb": 45.88,
+          "peak_disk_bytes": {
+            "case_total": 20275238,
+            "staging": 10147038
+          }
+        },
+        "makeblastdb": {
+          "wall_s": 0.111,
+          "peak_rss_mb": 47.12,
+          "peak_disk_bytes": {
+            "case_total": 22867161,
+            "staging": 12738961
+          }
+        },
+        "bowtie2_build": {
+          "wall_s": 5.164,
+          "peak_rss_mb": 123.59,
+          "peak_disk_bytes": {
+            "case_total": 45440869,
+            "staging": 35312669
+          }
+        },
+        "finalize_panel": {
+          "wall_s": 0.722,
+          "peak_rss_mb": 45.38,
+          "peak_disk_bytes": {
+            "case_total": 45445972,
+            "staging": 35314040
+          }
+        }
+      },
+      "peak_rss_mb": 123.59,
+      "total_wall_s": 6.445,
+      "disk_bytes": {
+        "panel_fa": 10137239,
+        "blast": 2587255,
+        "bowtie2": 22579747,
+        "total": 35317772
+      },
+      "disk_mb": 33.68,
+      "bytes_per_base": 3.53,
+      "peak_staging_bytes": 35314040,
+      "peak_staging_mb": 33.68,
+      "peak_temp_disk_bytes": 45445972,
+      "peak_temp_disk_mb": 43.34
+    },
+    {
+      "host_bp": 25000000,
+      "host_mb": 25.0,
+      "total_bp": 25007117,
+      "input_host_fasta_bytes": 25320500,
+      "steps": {
+        "build_competitive_panel": {
+          "wall_s": 0.606,
+          "peak_rss_mb": 87.75,
+          "peak_disk_bytes": {
+            "case_total": 50677088,
+            "staging": 25356588
+          }
+        },
+        "makeblastdb": {
+          "wall_s": 0.192,
+          "peak_rss_mb": 47.0,
+          "peak_disk_bytes": {
+            "case_total": 57055906,
+            "staging": 31735406
+          }
+        },
+        "bowtie2_build": {
+          "wall_s": 14.572,
+          "peak_rss_mb": 132.99,
+          "peak_disk_bytes": {
+            "case_total": 100906503,
+            "staging": 75586003
+          }
+        },
+        "finalize_panel": {
+          "wall_s": 1.054,
+          "peak_rss_mb": 45.5,
+          "peak_disk_bytes": {
+            "case_total": 100911618,
+            "staging": 75587378
+          }
+        }
+      },
+      "peak_rss_mb": 132.99,
+      "total_wall_s": 16.424,
+      "disk_bytes": {
+        "panel_fa": 25332239,
+        "blast": 6380193,
+        "bowtie2": 43850597,
+        "total": 75591118
+      },
+      "disk_mb": 72.09,
+      "bytes_per_base": 3.02,
+      "peak_staging_bytes": 75587378,
+      "peak_staging_mb": 72.09,
+      "peak_temp_disk_bytes": 100911618,
+      "peak_temp_disk_mb": 96.24
+    },
+    {
+      "host_bp": 50000000,
+      "host_mb": 50.0,
+      "total_bp": 50007117,
+      "input_host_fasta_bytes": 50641000,
+      "steps": {
+        "build_competitive_panel": {
+          "wall_s": 0.945,
+          "peak_rss_mb": 157.62,
+          "peak_disk_bytes": {
+            "case_total": 101346838,
+            "staging": 50705838
+          }
+        },
+        "makeblastdb": {
+          "wall_s": 0.319,
+          "peak_rss_mb": 47.48,
+          "peak_disk_bytes": {
+            "case_total": 114052676,
+            "staging": 63411676
+          }
+        },
+        "bowtie2_build": {
+          "wall_s": 30.272,
+          "peak_rss_mb": 215.3,
+          "peak_disk_bytes": {
+            "case_total": 202499514,
+            "staging": 151858514
+          }
+        },
+        "finalize_panel": {
+          "wall_s": 1.602,
+          "peak_rss_mb": 69.05,
+          "peak_disk_bytes": {
+            "case_total": 193359767,
+            "staging": 142718571
+          }
+        }
+      },
+      "peak_rss_mb": 215.3,
+      "total_wall_s": 33.138,
+      "disk_bytes": {
+        "panel_fa": 50657239,
+        "blast": 12707214,
+        "bowtie2": 79301971,
+        "total": 142718767
+      },
+      "disk_mb": 136.11,
+      "bytes_per_base": 2.85,
+      "peak_staging_bytes": 151858514,
+      "peak_staging_mb": 144.82,
+      "peak_temp_disk_bytes": 202499514,
+      "peak_temp_disk_mb": 193.12
+    },
+    {
+      "host_bp": 100000000,
+      "host_mb": 100.0,
+      "total_bp": 100007117,
+      "input_host_fasta_bytes": 101282000,
+      "steps": {
+        "build_competitive_panel": {
+          "wall_s": 1.925,
+          "peak_rss_mb": 297.25,
+          "peak_disk_bytes": {
+            "case_total": 202686338,
+            "staging": 101404338
+          }
+        },
+        "makeblastdb": {
+          "wall_s": 0.591,
+          "peak_rss_mb": 47.62,
+          "peak_disk_bytes": {
+            "case_total": 228046215,
+            "staging": 126764215
+          }
+        },
+        "bowtie2_build": {
+          "wall_s": 63.835,
+          "peak_rss_mb": 275.62,
+          "peak_disk_bytes": {
+            "case_total": 396643101,
+            "staging": 295361101
+          }
+        },
+        "finalize_panel": {
+          "wall_s": 2.471,
+          "peak_rss_mb": 116.87,
+          "peak_disk_bytes": {
+            "case_total": 378256192,
+            "staging": 276970441
+          }
+        }
+      },
+      "peak_rss_mb": 297.25,
+      "total_wall_s": 68.822,
+      "disk_bytes": {
+        "panel_fa": 101307239,
+        "blast": 25361256,
+        "bowtie2": 150204847,
+        "total": 276974192
+      },
+      "disk_mb": 264.14,
+      "bytes_per_base": 2.77,
+      "peak_staging_bytes": 295361101,
+      "peak_staging_mb": 281.68,
+      "peak_temp_disk_bytes": 396643101,
+      "peak_temp_disk_mb": 378.27
+    }
+  ]
+}

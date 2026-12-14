@@ -2,7 +2,9 @@
 import { getJSON, postForm, postJSON } from "./api.js";
 import { jobLabel, elapsed, formatDate, normalizeStatus, runIdentity } from "./adapters.js";
 import { analysisDimensions, badge, button, buttonClass, dataTable, field, h, linkButton, metric, openModal, outcomePanel, pageHeader, panel, panelHead, statusPanel, toast } from "./components.js";
-import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence } from "./state.js";
+import { activateJob, persistActiveJob, optionalEvidenceParams, optionalEvidenceIssues, optionalEvidenceWizard, effectiveOptionalEvidence, EULERIAN_DEFAULTS } from "./state.js";
+import { eulerianTriggerForm, renderEulerianReportSection } from "./eulerian.js";
+import { remappingPathsForMode } from "./panels.js";
 
 const WIZARD_STEPS = ["Ambiente", "Banco", "Amostra", "Configuração", "Revisão", "Execução"];
 const CUSTOM_DATABASE = "custom";
@@ -23,9 +25,14 @@ function databaseReady(wizard) {
 
 export function optionalEvidenceControls(store) {
   const result = h("div", { role: "status", "aria-live": "polite" });
-  const root = panel("Verificações adicionais (opcionais)", [h("p", { text: "Selecione arquivos locais previamente preparados. Cada escolha vale para esta execução e será registrada com o resultado." })]);
+  const root = panel("Verificações adicionais (opcionais)", [
+    h("p", { text: "Escolha um painel competitivo pronto, remapeie em 1 clique com o banco desta análise ou informe caminhos manuais em Avançado." }),
+    h("p", {}, [linkButton("Gerenciar ou criar painéis competitivos", "#/panels", "secondary")]),
+  ]);
+  const readyPanels = store.get().wizard?.readyPanels || [];
+  const refreshControlsByKey = {};
   for (const [key, label, fields] of [
-    ["competitionEnabled", "Usar comparação competitiva (decoy)", [["competitionDb", "Prefixo do banco competitivo"], ["competitionLabels", "Tabela de rótulos (TSV)"]]],
+    ["competitionEnabled", "Usar comparação competitiva (decoy biológico)", [["competitionDb", "Prefixo do banco competitivo"], ["competitionLabels", "Tabela de rótulos (TSV)"]]],
     ["remappingEnabled", "Remapear reads para conferir suporte", [["remappingReference", "Referência do remapeamento (FASTA)"], ["remappingIndex", "Prefixo do índice de remapeamento"]]],
   ]) {
     const wizard = store.get().wizard;
@@ -42,17 +49,115 @@ export function optionalEvidenceControls(store) {
     const refresh = () => {
       const current = store.get().wizard, effective = effectiveOptionalEvidence(current);
       inputs.disabled = current[key] !== true;
+      selector.value = current[key] == null ? "" : String(current[key]);
       effectiveLabel.textContent = `Valor efetivo: ${effective[key] ? "ligado" : "desligado"}. Origem: ${current[key] == null ? "configuração" : "escolha desta execução"}.`;
       for (const [name, control] of controls) control.value = effective[name] || "";
     };
+    refreshControlsByKey[key] = refresh;
     selector.addEventListener("change", () => { store.set({ wizard: { [key]: selector.value === "" ? null : selector.value === "true" } }); refresh(); result.replaceChildren(); });
-    root.append(field(label, selector, "Sem alteração, vale a configuração. Para editar os caminhos, escolha Ligado nesta execução."), effectiveLabel);
+    root.append(field(label, selector, "Sem alteração, vale a configuração. Para editar, escolha Ligado nesta execução ou use um atalho de 1 clique abaixo."), effectiveLabel);
+
+    if (key === "competitionEnabled" && readyPanels.length) {
+      const quickCompPanel = h("select", { id: "wizard-competition-panel-select" }, [
+        h("option", { value: "", text: "Selecionar painel competitivo pronto (1 clique)" }),
+        ...readyPanels.map((item) => h("option", { value: item.panel_id, text: `${item.panel_id} (${item.sequence_count || 0} seqs)` })),
+      ]);
+      quickCompPanel.addEventListener("change", () => {
+        const chosen = readyPanels.find((item) => item.panel_id === quickCompPanel.value);
+        if (!chosen) return;
+        store.set({ wizard: { competitionEnabled: true, competitionDb: chosen.competition_db, competitionLabels: chosen.competition_labels } });
+        refresh();
+        const issues = optionalEvidenceIssues(store.get().wizard);
+        result.replaceChildren(issues.length
+          ? statusPanel("blocked", "Revise as verificações adicionais", issues.join("; "))
+          : statusPanel("info", "Painel selecionado", `Painel '${chosen.panel_id}' preenchido automaticamente. Clique em Conferir arquivos opcionais para validar.`));
+      });
+      root.append(field("Atalho: painel competitivo pronto", quickCompPanel));
+    }
+
+    if (key === "remappingEnabled") {
+      const modeStatus = h("div", { role: "status", "aria-live": "polite" });
+      const modeSelect = h("select", { id: "wizard-remappingMode" }, [
+        h("option", { value: "", text: "Escolha um modo de preenchimento (ou use Avançado abaixo)" }),
+        h("option", { value: "viral_db", text: "Usar o banco viral desta análise (1 clique)" }),
+        ...(readyPanels.length ? [h("option", { value: "panel", text: "Usar um painel competitivo pronto (1 clique)" })] : []),
+        h("option", { value: "manual", text: "Avançado: caminhos manuais" }),
+      ]);
+      const savedMode = store.get().wizard?.remappingMode || "";
+      if (savedMode && (savedMode !== "panel" || readyPanels.length)) modeSelect.value = savedMode;
+      const panelRemapSelect = h("select", { id: "wizard-remapping-panel-select" }, [
+        h("option", { value: "", text: "Selecione um painel pronto" }),
+        ...readyPanels.map((item) => h("option", { value: item.panel_id, text: `${item.panel_id} (${item.sequence_count || 0} seqs)` })),
+      ]);
+      const panelWrap = h("div", savedMode === "panel" && readyPanels.length ? {} : { hidden: "hidden" }, [field("Painel para remapeamento", panelRemapSelect)]);
+      panelRemapSelect.addEventListener("change", () => {
+        const chosen = readyPanels.find((item) => item.panel_id === panelRemapSelect.value);
+        if (!chosen) return;
+        const paths = remappingPathsForMode("panel", { panelItem: chosen });
+        store.set({ wizard: { remappingMode: "panel", remappingEnabled: true, ...paths } });
+        refresh();
+        const currEff = effectiveOptionalEvidence(store.get().wizard);
+        if (!currEff.competitionEnabled || currEff.competitionDb !== chosen.competition_db) {
+          const syncBtn = button("Ativar este painel também na comparação competitiva", () => {
+            store.set({ wizard: { competitionEnabled: true, competitionDb: chosen.competition_db, competitionLabels: chosen.competition_labels } });
+            refreshControlsByKey.competitionEnabled?.();
+            modeStatus.replaceChildren(statusPanel("success", "Painel sincronizado", `Painel '${chosen.panel_id}' ativo tanto na comparação competitiva quanto no remapeamento.`));
+          }, "secondary");
+          modeStatus.replaceChildren(
+            statusPanel("warning", "Ative o mesmo painel na comparação competitiva", "Os identificadores do painel competitivo (GI2_...) diferem dos acessos brutos do banco viral. Para remapear contra este painel sem conflito de IDs, ative-o também em Comparação competitiva."),
+            h("div", { class: "gi-btnrow" }, [syncBtn]),
+          );
+        } else {
+          modeStatus.replaceChildren(statusPanel("info", "Painel aplicado ao remapeamento", `FASTA e índice Bowtie2 de '${chosen.panel_id}' preenchidos.`));
+        }
+      });
+      modeSelect.addEventListener("change", async () => {
+        const nextMode = modeSelect.value;
+        store.set({ wizard: { remappingMode: nextMode } });
+        if (nextMode === "panel") {
+          panelWrap.removeAttribute("hidden");
+          return;
+        }
+        panelWrap.setAttribute("hidden", "hidden");
+        if (nextMode === "viral_db") {
+          const db = store.get().wizard?.database || "";
+          try {
+            const info = await getJSON(`/api/panels/remapping-source?db=${encodeURIComponent(db)}`);
+            if ((store.get().wizard?.remappingMode || "") !== "viral_db" || (store.get().wizard?.database || "") !== db) {
+              return;
+            }
+            if (!info.ready) {
+              store.set({ wizard: { remappingReference: "", remappingIndex: "" } });
+              refresh();
+              modeStatus.replaceChildren(statusPanel("warning", "Banco viral não preparado para remapeamento", info.reason || "Prepare o banco primeiro."));
+              return;
+            }
+            const paths = remappingPathsForMode("viral_db", { viralDb: info });
+            store.set({ wizard: { remappingMode: "viral_db", remappingEnabled: true, ...paths } });
+            refresh();
+            modeStatus.replaceChildren(statusPanel("success", "Banco viral preenchido em 1 clique", `${info.db}: referência e índice Bowtie2 selecionados.`));
+          } catch (error) {
+            modeStatus.replaceChildren(statusPanel("error", "Erro ao resolver banco viral", error.message));
+          }
+        } else if (nextMode === "manual") {
+          store.set({ wizard: { remappingMode: "manual", remappingEnabled: true } });
+          refresh();
+          modeStatus.replaceChildren();
+        } else {
+          modeStatus.replaceChildren();
+        }
+      });
+      root.append(field("Modo rápido de remapeamento", modeSelect), panelWrap, modeStatus);
+    }
+
+    const manualDetails = h("details", {}, [h("summary", { text: "Avançado: caminhos manuais" })]);
     for (const [name, text] of fields) {
       const input = h("input", { id: `wizard-${name}`, type: "text" });
       input.addEventListener("input", () => { store.set({ wizard: { [name]: input.value.trim() } }); result.replaceChildren(); });
       controls.push([name, input]);
-      inputs.append(field(text, input));
+      manualDetails.append(field(text, input));
     }
+    inputs.append(manualDetails);
     if (key === "remappingEnabled") {
       const mode = h("select", { id: "wizard-library-mode" }, [["unknown", "Não informado"], ["shotgun", "Shotgun"], ["amplicon", "Amplicon"], ["targeted", "Enriquecimento direcionado"]].map(([value, text]) => h("option", { value, text })));
       controls.push(["libraryMode", mode]);
@@ -263,12 +368,13 @@ export async function renderNewAnalysis(store, rerender) {
   if (!wizard.loaded) {
     card.append(statusPanel("loading", "Verificando pré-requisitos", "Carregando ambiente, bancos e amostras locais."));
     try {
-      const [environment, databases, samples, targets, config, optional] = await Promise.all([
+      const [environment, databases, samples, targets, config, optional, panelsData] = await Promise.all([
         getJSON("/api/preflight"), getJSON("/api/dbs"), getJSON("/api/samples"), getJSON("/api/targets"),
         getJSON("/api/config/env"), getJSON("/api/evidence/options"),
+        getJSON("/api/panels").catch(() => ({ panels: [] })),
       ]);
       const dbs = databases.dbs?.length ? databases.dbs : (targets.targets || targets || []);
-      store.set({ wizard: { loaded: true, environment, databases: dbs, samples: samples.samples || [], savedConfig: config.config || {}, optionalDefaults: optional.effective || {} }, context: { environment: environment.ok ? "Pronto" : "Com pendências" } });
+      store.set({ wizard: { loaded: true, environment, databases: dbs, samples: samples.samples || [], savedConfig: config.config || {}, optionalDefaults: optional.effective || {}, readyPanels: panelsData.panels || [] }, context: { environment: environment.ok ? "Pronto" : "Com pendências" } });
       return renderNewAnalysis(store, rerender);
     } catch (error) {
       store.set({ wizard: { loaded: true, loadError: error.message }, context: { environment: "Indisponível" } });
@@ -303,8 +409,14 @@ export async function renderNewAnalysis(store, rerender) {
     });
     const persistDatabase = () => {
       const custom = select.value === CUSTOM_DATABASE;
+      const patch = { database: select.value, dbQuery: custom ? query.value.trim() : "" };
+      if ((store.get().wizard?.remappingMode || "") === "viral_db") {
+        patch.remappingMode = "";
+        patch.remappingReference = "";
+        patch.remappingIndex = "";
+      }
       store.set({
-        wizard: { database: select.value, dbQuery: custom ? query.value.trim() : "" },
+        wizard: patch,
         context: { database: custom ? databaseSummary({ database: CUSTOM_DATABASE, dbQuery: query.value }) : (select.options[select.selectedIndex]?.text || "Não selecionado") },
       });
     };
@@ -406,6 +518,19 @@ export async function renderNewAnalysis(store, rerender) {
     details.append(field("Adaptador R1 (opcional)", adapterR1, "Cole Adapter do SampleSheet: adaptador 3′ que pode aparecer quando o fragmento é menor que a leitura (read-through). Use A/C/G/T/N. Vazio usa a configuração salva ou busca automática de adaptadores."), field("Adaptador R2 (opcional)", adapterR2, "Cole AdapterRead2 do SampleSheet; confirme a sequência da biblioteca. Vazio usa a configuração salva ou busca automática de adaptadores."));
     card.append(details);
     card.append(optionalEvidenceControls(store));
+    const eulerianCheckbox = h("input", { id: "wizard-eulerian-decoy", type: "checkbox" });
+    eulerianCheckbox.checked = Boolean(wizard.eulerianDecoy);
+    const eulerianRepInput = h("input", { id: "wizard-eulerian-replicates", type: "number", min: "1", max: "20", value: String(wizard.eulerianReplicates ?? EULERIAN_DEFAULTS.eulerianReplicates) });
+    const eulerianSeedInput = h("input", { id: "wizard-eulerian-seed", type: "number", min: "0", value: String(wizard.eulerianSeed ?? EULERIAN_DEFAULTS.eulerianSeed) });
+    eulerianCheckbox.addEventListener("change", () => store.set({ wizard: { eulerianDecoy: Boolean(eulerianCheckbox.checked) } }));
+    eulerianRepInput.addEventListener("change", () => store.set({ wizard: { eulerianReplicates: Number(eulerianRepInput.value || 1) } }));
+    eulerianSeedInput.addEventListener("change", () => store.set({ wizard: { eulerianSeed: Number(eulerianSeedInput.value || EULERIAN_DEFAULTS.eulerianSeed) } }));
+    card.append(panel("Controle nulo local — Decoy euleriano (opcional)", [
+      h("p", { text: "Embaralha o FASTA do banco preservando dinucleotídeos (Altschul–Erickson) e compara os escores em paralelo ao veredito principal." }),
+      h("div", { class: "gi-field gi-field--check" }, [h("label", { for: "wizard-eulerian-decoy" }, [eulerianCheckbox, " Avaliar com decoy euleriano (controle nulo local)"])]),
+      field("Réplicas de embaralhamento (1–20)", eulerianRepInput),
+      field("Semente base determinística", eulerianSeedInput),
+    ]));
   }
   if (wizard.step === 4) {
     card.append(panelHead("5. Revisão"));
@@ -424,6 +549,7 @@ export async function renderNewAnalysis(store, rerender) {
       ["Referência do remapeamento", optional.remappingEnabled ? optional.remappingReference || "Não informada" : "Não utilizada"],
       ["Índice do remapeamento", optional.remappingEnabled ? optional.remappingIndex || "Não informado" : "Não utilizado"],
       ["Biblioteca do remapeamento", optional.remappingEnabled ? optional.libraryMode : "Não utilizada"],
+      ["Decoy euleriano (controle nulo local)", wizard.eulerianDecoy ? `Ligado (${wizard.eulerianReplicates || 1} réplica(s), semente ${wizard.eulerianSeed ?? EULERIAN_DEFAULTS.eulerianSeed})` : "Desligado"],
     ];
     card.append(dataTable([{ key: "label", label: "Item" }, { key: "value", label: "Seleção" }], rows.map(([label, value]) => ({ label, value })), "Revisão da análise"));
     if (wizard.hostMode === "none") card.append(statusPanel("warning", "Filtro de hospedeiro desligado", "Leituras e contigs do hospedeiro ou de outros organismos podem permanecer. Um contig longo não estabelece origem viral. Compare os comprimentos com as referências e revise os alinhamentos; use um índice apropriado se desejar filtrar o hospedeiro."));
@@ -465,6 +591,11 @@ export async function renderNewAnalysis(store, rerender) {
         if (wizard.database === CUSTOM_DATABASE && wizard.dbQuery) params.db_query = wizard.dbQuery.trim();
         if (wizard.qcAdapterR1) params.qc_adapter_r1 = wizard.qcAdapterR1;
         if (wizard.qcAdapterR2) params.qc_adapter_r2 = wizard.qcAdapterR2;
+        if (wizard.eulerianDecoy) {
+          params.eulerian_decoy = true;
+          params.eulerian_replicates = Number(wizard.eulerianReplicates || 1);
+          params.eulerian_seed = Number(wizard.eulerianSeed ?? EULERIAN_DEFAULTS.eulerianSeed);
+        }
         const response = await postJSON("/api/run", { action: "evidence_pipeline", params });
         activateJob(store, response.job_id, "Iniciando");
       } catch (error) { execute.disabled = false; toast(error.payload?.error || error.payload || error.message, "error"); }
@@ -576,6 +707,10 @@ function reviewRerun(store, run) {
   const p = run.params || {};
   store.set({ wizard: { loaded: false, step: 3, visited: {}, sample: p.sample || run.sample,
     ...optionalEvidenceWizard(p),
+    eulerianDecoy: Boolean(p.eulerian_decoy),
+    eulerianReplicates: Number(p.eulerian_replicates || EULERIAN_DEFAULTS.eulerianReplicates),
+    eulerianSeed: Number(p.eulerian_seed ?? EULERIAN_DEFAULTS.eulerianSeed),
+    remappingMode: "",
     database: p.db || "", dbQuery: p.db_query || "", assembler: p.assembler || store.get().wizard.assembler,
     kmer: p.kmer || store.get().wizard.kmer, hostMode: p.host_filter_mode || "none",
     hostName: p.host_name || "", hostIndexPrefix: p.host_index_prefix || "",
@@ -583,6 +718,177 @@ function reviewRerun(store, run) {
     role: p.role || "sample", expectedTarget: p.expected_target || "", batchId: p.batch_id || "", label: p.label || "" }, context: { sample: p.sample || run.sample } });
   toast("Confira banco e configuração antes de executar novamente.");
   location.hash = "#/new";
+}
+
+function formatBpPtBr(value) {
+  return String(Math.max(0, Math.trunc(Number(value) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function formatBreadthPct(value) {
+  const pct = Math.max(0, Number(value || 0) * 100);
+  if (Math.abs(pct - Math.round(pct)) < 1e-6) return `${Math.round(pct)}%`;
+  return `${pct.toFixed(1).replace(".", ",")}%`;
+}
+
+function unionCandidateAlignedBp(items = []) {
+  const byRef = new Map();
+  for (const item of items) {
+    const key = `${item.reference_id || ""}::${item.segment || "unsegmented"}`;
+    if (!byRef.has(key)) byRef.set(key, []);
+    byRef.get(key).push(item);
+  }
+  let total = 0;
+  for (const group of byRef.values()) {
+    const intervals = [];
+    for (const item of group) {
+      for (const part of String(item.reference_intervals || "").split(";")) {
+        const trimmed = part.trim();
+        if (!trimmed) continue;
+        const [a, b] = trimmed.split("-").map((n) => Number.parseInt(n, 10));
+        if (Number.isFinite(a) && Number.isFinite(b) && b >= a) intervals.push([a, b]);
+      }
+    }
+    if (intervals.length) {
+      intervals.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+      let [curStart, curEnd] = intervals[0];
+      for (let i = 1; i < intervals.length; i += 1) {
+        const [s, e] = intervals[i];
+        if (s <= curEnd + 1) curEnd = Math.max(curEnd, e);
+        else { total += curEnd - curStart + 1; curStart = s; curEnd = e; }
+      }
+      total += curEnd - curStart + 1;
+    } else {
+      total += Math.max(0, ...group.map((item) => Number(item.covered_reference_bp || 0)));
+    }
+  }
+  return total;
+}
+
+export function renderReadSupportOverview(summary = {}, evidence = null) {
+  const source = evidence && typeof evidence === "object" ? evidence : {};
+  const candidates = Array.isArray(source.candidates) && source.candidates.length
+    ? source.candidates
+    : (Array.isArray(summary.candidates) ? summary.candidates : []);
+  const exploratory = Array.isArray(source.exploratory_candidates)
+    ? source.exploratory_candidates
+    : (Array.isArray(summary.exploratory_candidates) ? summary.exploratory_candidates : []);
+  const metrics = (source.metrics && typeof source.metrics === "object" ? source.metrics : summary.metrics) || {};
+  const covObj = (source.coverage && typeof source.coverage === "object" ? source.coverage : summary.coverage) || {};
+  const covStatus = String(source.coverage_status || covObj.status || "").toUpperCase();
+  const evidenceLevel = String(source.evidence_level || summary.metadata?.evidence_level || (candidates.length ? "REVIEW" : "NO_SIGNAL"));
+  const specStatus = String(source.specificity?.status || source.specificity_status || summary.specificity?.status || "");
+  const rawAlerts = Array.isArray(source.alerts) ? source.alerts : (Array.isArray(summary.alerts) ? summary.alerts : []);
+  const alerts = rawAlerts.map((item) => ({ ...item }));
+
+  const measuredSupport = candidates.filter((c) => c?.support?.status === "SUPPORT_AVAILABLE");
+  const measuredCoverage = candidates.filter((c) => c?.coverage?.status === "AVAILABLE");
+  const zeroUntested = candidates.filter((c) => (
+    Number(c?.covered_reference_bp || 0) > 0
+    && (c?.specificity_status || "NOT_EVALUATED") === "NOT_EVALUATED"
+    && c?.support?.status === "SUPPORT_AVAILABLE"
+    && Number(c?.support?.unique_templates || 0) === 0
+  ));
+  const zeroUntestedIds = new Set(zeroUntested.map((c) => String(c.locus_id || c.candidate_id || "")));
+
+  let alignedBp = metrics.total_nonredundant_reference_bp;
+  if (alignedBp == null && metrics.reference_coverage_status !== "NOT_EVALUATED" && candidates.length) {
+    const computed = unionCandidateAlignedBp(candidates);
+    if (computed > 0) alignedBp = computed;
+  }
+
+  const hasAlignedBp = alignedBp != null && metrics.reference_coverage_status !== "NOT_EVALUATED";
+  const alignedText = !candidates.length
+    ? (metrics.reference_coverage_status === "NOT_EVALUATED" ? "Não avaliado" : `${formatBpPtBr(alignedBp || 0)} pb`)
+    : (hasAlignedBp ? `${formatBpPtBr(alignedBp)} pb` : "Não avaliado");
+
+  const templatesText = measuredSupport.length
+    ? String(Math.max(...measuredSupport.map((c) => Number(c.support.unique_templates || 0))))
+    : "Não avaliado";
+  const breadthText = measuredCoverage.length
+    ? formatBreadthPct(Math.max(...measuredCoverage.map((c) => Number(c.coverage.breadth_1x || 0))))
+    : "Não avaliado";
+
+  if (zeroUntested.length && !alerts.some((item) => item?.code === "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION")) {
+    const zeroBp = unionCandidateAlignedBp(zeroUntested);
+    const zeroCovs = zeroUntested.filter((c) => c?.coverage?.status === "AVAILABLE");
+    const covClause = zeroCovs.length
+      ? ` e ${formatBreadthPct(Math.max(...zeroCovs.map((c) => Number(c.coverage.breadth_1x || 0))))} de cobertura por reads a 1×`
+      : " (cobertura por reads a 1× não avaliada)";
+    const message = zeroUntested.length === candidates.length
+      ? `Foram alinhados ${formatBpPtBr(zeroBp)} pb à referência por similaridade. O remapeamento registrou 0 templates únicos${covClause}. A especificidade competitiva não foi avaliada.`
+      : `No(s) locus(i) ${zeroUntested.map((c) => c.locus_id || c.candidate_id).join(", ")}, foram alinhados ${formatBpPtBr(zeroBp)} pb à referência por similaridade. O remapeamento registrou 0 templates únicos${covClause}. A especificidade competitiva não foi avaliada.`;
+    alerts.push({ code: "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION", locus_ids: [...zeroUntestedIds], message });
+  }
+  if (candidates.length && candidates.every((c) => (c?.specificity_status || "NOT_EVALUATED") === "NOT_EVALUATED")
+    && !alerts.some((item) => item?.code === "COMPETITION_NOT_TESTED")) {
+    alerts.push({
+      code: "COMPETITION_NOT_TESTED",
+      message: "A especificidade competitiva não foi testada: não houve painel competitivo ou fundo rotulado. Um hit no alvo não exclui hospedeiro, contaminante nem vírus próximo.",
+    });
+  }
+
+  let summaryMessage = "";
+  if (!candidates.length) {
+    const expMeasured = exploratory.some((item) => item?.support?.status === "SUPPORT_AVAILABLE" || item?.coverage?.status === "AVAILABLE");
+    const remapExecuted = expMeasured || covStatus === "COVERAGE_AVAILABLE" || covStatus === "INSUFFICIENT_COVERAGE";
+    const remapState = remapExecuted ? "Remapeamento executado sem candidatos principais." : "Suporte por reads não avaliado.";
+    summaryMessage = `Nenhum candidato principal recuperado (nível ${evidenceLevel}). ${remapState}`;
+  } else if (!measuredSupport.length) {
+    summaryMessage = hasAlignedBp
+      ? `Foram alinhados ${formatBpPtBr(alignedBp)} pb à referência por similaridade. Suporte por reads não avaliado.`
+      : "Suporte por reads não avaliado.";
+  } else if (zeroUntested.length === candidates.length) {
+    summaryMessage = alerts.find((a) => a.code === "ZERO_REMAPPING_SUPPORT_WITHOUT_COMPETITION")?.message
+      || `Foram alinhados ${formatBpPtBr(alignedBp || 0)} pb à referência por similaridade. O remapeamento registrou 0 templates únicos e ${breadthText} de cobertura por reads a 1×. A especificidade competitiva não foi avaliada.`;
+  } else {
+    const alignedPrefix = hasAlignedBp ? `Foram alinhados ${formatBpPtBr(alignedBp)} pb à referência por similaridade. ` : "";
+    summaryMessage = `${alignedPrefix}Templates únicos no remapeamento: ${templatesText}; cobertura por reads a 1× no locus: ${breadthText}.`;
+  }
+
+  const children = [];
+  for (const alert of alerts) {
+    if (!alert?.message) continue;
+    children.push(statusPanel("warning", `Atenção — ${alert.code || "AVISO"}`, alert.message));
+  }
+  children.push(
+    h("p", { text: summaryMessage }),
+    h("section", { class: "gi-metrics", "aria-label": "Alinhamento e suporte por reads" }, [
+      metric("Bases alinhadas à referência por similaridade", alignedText),
+      metric("Templates únicos no remapeamento", templatesText, measuredSupport.length && measuredSupport.length < candidates.length ? `Medido em ${measuredSupport.length} de ${candidates.length} locus(i)` : ""),
+      metric("Cobertura por reads a 1× no locus", breadthText, measuredCoverage.length && measuredCoverage.length < candidates.length ? `Medido em ${measuredCoverage.length} de ${candidates.length} locus(i)` : ""),
+    ]),
+  );
+
+  if (candidates.length) {
+    children.push(dataTable(
+      [
+        { key: "locus", label: "Locus" },
+        { key: "reference", label: "Referência" },
+        { key: "aligned", label: "Bases alinhadas à referência por similaridade", numeric: true },
+        { key: "specificity", label: "Especificidade" },
+        { key: "templates", label: "Templates únicos no remapeamento", numeric: true },
+        { key: "breadth", label: "Cobertura por reads a 1× no locus", numeric: true },
+        { key: "note", label: "Observação do locus" },
+      ],
+      candidates.map((item) => {
+        const locusKey = String(item.locus_id || item.candidate_id || "");
+        const hasSup = item?.support?.status === "SUPPORT_AVAILABLE";
+        const hasCov = item?.coverage?.status === "AVAILABLE";
+        const isZeroUntested = zeroUntestedIds.has(locusKey);
+        return {
+          locus: locusKey || "—",
+          reference: item.reference_id || "—",
+          aligned: Number(item.covered_reference_bp || 0) > 0 ? `${formatBpPtBr(item.covered_reference_bp)} pb` : "Não avaliado",
+          specificity: item.specificity_status || specStatus || "NOT_EVALUATED",
+          templates: hasSup ? String(Number(item.support.unique_templates || 0)) : "Não avaliado",
+          breadth: hasCov ? formatBreadthPct(item.coverage.breadth_1x) : "Não avaliado",
+          note: isZeroUntested ? "0 templates únicos no remapeamento sem competição avaliada" : (hasSup ? "Suporte medido" : "Suporte por reads não avaliado"),
+        };
+      }),
+      "Alinhamento por similaridade e suporte por remapeamento por locus",
+    ));
+  }
+  return panel("Alinhamento por similaridade e suporte por reads", children);
 }
 
 export async function renderResults(store, selectedRunId = "") {
@@ -628,6 +934,7 @@ export async function renderResults(store, selectedRunId = "") {
       } else {
         root.append(outcomePanel(summary.metadata.analysis_outcome));
         const result = await getJSON(`/api/evidence/result?run=${encodeURIComponent(run.id)}`);
+        root.append(renderReadSupportOverview(summary, result?.evidence_v2 || null));
         const available = new Set(result.artifacts || []);
         const recoveryActions = h("div", { class: "gi-btnrow" });
         [["candidate_fasta", "Sequências candidatas (FASTA)"], ["candidate_sequences", "Tabela de candidatos"], ["candidate_queries", "Origens e rastreabilidade"]].forEach(([type, label]) => {
@@ -644,6 +951,41 @@ export async function renderResults(store, selectedRunId = "") {
             reported_conclusion: summary.metadata.reported_conclusion,
           }),
         ]));
+        const eulerianHost = h("div");
+        const loadEulerianIntoHost = async (evalId = "") => {
+          try {
+            const url = evalId
+              ? `/api/eulerian-decoy/result?id=${encodeURIComponent(evalId)}`
+              : `/api/eulerian-decoy/result?run=${encodeURIComponent(run.id)}`;
+            const payload = await getJSON(url);
+            if (payload?.found && payload.report) {
+              const downloadLinks = payload.source === "run"
+                ? [
+                    ["Baixar decoy (JSON)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_report`],
+                    ["Baixar decoy (Markdown)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_markdown`],
+                    ["Baixar decoy (TSV)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_queries`],
+                  ]
+                : [
+                    ["Baixar decoy (JSON)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=json`],
+                    ["Baixar decoy (Markdown)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=md`],
+                    ["Baixar decoy (TSV)", `/api/eulerian-decoy/artifact?id=${encodeURIComponent(payload.eval_id)}&type=tsv`],
+                  ];
+              if (payload.source === "posthoc" && available.has("eulerian_decoy_report")) {
+                downloadLinks.push(["Baixar controle integrado (JSON)", `/api/evidence/artifact?run=${encodeURIComponent(run.id)}&type=eulerian_decoy_report`]);
+              }
+              eulerianHost.replaceChildren(renderEulerianReportSection(payload.report, { downloadLinks, mode: payload.metadata?.evaluation_mode }));
+            }
+          } catch (_) {}
+        };
+        await loadEulerianIntoHost();
+        if (available.has("candidate_fasta")) {
+          root.append(eulerianHost, eulerianTriggerForm({ sourceRunId: run.id, onCompleted: loadEulerianIntoHost }));
+        } else {
+          root.append(
+            eulerianHost,
+            statusPanel("empty", "Controle euleriano pós-execução indisponível", "Esta execução não recuperou sequências candidatas para comparar contra o decoy euleriano."),
+          );
+        }
       }
     } catch (error) {
       root.append(statusPanel("not_evaluable", "Resultados indisponíveis para interpretação", error.payload?.error || error.message));

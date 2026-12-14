@@ -28,6 +28,10 @@ QUERY_MANIFEST=""
 SUPPLEMENT_ROUTING=""
 ASSEMBLER_USED="${ASSEMBLER_USED:-}"
 EVIDENCE_RESERVATION_TOKEN="${EVIDENCE_RESERVATION_TOKEN:-}"
+EULERIAN_DECOY=false
+EULERIAN_REPLICATES=1
+EULERIAN_SEED=20261202
+EULERIAN_REFERENCE=""
 BLAST_SPECS=()
 BLAST_PARAM_SOURCE="external_input_unverified"
 BLAST_SEARCH_COMPLETE=false
@@ -75,6 +79,10 @@ while [[ $# -gt 0 ]]; do
     --query-manifest) QUERY_MANIFEST="$2"; shift 2 ;;
     --supplement-routing) SUPPLEMENT_ROUTING="$2"; shift 2 ;;
     --assembly-method) ASSEMBLER_USED="$2"; shift 2 ;;
+    --eulerian-decoy) EULERIAN_DECOY=true; shift 1 ;;
+    --eulerian-replicates) EULERIAN_REPLICATES="$2"; shift 2 ;;
+    --eulerian-seed) EULERIAN_SEED="$2"; shift 2 ;;
+    --eulerian-reference) EULERIAN_REFERENCE="$2"; shift 2 ;;
     *) echo "[FATAL] invalid evidence-v2 option: $1" >&2; exit 2 ;;
   esac
 done
@@ -392,6 +400,13 @@ elif [[ -n "$R1" || -n "$R2" ]]; then
   [[ -n "$R1" && -n "$R2" ]] || { EVIDENCE_FAILURE_TYPE="INPUT_INVALID"; echo "[FATAL] both --r1 and --r2 are required" >&2; false; }
   python3 "${SCRIPTS_ROOT}/lib/input_validation.py" fastq "$R1" --mate "$R2" >/dev/null
 fi
+if [[ -n "$PANEL_FASTA" && -n "$PANEL_INDEX" ]]; then
+  if ! python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from validate_mapping_reference import validate_managed_panel_pair; validate_managed_panel_pair(*sys.argv[2:])' \
+    "$EVIDENCE_DIR" "$PANEL_FASTA" "$PANEL_INDEX" "$COMPOSITE_DB" "$SUBJECT_LABELS"; then
+    EVIDENCE_FAILURE_TYPE="INPUT_INVALID"
+    false
+  fi
+fi
   TMPDIR_RUN="$(mktemp -d "${OUTDIR}/work.XXXXXX")"
   PREFLIGHT_ARGS=("${STATE_POLICY_ARGS[@]}" --assembler none --umi-mode "$UMI_MODE" \
     --json-out "$OUTDIR/runtime_preflight.json")
@@ -409,6 +424,9 @@ fi
   fi
   if [[ -n "$PANEL_INDEX" || -n "$PANEL_FASTA" || -n "$R1" || -n "$R2" ]]; then
     PREFLIGHT_ARGS+=(--require-command bowtie2 --require-command bowtie2-inspect --require-command samtools)
+  fi
+  if [[ "$EULERIAN_DECOY" == "true" ]]; then
+    PREFLIGHT_ARGS+=(--require-command blastn --require-command makeblastdb)
   fi
   if ! python3 "$EVIDENCE_DIR/runtime_preflight.py" "${PREFLIGHT_ARGS[@]}" >/dev/null; then
     EVIDENCE_FAILURE_TYPE="DEPENDENCY_MISSING"
@@ -615,6 +633,79 @@ if [[ -n "$QUERY_MANIFEST" ]]; then
     --manifest "$QUERY_MANIFEST" --fragments "$OUTDIR/fragment_evidence.tsv" --out-dir "$OUTDIR" \
     "${EXPORT_REFERENCE[@]}"
 fi
+if [[ "$EULERIAN_DECOY" == "true" ]]; then
+  EFFECTIVE_EULERIAN_QUERIES="$QUERIES"
+  EULERIAN_EXTRA_ARGS=(--snapshot-inputs)
+  if [[ -n "$QUERY_MANIFEST" && -f "$OUTDIR/candidate_sequences.fa" ]]; then
+    EFFECTIVE_EULERIAN_QUERIES="$OUTDIR/candidate_sequences.fa"
+    EULERIAN_EXTRA_ARGS+=(--allow-empty-queries)
+  else
+    [[ -n "$QUERY_MANIFEST" ]] || EULERIAN_EXTRA_ARGS+=(--no-recover-short-fragments)
+    if [[ "$QUERIES_HAS_SEQUENCES" != "true" ]]; then
+      EULERIAN_EXTRA_ARGS+=(--allow-empty-queries)
+    fi
+  fi
+  EFFECTIVE_EULERIAN_REF="${EULERIAN_REFERENCE:-${REF_FASTA:-}}"
+  if [[ -n "$EULERIAN_REFERENCE" && ! -s "$EULERIAN_REFERENCE" ]]; then
+    EVIDENCE_FAILURE_TYPE="INPUT_INVALID"
+    echo "[FATAL] A referência FASTA indicada para o decoy está ausente ou vazia." >&2
+    false
+  fi
+  if [[ ( -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ) && -n "${PANEL_FASTA:-}" && -s "${PANEL_FASTA:-}" ]]; then
+    if [[ -n "${SUBJECT_LABELS:-}" && -s "${SUBJECT_LABELS:-}" ]]; then
+      EFFECTIVE_EULERIAN_REF="$TMPDIR_RUN/eulerian_target_ref.fa"
+      python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from common import read_fasta, read_tsv
+labels = {r["sseqid"]: r["category"] for r in read_tsv(sys.argv[2])}
+seqs = read_fasta(sys.argv[3])
+targets = [(k, v) for k, v in seqs.items() if labels.get(k) == "TARGET_VIRUS"]
+if not targets:
+    targets = list(seqs.items())
+with Path(sys.argv[4]).open("w", encoding="utf-8", newline="\n") as out:
+    for k, v in targets:
+        out.write(f">{k}\n{v}\n")
+' "$EVIDENCE_DIR" "$SUBJECT_LABELS" "$PANEL_FASTA" "$EFFECTIVE_EULERIAN_REF"
+    else
+      EFFECTIVE_EULERIAN_REF="$PANEL_FASTA"
+    fi
+  fi
+  if [[ -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ]]; then
+    EULERIAN_DB_SOURCE="${BLAST_DB:-${COMPOSITE_DB:-}}"
+    if [[ -n "$EULERIAN_DB_SOURCE" ]] && command -v blastdbcmd >/dev/null 2>&1; then
+      EFFECTIVE_EULERIAN_REF="$TMPDIR_RUN/eulerian_reference.fa"
+      EULERIAN_DB_QUOTED="$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); from common import blast_db_arg; print(blast_db_arg(sys.argv[2]))' "$EVIDENCE_DIR" "$EULERIAN_DB_SOURCE")"
+      if ! blastdbcmd -db "$EULERIAN_DB_QUOTED" -entry all -outfmt "%f" -out "$EFFECTIVE_EULERIAN_REF"; then
+        EFFECTIVE_EULERIAN_REF=""
+      elif [[ -z "${BLAST_DB:-}" && -n "${SUBJECT_LABELS:-}" && -s "${SUBJECT_LABELS:-}" ]]; then
+        python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from common import read_fasta, read_tsv
+labels = {r["sseqid"]: r["category"] for r in read_tsv(sys.argv[2])}
+seqs = read_fasta(sys.argv[3])
+targets = [(k, v) for k, v in seqs.items() if labels.get(k.removeprefix("lcl|")) == "TARGET_VIRUS"]
+if targets:
+    with Path(sys.argv[3]).open("w", encoding="utf-8", newline="\n") as out:
+        for k, v in targets:
+            out.write(f">{k}\n{v}\n")
+' "$EVIDENCE_DIR" "$SUBJECT_LABELS" "$EFFECTIVE_EULERIAN_REF"
+      fi
+    fi
+  fi
+  if [[ -z "$EFFECTIVE_EULERIAN_REF" || ! -s "$EFFECTIVE_EULERIAN_REF" ]]; then
+    EVIDENCE_FAILURE_TYPE="INPUT_INVALID"
+    echo "[FATAL] --eulerian-decoy foi solicitado, mas nenhuma referência FASTA pôde ser resolvida." >&2
+    false
+  fi
+  run_recording_stderr python3 "$EVIDENCE_DIR/eulerian_decoy.py" \
+    --queries "$EFFECTIVE_EULERIAN_QUERIES" --reference "$EFFECTIVE_EULERIAN_REF" --out-dir "$OUTDIR" \
+    --replicates "$EULERIAN_REPLICATES" --seed "$EULERIAN_SEED" --threads "$THREADS" \
+    "${EULERIAN_EXTRA_ARGS[@]}" "${EVIDENCE_POLICY_ARGS[@]}"
+fi
 # Astra: um único caminho técnico de conclusão para experimentos e para o
 # público — export/validate/finalize sempre executam; a identidade
 # experimental (ACTIVATION_POLICY/PROFILES corretos) já está em
@@ -635,6 +726,15 @@ for artifact in fragment_evidence locus_evidence hsp_evidence competitive_hits r
 done
 if [[ -f "$OUTDIR/candidate_sequences.fa" ]]; then
   python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name candidate_fasta --path "runs/${RUN_ID}/candidate_sequences.fa"
+fi
+if [[ -f "$OUTDIR/eulerian_decoy_report.json" ]]; then
+  python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name eulerian_decoy_report --path "runs/${RUN_ID}/eulerian_decoy_report.json"
+fi
+if [[ -f "$OUTDIR/eulerian_decoy_report.md" ]]; then
+  python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name eulerian_decoy_markdown --path "runs/${RUN_ID}/eulerian_decoy_report.md"
+fi
+if [[ -f "$OUTDIR/eulerian_decoy_queries.tsv" ]]; then
+  python3 "$EVIDENCE_DIR/run_state.py" --state "$STATE_FILE" artifact --name eulerian_decoy_queries --path "runs/${RUN_ID}/eulerian_decoy_queries.tsv"
 fi
 python3 "$EVIDENCE_DIR/validate_run_artifacts.py" --dir "$OUTDIR" "${EVIDENCE_POLICY_ARGS[@]}"
 state_stage report_export "done" "Artefatos validados antes da promocao transacional."

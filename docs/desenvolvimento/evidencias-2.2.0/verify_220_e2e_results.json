@@ -1,0 +1,49 @@
+{
+  "offline_panel_import": {
+    "panel_id": "panel_a",
+    "archive_bytes": 251913,
+    "ready": true,
+    "sequence_count": 8,
+    "analysis_outcome": "CANDIDATES_FOR_REVIEW",
+    "specificity_status": "TARGET_SPECIFIC",
+    "unique_templates": 120,
+    "breadth_1x": 1.0,
+    "read_support_exists": true,
+    "coverage_exists": true
+  },
+  "incompatible_panel_guard": {
+    "no_competition": "Use o mesmo painel 'panel_a' na comparação competitiva e no remapeamento.",
+    "mismatched_panels": "Use o mesmo painel 'panel_a' na comparação competitiva e no remapeamento.",
+    "optional_evidence_inputs": "Use o mesmo painel 'panel_a' na comparação competitiva e no remapeamento."
+  },
+  "eulerian_replay_r1_to_r3": {
+    "evaluation_mode": "replay",
+    "original_replicates": 1,
+    "replay_replicates": 3,
+    "input_queries_sha256_equal": true,
+    "input_reference_sha256_equal": true,
+    "base_seed_equal": true,
+    "routing_config_equal": true,
+    "rep1_decoy_fasta_sha256_equal": true,
+    "coverage_scope": "original_hit_queries_unambiguous_clusters",
+    "orig_report_summary": {
+      "alert_candidates": 2,
+      "decoy_max_observed_covered_ref_bp": 486,
+      "decoy_mean_covered_ref_bp": 486.0,
+      "original_covered_ref_bp": 7103,
+      "original_hit_candidates": 250,
+      "replicates": 1,
+      "total_queries": 301
+    },
+    "replay_report_summary": {
+      "alert_candidates": 2,
+      "decoy_max_observed_covered_ref_bp": 486,
+      "decoy_mean_covered_ref_bp": 425.0,
+      "original_covered_ref_bp": 7103,
+      "original_hit_candidates": 250,
+      "replicates": 3,
+      "total_queries": 301
+    }
+  },
+  "commit_tested": "70d1add"
+}
